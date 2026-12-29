@@ -14,7 +14,7 @@ version="// Lo escribe source/versionar_modulos.py con la versión de index.html
 if '--revisar' not in sys.argv:pv.write_text(version,newline="\n")
 elif not pv.exists() or pv.read_text()!=version:sys.exit('sin actualizar: dist/version.js')
 imports={}
-for f in [*sorted(dist.glob('*.js')), dist/'calle/indice.js']:
+for f in [*sorted(dist.glob('*.js'),key=lambda f:f.name), dist/'calle/indice.js']:
  if f.name.endswith('.min.js'):continue
  ruta='./'+f.relative_to(dist).as_posix()
  imports[ruta]=ruta+'?m='+sha256(f.read_bytes()).hexdigest()[:10]
