@@ -17,7 +17,8 @@ imports={}
 for f in [*sorted(dist.glob('*.js'),key=lambda f:f.name), dist/'calle/indice.js']:
  if f.name.endswith('.min.js'):continue
  ruta='./'+f.relative_to(dist).as_posix()
- imports[ruta]=ruta+'?m='+sha256(f.read_bytes()).hexdigest()[:10]
+ # Git publica LF; el sello debe coincidir incluso si la copia local conserva CRLF.
+ imports[ruta]=ruta+'?m='+sha256(f.read_bytes().replace(b'\r\n',b'\n')).hexdigest()[:10]
 html=re.sub(r'(<link rel="modulepreload" href=")(\./[\w.\-]+\.js)(?:\?m=[0-9a-f]+)?(">)',
             lambda m:m[1]+imports.get(m[2],m[2])+m[3],html)
 insercion='<script type="importmap">'+json.dumps({'imports':imports},separators=(',',':'))+'</script>\n'
