@@ -73,8 +73,11 @@ export function crearMovilidad(trafico,estacionados){
    if(!b)continue
    // Sólo donde la red oficial tiene semáforo: ni orejas ni calles que
    // desembocan en una autopista.
-   // Для Павлодара: не ставить светофор на каждом перекрёстке
-   if(esPavlodar && (abs(n.x-40000)>900 || abs(n.z-40000)>700))continue
+   // Для Павлодара: светофоры только на крупных перекрёстках (обе дороги широкие)
+   if(esPavlodar){
+    const major = ramas.filter(s=>s.tipo>=2 || s.ancho>=6)
+    if(major.length<2)continue
+   }
    if(!regulado(n.x,n.z))continue
    const x=n.x,z=n.z
    red.push({x,z,u:a.u,v:a.v,avenida:true,radio:min(10,max(5.6,a.ancho+.9,b.ancho+.9)),
