@@ -120,6 +120,11 @@ def compilar(archivo,salida,enriquecer=None):
                 if plantas<=0:plantas=5 if t['building'] in ('apartments','dormitory') else 2 if t['building'] in ('commercial','office','retail','school','hospital') else 1
                 plantas=max(1,min(40,round(plantas)))
                 perfil=6 if t['building'] in ('industrial','warehouse','hangar') else 2 if t['building']=='office' else 3 if t['building'] in ('commercial','retail','supermarket') else 4 if t['building'] in ('school','hospital','civic','public','university') else 1 if plantas>2 else 0
+                # Приоритет для узнаваемых объектов Павлодара
+                nombre_lower = (nombre or '').lower()
+                if any(k in nombre_lower for k in ('цум','тц','торговый центр','мол','гипермаркет','супермаркет')):
+                    perfil = 3
+                    if plantas < 4: plantas = 5
                 ring=anillo(forma);frentes=[]
                 for k,(x,z) in enumerate(ring):
                     X,Z=ring[(k+1)%len(ring)];l=math.hypot(X-x,Z-z)
