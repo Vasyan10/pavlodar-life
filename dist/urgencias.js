@@ -1,8 +1,10 @@
+import {esPavlodar} from './pavlodarMundo.js'
+import {hospitalesPavlodar} from './pavlodarJugable.js'
 import {cupo,registrarLote} from './cupos.js'
 // Hospitales a donde lleva la ambulancia (trabajos.js) y puestos donde puede haber una parqueada: nombre, punto de calzada frente a
 // urgencias o a la entrada más cercana, y puesto [x, z, rumbo] junto al andén. Los puntos salen de las calles del mapa y
 // los puestos, de las reglas de parqueo en la vía (parqueados.js); prueba_ambulancia.mjs revisa que sigan libres.
-export const hospitales=[
+export const hospitales=esPavlodar?hospitalesPavlodar:[
  ['Clínica del Country',-27,1014.3,[-24.4,1028.5,-.018]],
  ['Fundación Santa Fe',1073.4,-2808.7,[1109.3,-2819.4,1.526]],
  ['Clínica Reina Sofía',-1440.1,-2923.8,[-1387.3,-2955.8,2.919]],

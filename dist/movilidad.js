@@ -2,6 +2,7 @@
 // fase por intersección, también cuando la ruta cambia de celda.
 import {cierre,esperaPaso,hallado} from './calzadaCerrada.js'
 import {haySemaforo} from './semaforosDatos.js'
+import {esPavlodar} from './pavlodarMundo.js'
 const {abs,sin,cos,min,max,sqrt,round}=Math
 const chico=[
  {x:95.9,z:1.9,u:0,v:-1,radio:7,desfase:0,peatonal:true},
@@ -40,10 +41,11 @@ function aproximacion(d){
 }
 export function crearMovilidad(trafico,estacionados){
  let reloj=0,red=[],cx=Infinity,cz=Infinity
- const cruces=chico.slice(),ligeros=[],accesos=[]
+ const fijos=esPavlodar?[]:chico
+ const cruces=fijos.slice(),ligeros=[],accesos=[]
  // Los peatones se cargan por proximidad. La 93B puede aparecer antes
  // que la 93, así que cada cruce debe tener su propio estado desde el inicio.
- const personas=chico.map(()=>({activo:false,x:0,z:0}))
+ const personas=fijos.map(()=>({activo:false,x:0,z:0}))
  // Las dos listas son fijas: recorrerlas sin crear un arreglo por consulta.
  // Pasajeros de TransMilenio que van sobre una cebra; los pone pisos.js.
  const caminantes=[]
@@ -85,7 +87,7 @@ export function crearMovilidad(trafico,estacionados){
    if(ruedas?!q.activo||q.vuelco!==r||r.reincorporado:q.reaccion!==r||!q.g?.visible)caidos.splice(i,1)
   }
   if((p.x-cx)**2+(p.z-cz)**2<225)return
-  cx=p.x;cz=p.z;cruces.length=2
+  cx=p.x;cz=p.z;cruces.length=fijos.length
   for(const e of red){
    if((e.x-cx)**2+(e.z-cz)**2>165**2)continue
    if(cruces.some(o=>(e.x-o.x)**2+(e.z-o.z)**2<26**2))continue

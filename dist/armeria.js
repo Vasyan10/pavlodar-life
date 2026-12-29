@@ -1,3 +1,4 @@
+import {reubicarLocales} from './pavlodarJugable.js'
 // Armería: un vendedor en la puerta del local. Con E se abre la tienda para
 // comprar las armas del catálogo y paquetes de munición con la plata de las misiones.
 import {puntoMini} from './personajes.js'
@@ -17,6 +18,7 @@ const LOCALES=[
  {nombre:'Don Saúl',modelo:2,persona:'hombre12',x:-6330.7,z:-4722.3},          // Suba
  {nombre:'El Boyaco',modelo:0,persona:'obrero01',x:-8774.2,z:4944.5}           // Fontibón
 ]
+reubicarLocales(LOCALES,'armerias')
 const NARANJA=0xff6a2b
 
 export function armeria({hud,say,gente,liberar,alComprar}){

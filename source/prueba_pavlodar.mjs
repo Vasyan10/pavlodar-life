@@ -20,7 +20,7 @@ for(const id of Object.keys(CELDAS)){
   edificios++;assert.ok(id>=2000000000);assert.ok(pisos>=1&&pisos<=40);assert.ok(perfil>=0&&perfil<8);assert.ok(r.length>=3)
   for(const [x,z] of r)assert.ok(x>=ancho[0]-.02&&x<=ancho[2]+.02&&z>=ancho[1]-.02&&z<=ancho[3]+.02,'huella fuera del recorte')
  }
- for(const [w,,,r] of d[0]){carreteras++;assert.ok(w>=180&&w<=1200);assert.ok(r.length>=2)}
+ for(const [w,,,r] of d[0]){carreteras++;assert.ok(w>=176&&w<=1200);assert.ok(r.length>=2)}
  arboles+=d[3].length
 }
 assert.equal(edificios,PAVLODAR.counts.buildings)

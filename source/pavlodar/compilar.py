@@ -10,6 +10,8 @@ from collections import defaultdict
 from shapely.geometry import Polygon, LineString, Point, box, shape
 from shapely.ops import polygonize, unary_union, triangulate, transform
 from shapely import make_valid
+from shapely.geometry.polygon import orient
+from shapely.strtree import STRtree
 
 RAIZ=Path(__file__).resolve().parents[2]
 LAT,LON=52.2845,76.9414
@@ -20,7 +22,7 @@ BBOX=(52.16,76.80,52.43,77.22)
 
 def proyectar(lon,lat):return (OX+(lon-LON)*ESCALA_X,OZ-(lat-LAT)*ESCALA_Z)
 def celda(x,z):return (math.floor((x+128)/256),math.floor((z+243)/256))
-def anillo(poly):return [[round(x,2),round(z,2)] for x,z in list(poly.exterior.coords)[:-1]]
+def anillo(poly):return [[round(x,2),round(z,2)] for x,z in list(orient(poly,sign=1).exterior.coords)[:-1]]
 def partes(g,tipo):
     if g.is_empty:return []
     if g.geom_type==tipo:return [g]
@@ -35,9 +37,14 @@ def escribir_bin(ruta,datos):
     ruta.write_bytes(gzip.compress(contenido,mtime=0))
     return hashlib.sha256(contenido).hexdigest()[:12]
 
-def compilar(archivo,salida):
+def compilar(archivo,salida,enriquecer=None):
     with gzip.open(archivo,'rt',encoding='utf-8') as f:datos=json.load(f)
     elementos=datos['elements']
+    if enriquecer:
+        with gzip.open(enriquecer,'rt',encoding='utf-8') as f:complemento=json.load(f)
+        etiquetas={e['id']:e.get('tags',{}) for e in complemento['elements'] if e['type']=='way'}
+        for e in elementos:
+            if e['type']=='way' and e['id'] in etiquetas:e['tags'].update(etiquetas[e['id']])
     a,b=proyectar(BBOX[1],BBOX[0]),proyectar(BBOX[3],BBOX[2])
     limite=transform(lambda x,y,z=None:proyectar(x,y),shape(datos['boundary'])) if datos.get('boundary') else box(min(a[0],b[0]),min(a[1],b[1]),max(a[0],b[0]),max(a[1],b[1]))
     celdas=defaultdict(lambda:[[],[],[],[],[],[],[],[],[]])
@@ -46,7 +53,22 @@ def compilar(archivo,salida):
         x,z=proyectar(lon,lat)
         if limite.covers(Point(x,z)):lugares.append([nombre,'Павлодар',round(x,2),round(z,2),0,.09])
     alturas_reales=0;huellas=0;vias=0;ids=set();poligonos=[];caminos=[]
-    anchuras={'motorway':7,'trunk':6,'primary':5.5,'secondary':4.8,'tertiary':4.3,'residential':3.2,'unclassified':3.2,'living_street':2.5,'service':2.4,'track':2.1}
+    anchuras={'motorway':7,'trunk':7,'primary':7,'secondary':7,'tertiary':3.5,'residential':3.5,'unclassified':3.5,'living_street':3.5,'service':3.5,'track':3.5}
+    def ficha_via(t):
+        via=t.get('highway');unica=t.get('oneway') in ('yes','1','true','-1')
+        kutuzov=bool(re.search('кутуз|kutuz',t.get('name','')+' '+t.get('old_name','')+' '+t.get('name:ru',''),re.I))
+        carriles=3 if kutuzov and unica else 6 if kutuzov else (2 if numero(t.get('lanes'),0)>=2 or via in ('motorway','trunk','primary','secondary') else 1) if unica else 4 if numero(t.get('lanes'),0)>=4 or via in ('motorway','trunk','primary','secondary') else 2
+        return carriles*1.76,unica,carriles
+    # La unión completa evita bordillos transversales en cruces y costuras de celdas.
+    superficies=[];ejes=[]
+    for e in elementos:
+        t=e.get('tags',{});g=e.get('geometry',[])
+        if e['type']=='way' and t.get('highway') in anchuras and len(g)>1:
+            linea=LineString([proyectar(p['lon'],p['lat']) for p in g]).intersection(limite)
+            mitad,_,_=ficha_via(t)
+            for tramo in partes(linea,'LineString'):
+                superficies.append(tramo.buffer(mitad,cap_style=2,join_style=2));ejes.append(tramo)
+    calzadas=unary_union(superficies);reserva_calzadas=calzadas.buffer(.12);indice_vias=STRtree(ejes)
     def casillas(g,margen=0):
         x0,z0,x1,z1=g.bounds
         i0,j0=celda(x0-margen,z0-margen);i1,j1=celda(x1+margen,z1+margen)
@@ -54,6 +76,7 @@ def compilar(archivo,salida):
             for j in range(j0,j1+1):
                 yield i,j,box(i*256-128,j*256-243,i*256+128,j*256+13)
     def zona(g,tipo):
+        if tipo!=3:g=g.difference(reserva_calzadas)
         for poly in partes(make_valid(g.intersection(limite)),'Polygon'):
             if poly.area<1:continue
             zonas_atlas.append([tipo,anillo(poly)])
@@ -97,7 +120,15 @@ def compilar(archivo,salida):
                 if plantas<=0:plantas=5 if t['building'] in ('apartments','dormitory') else 2 if t['building'] in ('commercial','office','retail','school','hospital') else 1
                 plantas=max(1,min(40,round(plantas)))
                 perfil=6 if t['building'] in ('industrial','warehouse','hangar') else 2 if t['building']=='office' else 3 if t['building'] in ('commercial','retail','supermarket') else 4 if t['building'] in ('school','hospital','civic','public','university') else 1 if plantas>2 else 0
-                celdas[f'{i}_{j}'][1].append([id_,plantas,perfil,anillo(forma),[]])
+                ring=anillo(forma);frentes=[]
+                for k,(x,z) in enumerate(ring):
+                    X,Z=ring[(k+1)%len(ring)];l=math.hypot(X-x,Z-z)
+                    if l<2.1:continue
+                    medio=Point((x+X)/2,(z+Z)/2);via_cerca=ejes[indice_vias.nearest(medio)]
+                    q=via_cerca.interpolate(via_cerca.project(medio))
+                    if medio.distance(q)<65 and (q.x-medio.x)*(Z-z)-(q.y-medio.y)*(X-x)>l:
+                        frentes.append(k)
+                celdas[f'{i}_{j}'][1].append([id_,plantas,perfil,ring,frentes])
                 poligonos.append(forma);huellas+=1;alturas_reales+=real
                 calle=t.get('addr:street','');numero_casa=t.get('addr:housenumber','')
                 etiqueta=nombre or (calle+' '+numero_casa).strip()
@@ -106,11 +137,9 @@ def compilar(archivo,salida):
         via=t.get('highway')
         if via in anchuras:
             linea=LineString(puntos).intersection(limite)
-            mitad=numero(t.get('width'),0)/2 or max(anchuras[via],numero(t.get('lanes'),0)*1.6)
-            mitad=min(12,max(1.8,mitad))
-            unica=t.get('oneway') in ('yes','1','true','-1')
+            mitad,unica,carriles=ficha_via(t)
             if t.get('oneway')=='-1':linea=LineString(list(reversed(puntos))).intersection(limite)
-            tipo=3 if via in ('motorway','trunk','primary') else 2 if via in ('secondary','tertiary') else 1 if via in ('residential','unclassified') else 0
+            tipo=3 if via in ('motorway','trunk','primary') else 2 if via in ('secondary','tertiary') else 1
             nombre=nombre or ('Проезд' if via=='service' else 'Дорога')
             for tramo in partes(linea,'LineString'):
                 if tramo.length<.1:continue
@@ -120,9 +149,7 @@ def compilar(archivo,salida):
                     for pieza in partes(tramo.intersection(caja.buffer(mitad+3,join_style=2)),'LineString'):
                         if pieza.length<.15:continue
                         camino=[[round(x,2),round(z,2)] for x,z in pieza.coords]
-                        celdas[f'{i}_{j}'][0].append([round(mitad*100),e['id'],nombre,camino,int(unica),0,0])
-                        for borde in partes(pieza.buffer(mitad,cap_style=2,join_style=2).boundary.intersection(caja),'LineString'):
-                            celdas[f'{i}_{j}'][4].append([[round(x,2),round(z,2)] for x,z in borde.coords])
+                        celdas[f'{i}_{j}'][0].append([round(mitad*100),tipo,nombre,camino,int(unica),None,0,carriles])
         elif via in ('footway','pedestrian','path','cycleway'):
             zona(LineString(puntos).buffer(1.2,cap_style=2),5)
         if len(puntos)>=4 and puntos[0]==puntos[-1] and 'building' not in t:
@@ -134,6 +161,12 @@ def compilar(archivo,salida):
                 if nombre:
                     centro=poly.representative_point()
                     if limite.contains(centro):lugares.append([nombre,'Павлодар',round(centro.x,2),round(centro.y,2),0,.09])
+    for pol in partes(calzadas,'Polygon'):
+        for i,j,caja in casillas(pol):
+            for borde in partes(pol.boundary.intersection(caja),'LineString'):
+                if borde.length>.2:celdas[f'{i}_{j}'][4].append([[round(x,2),round(z,2)] for x,z in borde.coords])
+    from servicios import compilar_servicios
+    compilar_servicios(salida,caminos,poligonos,limite,lugares,celdas,calzadas)
     # Árboles decorativos en zonas verdes, nunca sobre la red vial ni las huellas.
     import random
     rng=random.Random(20261230)
@@ -193,4 +226,5 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input',type=Path,required=True)
     parser.add_argument('--dist',type=Path,default=RAIZ/'dist')
-    args=parser.parse_args();compilar(args.input,args.dist)
+    parser.add_argument('--enrich',type=Path)
+    args=parser.parse_args();compilar(args.input,args.dist,args.enrich)

@@ -7,6 +7,8 @@
 // Para sumar otro: un módulo con el plano y el mobiliario (ver interiorNiza.js)
 // y una línea en INTERIORES con la clave que lleva la casa en casas.js.
 import {materiales,Obra,atlas} from './casaObra.js'
+import {esPavlodar} from './pavlodarMundo.js'
+import {SERVICIOS} from './pavlodarServicios.js'
 export const INTERIORES={
  niza:()=>import('./interiorNiza.js').then(m=>m.niza)
 }
@@ -20,7 +22,9 @@ export function interiorCasa({T,scene,mats,altura,piso,p,camera,renderer,jugador
  function cargar(id){
   if(!INTERIORES[id])return Promise.reject(Error('Sin interior: '+id))
   if(!hechos.has(id))hechos.set(id,(async()=>{
-   const plano=await INTERIORES[id]()
+   const original=await INTERIORES[id]()
+   const casa=SERVICIOS.casas[0]
+   const plano=esPavlodar?{...original,nombre:casa.nombre,sitio:{...original.sitio,x:casa.x-3,z:casa.z-3}}:original
    const lista=materiales(T,mats),R=atlas(T,plano.dibujar)
    const propios={...lista,rotulo:lista.rotuloCon(R.map)}
    const g=new T.Group();g.name='Interior · '+plano.nombre;g.visible=false

@@ -849,7 +849,7 @@ function* fasesSuelo(b,i,j,[red,predios,zonas,arboles,bordes,,,pasos=[]],nivel,o
  recorrido=0
  // Vías privadas de adoquín o piedra: [material, color, metros por repetición] (cerrosAlpes.js).
  const pisoVia=typeof conjuntoDe==='function'?conjuntoDe(i+'_'+j)?.find(g=>g.mod.pisoVia)?.mod.pisoVia:null
- for(const [ancho,clase,nombre,r] of vias){
+ for(const [ancho,clase,nombre,r,unico] of vias){
   const w=ancho/100,propia=typeof conjuntoDe==='function'?conjuntoDe(i+'_'+j)?.find(g=>g.mod.viaPropia)?.mod.viaPropia(ancho,clase,nombre):0 // La Calera: tono y raya propios.
   yield* tramo(r,function*(l,P,banda,x,z,u,v,idx){
    const [,g0,g1]=unir(r,idx,P,u,v,l,w,()=>null)
@@ -901,7 +901,7 @@ function* fasesSuelo(b,i,j,[red,predios,zonas,arboles,bordes,,,pasos=[]],nivel,o
     if(abs(u*a+v*d)<.86||abs((px-x)*v-(pz-z)*u)>.57)continue
     libres.push((px-x)*u+(pz-z)*v)
    }
-   for(let k=1;k<carriles;k++)for(let s=2.7;s<l-1;s+=6.7){
+   for(let k=1;k<carriles;k++)for(let s=2.7;s<l-1;s+=esPavlodar&&!unico&&k===carriles/2?3.15:6.7){
     const t=s+1.55,o=(2*k/carriles-1)*w
     if(enCentro(x+t*u,z+t*v)||libres.some(h=>abs(h-t)<3.87))continue
    if(obra94?.enCebra94(x+t*u-o*v,z+t*v+o*u))continue
@@ -910,7 +910,7 @@ function* fasesSuelo(b,i,j,[red,predios,zonas,arboles,bordes,,,pasos=[]],nivel,o
      return h>-1.64&&h<c.l+1.64&&abs(dx*c.v-dz*c.u)<1.28+1.62*abs(u*c.v-v*c.u)
     }))continue
     if(centro?.sinPintura?.(x+(s+1.5)*u,z+(s+1.5)*v))continue
-    banda('paint',0xd0cabb,s,min(s+3.15,l),o-.058,o+.058,.201)
+    banda('paint',esPavlodar&&!unico&&k===carriles/2?0xf4da81:0xd0cabb,s,min(s+3.15,l),o-.058,o+.058,.201)
    }
   })
  }

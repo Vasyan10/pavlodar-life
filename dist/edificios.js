@@ -16,6 +16,7 @@ import {brillo} from './brillo.js'
 import {perfilNorte,vestirNorte} from './fachadasNorte.js'
 import {altura as terreno} from './relieve.js'
 import {fachadasNuevas,patinaActiva} from './patina.js'
+import {esPavlodar} from './pavlodarMundo.js'
 
 // Cobertura del píxel por una línea aislada o por franjas que se repiten.
 // Medir la huella antes de fract/mod evita derivadas espurias al cruzar la junta.
@@ -486,7 +487,7 @@ const azoteas=[
 // vista y con qué tonos. El resto lleva pañete pintado, graniplast o concreto.
 const ladrillos=[0xba7d5c,0xb07052,0x9e5c46,0xb47a58,0x96604e,0xb28c69,0x80574a,0xbd8766]
 const panetes=[0xdcd5c6,0xe2dfd6,0xd8c8a4,0xc9b592,0xb4b3ae,0xe0ddd2,0xa9a69f,0xb5c0ae,0xaebac0,0xd6b79c,0xdbc698,0xcfc8ba]
-const parteLadrillo=[.56,.74,0,.36,.6,.46,0,.4]
+const parteLadrillo=esPavlodar?[.35,.38,0,.25,.3,.35,0,.4]:[.56,.74,0,.36,.6,.46,0,.4]
 // Todo lo que no tiene ficha, medida ni módulo propio.
 function esGenerico(id,pisos){
  return nuevas&&!acabadosMedidos.has(id)&&!acabadosPrioritarios.has(id)&&!parque11A.has(id)&&

@@ -1,3 +1,4 @@
+import {adaptarTiendas} from './pavlodarJugable.js'
 // Ropa del jugador. El personaje es siempre el mismo: cada pinta es el cuerpo
 // de una de las personas de calle/*.bin, que traen la ropa horneada, con la
 // cabeza del protagonista encima (modelosPersonas.js arma la persona
@@ -37,6 +38,7 @@ export const TIENDAS=[
  {id:'andino',nombre:'Sastrería Andino',lugar:'Centro Andino',lema:'Para que lo dejen entrar a donde sea.',
   vendedor:{nombre:'Don Octavio',modelo:2,persona:'oficina05',x:399.6,z:1098.4}}
 ]
+adaptarTiendas(TIENDAS)
 const CLAVE='bogotown.ropero'
 export const pinta=id=>PINTAS.find(q=>q.id===id)
 

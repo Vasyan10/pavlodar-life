@@ -1,3 +1,4 @@
+import {adaptarMisiones} from './pavlodarJugable.js'
 // Encargos con personajes. Cada uno lo da un personaje parado en la ciudad, marcado con
 // un rombo sobre la cabeza y un punto morado en el minimapa.
 // Se habla con E (o el botón de acción) estando a pie y cerca.
@@ -74,6 +75,7 @@ const MISIONES=[
   frase:'Necesito que siga a un carro sin que lo pille. Ni muy cerca ni muy lejos. Un minuto, y me cuenta para dónde va.',
   pasos:[carro(),{tipo:'seguir',duracion:60,texto:'Sigue al carro marcado sin acercarte mucho'}]}
 ]
+adaptarMisiones(LUGARES,MISIONES)
 const RADIO=14,CLAVE='bogotown.misiones',EMBUDO='bogotown.embudo'
 // Un color por significado, igual en la calle y en los mapas: morado quien da un encargo,
 // turquesa a dónde ir ahora y rojo a quién seguir.

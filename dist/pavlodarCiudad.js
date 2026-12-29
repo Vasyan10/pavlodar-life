@@ -6,6 +6,7 @@ import {R} from './nivelGrafico.js'
 import {descomprimir} from './chico.js'
 import {registrar,retirar} from './espacio.js'
 import {construirPavlodar,liberarPavlodar} from './ciudad.js'
+import {locales} from './locales.js'
 
 export function sectoresPavlodar(preparar){
  const activos=new Map(),cache=new Map(),peticiones=new Map(),errores=new Map()
@@ -49,7 +50,7 @@ export function sectoresPavlodar(preparar){
     const t=objetivos.find(t=>cache.has(t.id)&&activos.get(t.id)?.n!==t.n)
     if(!t)break
     const d=cache.get(t.id),g=new T.Group()
-    tarea={...t,d,g,pasos:construirPavlodar(t,d,t.n,null,g,preparar,null,null,null)}
+    tarea={...t,d,g,pasos:construirPavlodar(t,d,t.n,locales,g,preparar,null,null,null)}
    }
    try{
     const r=tarea.pasos.next()

@@ -1,3 +1,4 @@
+import {adaptarCasas} from './pavlodarJugable.js'
 // Casas del jugador. Cada una tiene un portero en la entrada (E para entrar),
 // un ropero con la ropa comprada (ropero.js) y un garaje en la calle del frente.
 // Las que traen interior (casaInterior.js) se recorren a pie: cama, clóset,
@@ -32,6 +33,7 @@ export const CASAS=[
   portero:{nombre:'Don Hipólito',modelo:2,persona:'vigilante01',x:-4410,z:-1368.5},
   garaje:{x:-4401.7,z:-1360.3,a:-1.4244,paso:6.2}}
 ]
+adaptarCasas(CASAS)
 const CLAVE='bogotown.casas',AZUL=0x4cc9f0,TONO='#4cc9f0',VENTA='#9fb3bd'
 const casaDe=id=>CASAS.find(c=>c.id===id)
 export function cupo(casa,i){
@@ -71,7 +73,7 @@ function puertaDe(c){
 }
 const nombreAuto=r=>r.sport?tr('Deportivo'):r.taxi?tr('Taxi'):perfilesCarro[r.perfil]?.[0]||tr('Carro')
 // Dentro de una frase: 'el apartaestudio de Niza'. En inglés empieza por el barrio y no se baja.
-const enFrase=c=>idioma==='en'?tr(c.corto):c.corto[0].toLowerCase()+c.corto.slice(1)
+const enFrase=c=>idioma!=='es'?tr(c.corto):c.corto[0].toLowerCase()+c.corto.slice(1)
 
 // auto(): último carro que manejó el jugador. curar(n): vida. vestir: lo hace ropero.alCambiar en ropa.js.
 // mundo: lo que necesitan los interiores ({T,scene,mats,altura,piso,camera,renderer,jugador,invalidar})
