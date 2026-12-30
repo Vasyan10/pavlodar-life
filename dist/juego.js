@@ -66,9 +66,10 @@ import {crearAccesoVehiculo,esAvisoConducir} from './accesoVehiculo.js'
 import {misiones} from './misiones.js'
 import {inicioHabilitado} from './inicio.js'
 import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
-import {trabajos} from './trabajos.js'
+import {trabajos,ARRIENDO_VEHICULO} from './trabajos.js'
 import {tieneLicenciaGuardada} from './courierBici.js'
 import {gruzchik} from './gruzchik.js'
+import {cargaUrbana} from './cargaUrbana.js'
 import {carga} from './control.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {taxiNpc as crearTaxiNpc} from './taxiNpc.js'
@@ -680,6 +681,19 @@ centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parque
   p.x=bx;p.z=bz;piso.bajar(q);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
  }
 }})
+const gruzPerevozka=cargaUrbana({T,scene,p,altura,say,hud:$('#hud'),gente,parqueo,ubicarAuto,puntoMini,camello,
+ tieneLicencia:()=>escuela.tieneLicencia(),activo:esPavlodar,prueba:modoPrueba,arriendo:ARRIENDO_VEHICULO,
+ ocupado:()=>mision.activa||camello.activo||!!escuela?.activa,
+ soltarAuto:q=>{
+  if(ultimoAuto===q)ultimoAuto=null
+  if(p.seat===q){
+   p.v=0;p.steer=0;p.aim=0;p.seat=null
+   let bx=q.x-1.8*cos(q.a),bz=q.z-1.8*sin(q.a)
+   if(blocked(bx,bz,.31,null,true,q.nivel||0)){bx=q.x+1.8*cos(q.a);bz=q.z+1.8*sin(q.a)}
+   if(blocked(bx,bz,.31,null,true,q.nivel||0)){bx=q.x;bz=q.z}
+   p.x=bx;p.z=bz;piso.bajar(q);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
+  }
+ }})
 const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,blocked,
  obtenerAutoLocal:()=>garajeJuego?.estado?.().autoActivo||null,
  tieneLicencia:()=>escuela.tieneLicencia(),
@@ -753,7 +767,7 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
  try{
  await Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)])
  await traerAvioneta(x,z)
- if(reinicio){gruz.viajar();carga.lenta=!!gruz.lleva;garajeJuego.limpiar();camello.fallar();escuela.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
+ if(reinicio){gruz.viajar();(typeof gruzPerevozka!=='undefined'&&gruzPerevozka?.viajar());carga.lenta=!!gruz.lleva;garajeJuego.limpiar();camello.fallar();escuela.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
 
  let encontrado=false
  const libreLlegada=(X,Z)=>{
@@ -772,7 +786,7 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
   }
  }
  if(!encontrado)throw Error('No hay un paso libre')
- gruz.viajar();carga.lenta=!!gruz.lleva
+ gruz.viajar();(typeof gruzPerevozka!=='undefined'&&gruzPerevozka?.viajar());carga.lenta=!!gruz.lleva
  camello.fallar();escuela.fallar();ultimoAuto=null
  ley.limpiar()
  if(p.seat?.ride){p.seat.tomado=false;p.seat.ocultaCapo=false}
@@ -818,7 +832,7 @@ const navegacion=mapa(p,estado=>{
 },(x,z,a,pitch,nombre,reinicio,tablero)=>{
  if(esPavlodar&&(!modoPrueba||opciones.get('taxi')==='1'))return taxiNpc.pedir({x,z,a,nombre})
  uso.viaje(x,z);return viajar(x,z,a,pitch,nombre,reinicio,tablero,true)
-},esPavlodar?PARADAS:paradasCiudad,()=>enEncargo()?[...(mision.activa?mision.puntos():[]),...camello.puntos(),...escuela.puntos(),...(taxiNpc?taxiNpc.puntos():[]),...red.puntos()]:[...mision.puntos(),...tienda.puntos(),...mecanica.puntos(),...vestuario.puntos(),...hogar.puntos(),...centro.puntos(),...camello.puntos(),...escuela.puntos(),...(taxiNpc?taxiNpc.puntos():[]),...red.puntos()],()=>[prediosChico,...ciudad.vecinas(p.x,p.z,600)],enEncargo)
+},esPavlodar?PARADAS:paradasCiudad,()=>enEncargo()?[...(mision.activa?mision.puntos():[]),...camello.puntos(),...escuela.puntos(),...(taxiNpc?taxiNpc.puntos():[]),...red.puntos()]:[...mision.puntos(),...tienda.puntos(),...mecanica.puntos(),...vestuario.puntos(),...hogar.puntos(),...centro.puntos(),...gruzPerevozka.puntos(),...camello.puntos(),...escuela.puntos(),...(taxiNpc?taxiNpc.puntos():[]),...red.puntos()],()=>[prediosChico,...ciudad.vecinas(p.x,p.z,600)],enEncargo)
 taxiNpc=crearTaxiNpc({
  hud:$('#hud'),p,say,gente,liberar:()=>raton?.soltar(),parqueo,ubicarAuto,puntoMini,
  obtenerGrafo:()=>navegacion.atlas?.grafo||null,ciudad,piso,blocked,traffic,
@@ -1102,6 +1116,7 @@ for(const cuando of ['cambio-idioma','guardar-lugar'])addEventListener(cuando,()
 function use(){
  if(paused||viajando||jugador.marcha.enVuelo||jugador.salto>.025)return
  if(gruz?.usar()){uiTime=-1e4;return}
+ if(gruzPerevozka?.usar()){uiTime=-1e4;return}
  // Adentro de la casa F solo sirve para lo de la casa.
  if(hogar.usar()){uiTime=-1e4;return}
  if(p.seat?.pasajeroOnline){if(p.seat.autoPropioDueno)red.bajarAutoPropio();else red.bajarPasajero();uiTime=-1e4;return}
@@ -1426,7 +1441,7 @@ function mini(){
  navegacion.dibujarRutaMini(map,scale)
  etiquetasMini=nombresMini(map,tramosMini,p,scale,rumboMini)
  const encargo=enEncargo()
- if(!encargo){navegacion.dibujarPoisMini(map,scale,rumboMini);tienda.mini(map,p,scale);mecanica.mini(map,p,scale);vestuario.mini(map,p,scale);hogar.mini(map,p,scale);centro.mini(map,p,scale)}
+ if(!encargo){navegacion.dibujarPoisMini(map,scale,rumboMini);tienda.mini(map,p,scale);mecanica.mini(map,p,scale);vestuario.mini(map,p,scale);hogar.mini(map,p,scale);centro.mini(map,p,scale);gruzPerevozka.mini(map,p,scale)}
  if(!encargo||mision.activa)mision.mini(map,scale)
  else mision.sucio=false
  camello.mini(map,scale);escuela.mini(map,p,scale);taxiNpc?.mini(map,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
@@ -1627,7 +1642,7 @@ function tick(now){
    scene.userData.vidaZonaG?.(dt)
    gente.actualizar(dt,now)
   }
-  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);taxiNpc?.actualizar(dt,now);escuela.actualizar(dt,now);gruz.actualizar(dt);carga.lenta=!!gruz.lleva;jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
+  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);taxiNpc?.actualizar(dt,now);escuela.actualizar(dt,now);gruz.actualizar(dt);gruzPerevozka.actualizar(dt);carga.lenta=!!gruz.lleva;jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
   fachadas.actualizar({x:p.x,z:p.z,vx:p.v*sin(p.a),vz:-p.v*cos(p.a),dx:sin(p.a+p.aim),dz:-cos(p.a+p.aim)})
   if(now-uiTime>90){
    const volando=p.seat?.avion
