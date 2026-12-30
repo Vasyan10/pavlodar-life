@@ -51,12 +51,55 @@ estilo.textContent=`
  #menuAdmin .ajGrupos{grid-template-columns:minmax(0,1.5fr) minmax(0,.72fr) minmax(0,1.15fr)}
  #menuAdmin .ajSuma{flex:1 1 70px;width:70px;min-width:60px}
 }
-@media(max-width:710px){
- #menuAdmin .ajGrupos{grid-template-columns:1fr;gap:6px}
- #menuAdmin .ajAcc{flex-wrap:nowrap;margin-top:2px}
- #menuAdmin .ajAcc button{padding:4px 6px;font-size:11px;min-width:0}
- #menuAdmin .ajSuma{flex:1 1 0;width:0}
+@media(pointer:coarse),(max-width:710px){
+ #menuAdmin .aj button{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere;padding:5px 6px;line-height:1.2}
+ #menuAdmin .ajTop button{flex:0 0 auto;padding:5px 8px;white-space:nowrap}
+ #menuAdmin .ajAcc button{flex:1 1 40%}
+ #menuAdmin .ajSuma{flex:1 1 100%;width:100%;min-width:0}
 }
+@media(max-width:710px){
+ #menuAdmin .ajTop{flex-wrap:wrap;gap:6px}
+ #menuAdmin .ajTop .adminTitulo{order:0;white-space:nowrap;font-size:13px}
+ #menuAdmin .ajTop .ajCuenta{order:1}
+ #menuAdmin .ajTop .ajRefresh{order:2;margin-left:auto}
+ #menuAdmin .ajTop input{order:3;flex:1 1 55%;width:0;min-width:0;height:38px;padding:4px 7px}
+ #menuAdmin .ajTop .ajBuscar{order:4}
+ #menuAdmin .ajFila.dato,#menuAdmin .ajFila.cab{
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  grid-template-areas:"name balance" "id status";
+  gap:2px 6px;padding:6px 7px;font-size:12px;min-height:48px
+ }
+ #menuAdmin .ajFila>span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+ #menuAdmin .ajFila.dato>span:nth-child(1),#menuAdmin .ajFila.cab>span:nth-child(1){display:none}
+ #menuAdmin .ajFila.dato>span:nth-child(2),#menuAdmin .ajFila.cab>span:nth-child(2){grid-area:name}
+ #menuAdmin .ajFila.dato>span:nth-child(3),#menuAdmin .ajFila.cab>span:nth-child(3){display:block;grid-area:id;color:#c5cdd4}
+ #menuAdmin .ajFila.dato>span:nth-child(4),#menuAdmin .ajFila.cab>span:nth-child(4){grid-area:balance;text-align:right}
+ #menuAdmin .ajFila.dato>span:nth-child(5),#menuAdmin .ajFila.cab>span:nth-child(5){grid-area:status;text-align:right}
+ #menuAdmin .ajFila.cab{min-height:28px;padding-top:3px;padding-bottom:3px}
+ #menuAdmin .ajFila .ajNombre .adminIcono{display:none}
+ #menuAdmin .ajNombre span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+ #menuAdmin .ajGrid{grid-template-columns:minmax(0,100px) minmax(0,1fr);font-size:12px}
+ #menuAdmin .ajGrid span{overflow-wrap:anywhere}
+ #menuAdmin .ajCardTop button{flex:0 0 auto}
+ #menuAdmin .ajCardTop b{min-width:0;overflow-wrap:anywhere}
+ #menuAdmin .ajPag{gap:5px}
+ #menuAdmin .ajPag button{flex:1 1 0;padding:4px 3px;font-size:11px}
+ #menuAdmin .ajPag>span{flex:0 0 auto;text-align:center;font-size:11px}
+ #menuAdmin .ajGrupos{grid-template-columns:minmax(0,1fr);gap:6px}
+ #menuAdmin .ajAcc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:3px}
+ #menuAdmin .ajAcc button{width:100%;min-width:0;padding:4px 5px;font-size:12px}
+ #menuAdmin .ajAcc .ajSuma{grid-column:1/-1;width:100%;min-width:0;height:38px}
+}
+#menuAdmin .ajCabecera{display:contents}
+@media(max-width:710px){
+ #menuAdmin .aj .ajTop{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px}
+ #menuAdmin .aj .ajCabecera{display:flex;grid-column:1/-1;align-items:center;gap:6px}
+ #menuAdmin .aj .ajTop input{grid-column:1;grid-row:2}
+ #menuAdmin .aj .ajTop .ajBuscar{grid-column:2;grid-row:2}
+ #menuAdmin .aj .ajTop .ajRefresh{grid-column:3;grid-row:2;margin:0}
+ #menuAdmin .aj .ajTop button{padding:4px 6px;font-size:11px}
+}
+
 `
 document.head.appendChild(estilo)
 
@@ -95,9 +138,11 @@ registrarSeccionAdmin('jugadores',{
    const cuenta=api.el('span','ajCuenta',String(jugadores.length))
    const busca=api.el('input')
    busca.type='search';busca.placeholder='Ник или ID';busca.value=q;busca.setAttribute('aria-label','Поиск игрока')
-   const buscar=api.el('button','','Найти');buscar.type='button'
-   const refresh=api.el('button','','Обновить');refresh.type='button'
+   const buscar=api.el('button','ajBuscar','Найти');buscar.type='button'
+   const refresh=api.el('button','ajRefresh','Обновить');refresh.type='button'
+   const cabecera=api.el('div','ajCabecera');cabecera.append(titulo,cuenta)
    top.append(cuenta,busca,buscar,refresh)
+   top.prepend(cabecera)
    raiz.append(top)
    const tabla=api.el('div','ajTabla')
    const cab=api.el('div','ajFila cab')
@@ -221,6 +266,7 @@ registrarSeccionAdmin('jugadores',{
     const n=monto()
     if(!n){api.estado('Введите целое положительное число');return}
     const tipo=accion==='dar'?'Выдать':'Снять'
+    if(accion==='quitar'&&ficha.cuenta&&Number.isFinite(ficha.saldo)&&n>ficha.saldo){api.estado('Недостаточно средств');return}
     if(ajustesAdmin.confirmarDinero&&!await api.confirmar(tipo+' '+dinero(n)+' игроку '+ficha.nombre+'?'))return
     if(ficha.enLinea&&ficha.conexion)pedir({op:accion,a:ficha.conexion,monto:n})
     else pedir({op:'jugadores_cuenta',jugador:ficha.nombre,accion,monto:n})

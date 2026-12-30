@@ -1,7 +1,7 @@
 // Админ-панель: каждое действие разрешает сервер только подтверждённому владельцу (/owner).
 import {accionAdmin,escribirRegistro,leerRegistro} from './adminRegistro.js'
 import './adminSecciones.js'
-import {manejarLideres,OPS_LIDERES,restaurarNombrado,idPublicoApodo} from './adminLideres.js'
+import {manejarLideres,OPS_LIDERES,restaurarNombrado,idPublicoApodo,buscarJugadorAdmin} from './adminLideres.js'
 import {manejarBloqueos,OPS_BLOQUEOS,bloqueoActivo} from './adminBloqueos.js'
 import {manejarAkimAdmin,OPS_AKIM} from './adminAkim.js'
 import {manejarJugadores,OPS_JUGADORES} from './adminJugadores.js'
@@ -40,10 +40,12 @@ export class Admin{
   mesa.encolarAsync(async()=>{
    try{
     if(!esAdmin(mesa,j)){this.enviar(j,{t:'admin',ok:false,opId,codigo:'sin_permiso'});return}
+    let objetivo=null
+    if(!LECTURAS.has(m.op)){try{objetivo=await this.objetivoRegistro(m,todos)}catch{objetivo=null}}
     const extra=accionAdmin(m.op)
     const r=extra?await extra({admin:this,mesa,j,m,todos}):await this.ejecutar(j,m,todos)
     if(r?.pendiente)return
-    if(!LECTURAS.has(m.op)&&!r?.sinRegistro)await this.anotar(j,m,r)
+    if(!LECTURAS.has(m.op)&&!r?.sinRegistro)await this.anotar(j,m,r,objetivo)
     await this.responder(j,m,todos,r)
    }catch(e){
     console.warn('admin',e?.message||'error')
@@ -98,10 +100,51 @@ export class Admin{
   }
   return null
  }
- async anotar(j,m,r){
+ async objetivoRegistro(m,todos){
+  const mesa=this.mesa
+  if(m.op==='anuncio')return 'все'
+  if(m.op==='ajustes_guardar')return 'Настройки админ-панели'
+  if(m.op==='akim_nombrar'){
+   const e=await mesa.economia.almacen.get('admin:akim')
+   return e?.ganador?.nombre||'Аким'
+  }
+  if(m.op==='akim_abrir'||m.op==='akim_cerrar')return 'Аким'
+  if(typeof m.a==='string'){
+   const o=this.jugadores(todos).find(x=>x.id===m.a)
+   if(o)return o.nombre
+  }
+  const consulta=[m.a,m.jugador,m.apodo,m.clave].find(v=>typeof v==='string'&&v.trim())
+  if(consulta){
+   if(m.op==='bloqueos_quitar'||m.op==='desbanear'){
+    const bans=await this.leerBans()
+    for(const [k,b] of Object.entries(bans)){
+     if(k===norm(consulta)||b?.id===consulta||idPublicoApodo(k)===consulta)return b?.nombre||k
+    }
+   }
+   const p=await buscarJugadorAdmin(mesa,todos,consulta)
+   return p?.nombre||consulta
+  }
+  if(m.op==='quitar_jefe'||m.op==='aprobacion'||m.op==='aprobar')return 'Начальник АвтоЦОНа'
+  if(typeof m.empresa==='string')return m.empresa==='autoczon'?'Начальник АвтоЦОНа':m.empresa
+  return ''
+ }
+ async anotar(j,m,r,previo=null){
   try{
-   const objetivo=typeof m.a==='string'?m.a:(typeof m.jugador==='string'?m.jugador:(typeof m.apodo==='string'?m.apodo:(typeof m.empresa==='string'?m.empresa:(m.op==='anuncio'?'все':''))))
-   await escribirRegistro(this.mesa,{admin:j.nombre,accion:String(m.op||''),objetivo,ok:r?.ok!==false,codigo:r?.codigo||'',monto:Number.isSafeInteger(m.monto)?m.monto:null})
+   const objetivo=previo??(typeof m.a==='string'?m.a:(typeof m.jugador==='string'?m.jugador:(typeof m.apodo==='string'?m.apodo:(typeof m.empresa==='string'?m.empresa:(m.op==='anuncio'?'все':'')))))
+   const accion=m.op==='jugadores_cuenta'&&['dar','quitar','licencia'].includes(m.accion)?m.accion:String(m.op||'')
+   let accionRu
+   if(accion==='licencia'&&typeof m.valor==='boolean')accionRu=m.valor?'Выдача водительских прав':'Снятие водительских прав'
+   else if((m.op==='aprobar'||m.op==='lideres_aprobar')&&m.valor===false)accionRu='Снятие одобрения руководителя'
+   else if(m.op!==accion)accionRu={dar:'Выдача денег',quitar:'Снятие денег',licencia:'Изменение водительских прав'}[accion]
+   if(accionRu&&r?.repetido)accionRu+=' (повтор)'
+   else if(r?.repetido&&(accion==='dar'||accion==='quitar'))accionRu=(accion==='dar'?'Выдача денег':'Снятие денег')+' (повтор)'
+   let monto=Number.isSafeInteger(m.monto)?m.monto:null
+   if(accion==='dar'||accion==='quitar'){
+    if(r?.repetido)monto=0
+    else if(r?.ok!==false&&Number.isSafeInteger(r?.cambio))monto=Math.abs(r.cambio)
+    else if(r?.ok===false)monto=0
+   }
+   await escribirRegistro(this.mesa,{admin:j.nombre,accion:String(m.op||''),accionRu,objetivo,ok:r?.ok!==false,codigo:r?.codigo||'',monto})
   }catch(e){console.warn('admin registro',e?.message||'error')}
  }
  async ejecutar(j,m,todos){
@@ -164,7 +207,7 @@ export class Admin{
    const destino=m.op==='ir'?o:j
    if(!this.posicion(destino,todos)){
     // Después de hibernar la posición puede faltar: el cliente la vuelve a enviar.
-    this.esperando.set(j.id,{j,m,destino,hasta:mesa.ahora()+10000})
+    this.esperando.set(j.id,{j,m,destino,objetivo:o.nombre,hasta:mesa.ahora()+10000})
     this.enviar(destino,{t:'admin_evento',op:'posicion'})
     return {pendiente:true}
    }
@@ -228,7 +271,9 @@ export class Admin{
    this.esperando.delete(id)
    this.mesa.encolarAsync(async()=>{
     if(!esAdmin(this.mesa,p.j))return
-    await this.responder(p.j,p.m,todos,this.teleportar(p.j,p.m,todos))
+    const r=this.teleportar(p.j,p.m,todos)
+    await this.anotar(p.j,p.m,r,p.objetivo??null)
+    await this.responder(p.j,p.m,todos,r)
    })
   }
  }

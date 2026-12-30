@@ -287,7 +287,8 @@ export class Economia{
      if(c.saldo+m.monto>MAX_SALDO)return {ok:false,codigo:'max_saldo'}
      c.saldo+=m.monto;cambio=m.monto
     }else{
-     cambio=-Math.min(c.saldo,m.monto);c.saldo+=cambio
+     if(m.monto>c.saldo)return {ok:false,codigo:'sin_fondos'}
+     cambio=-m.monto;c.saldo+=cambio
     }
    }else if(m.op==='licencia'&&typeof m.valor==='boolean'){
     if(m.valor){
