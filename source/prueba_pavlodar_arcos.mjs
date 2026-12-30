@@ -1,0 +1,89 @@
+// Арки зданий Павлодара: каждый проём привязан к своему зданию (полный osm id + точка проёма),
+// лежит на контуре здания, проходит его насквозь и не уже дороги, которая через него идёт.
+import assert from 'node:assert/strict'
+import {readFileSync,readdirSync} from 'node:fs'
+import {gunzipSync} from 'node:zlib'
+import {ARCOS,ARCOS_OSM} from '../dist/arcosDatos.js'
+import {arkiZdaniya,chastiBezArok} from '../dist/arcos.js'
+
+const dir=new URL('../dist/pavlodar/',import.meta.url)
+const zdaniya=[]
+for(const f of readdirSync(dir)){
+ if(!f.endsWith('.bin')||f==='atlas.bin')continue
+ let b=readFileSync(new URL(f,dir));if(b[0]===0x1f)b=gunzipSync(b)
+ for(const p of JSON.parse(b)[1])zdaniya.push({id:p[0],ring:p[3]})
+}
+function vnutri(ring,x,z){
+ let s=false
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const a=ring[i],c=ring[j]
+  if((a[1]>z)!==(c[1]>z)&&x<(c[0]-a[0])*(z-a[1])/(c[1]-a[1])+a[0])s=!s
+ }
+ return s
+}
+// Расстояние от точки до контура.
+function doKontura(ring,x,z){
+ let d=Infinity
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const a=ring[j],b=ring[i],dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1
+  const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l2))
+  d=Math.min(d,Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz))
+ }
+ return d
+}
+const vnutriKuskov=(kuski,x,z)=>kuski.some(k=>vnutri(k,x,z))
+
+assert.ok(ARCOS_OSM?.data&&/ODbL/.test(ARCOS_OSM.licenziya)&&/OpenStreetMap/.test(ARCOS_OSM.avtorstvo),'нет даты выгрузки OSM или указания ODbL')
+let proemov=0,podtv=0
+const klyuchi=new Set()
+for(const a of ARCOS){
+ assert.ok(Number.isInteger(a.osm)&&a.osm>0,'плохой osm id здания')
+ const base=2000000000+a.osm%100000000
+ for(const q of a.p){
+  proemov++
+  const metka=`здание osm ${a.osm} (${a.addr}), дорога ${q.via}`
+  assert.ok(['подтверждена','предположительная'].includes(q.status),'нет отметки подтверждения: '+metka)
+  if(q.status==='подтверждена')podtv++
+  const key=a.osm+':'+q.centrum.join(',')
+  assert.ok(!klyuchi.has(key),'повтор проёма: '+metka);klyuchi.add(key)
+  // Здание: игровой id от базового до базового+20, точка проёма внутри контура.
+  const svoi=zdaniya.filter(z=>z.id>=base&&z.id<=base+20&&vnutri(z.ring,q.centrum[0],q.centrum[1]))
+  assert.equal(svoi.length,1,`проём не на своём здании (${svoi.length}): `+metka)
+  const ring=svoi[0].ring
+  // Проём насквозь: оба конца оси снаружи здания, середина внутри.
+  const [A,B]=q.eje
+  assert.ok(!vnutri(ring,A[0],A[1])&&!vnutri(ring,B[0],B[1]),'ось проёма не выходит из здания: '+metka)
+  assert.ok(vnutri(ring,(A[0]+B[0])/2,(A[1]+B[1])/2),'середина проёма вне здания: '+metka)
+  // Проём лежит на здании: заметная часть прямоугольника внутри контура.
+  const cx=q.poly.reduce((s,p)=>s+p[0],0)/q.poly.length,cz=q.poly.reduce((s,p)=>s+p[1],0)/q.poly.length
+  let v=0,n=0
+  for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){
+   const x=cx+(q.poly[0][0]-cx)*0+0, u=i/10, w=j/10
+   const px=(1-u)*(1-w)*q.poly[0][0]+u*(1-w)*q.poly[1][0]+u*w*q.poly[2][0]+(1-u)*w*q.poly[3][0]
+   const pz=(1-u)*(1-w)*q.poly[0][1]+u*(1-w)*q.poly[1][1]+u*w*q.poly[2][1]+(1-u)*w*q.poly[3][1]
+   n++; if(vnutri(ring,px,pz))v++
+  }
+  assert.ok(v/n>=0.3,`проём вне контура здания (${(v/n).toFixed(2)}): `+metka)
+  // Ширина: не уже дороги.
+  const shirina=Math.min(...q.poly.map((p,i)=>{const r=q.poly[(i+1)%4];return Math.hypot(r[0]-p[0],r[1]-p[1])}))
+  assert.ok(q.doroga>0,'нет ширины дороги: '+metka)
+  assert.ok(shirina>=q.doroga-0.01&&q.ancho>=q.doroga-0.01,`проём уже дороги (${shirina.toFixed(2)} < ${q.doroga}): `+metka)
+  // Столкновения: вдоль оси внутри здания свободно, рядом со стеной проёма — стена.
+  const kuski=chastiBezArok(svoi[0].id,ring)
+  assert.ok(kuski&&kuski.length>=2,'контур здания не разделён проёмом: '+metka)
+  const L=Math.hypot(B[0]-A[0],B[1]-A[1]),ux=(B[0]-A[0])/L,uz=(B[1]-A[1])/L
+  for(let t=0;t<=1.0001;t+=0.05){
+   const x=A[0]+(B[0]-A[0])*t,z=A[1]+(B[1]-A[1])*t
+   if(vnutri(ring,x,z))assert.ok(!vnutriKuskov(kuski,x,z),'столкновение внутри проёма: '+metka)
+  }
+  const nx=-uz,nz=ux,mx=(A[0]+B[0])/2,mz=(A[1]+B[1])/2
+  for(const s of [-1,1]){
+   const x=mx+s*nx*(shirina/2+0.6),z=mz+s*nz*(shirina/2+0.6)
+   if(vnutri(ring,x,z)&&doKontura(ring,x,z)>0.3)assert.ok(vnutriKuskov(kuski,x,z),'стена рядом с проёмом не держит: '+metka)
+  }
+ }
+}
+// Ни одно здание не получает чужую арку: число зданий с арками.
+const sArkoy=zdaniya.filter(z=>arkiZdaniya(z.id,z.ring)).length
+assert.equal(sArkoy,ARCOS.length,`зданий с арками ${sArkoy}, в данных ${ARCOS.length}`)
+console.log(`Pavlodar arcos: ${proemov} проёмов в ${ARCOS.length} зданиях, подтверждено OSM ${podtv}, предположительных ${proemov-podtv}`)
