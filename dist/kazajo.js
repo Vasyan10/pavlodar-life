@@ -22,6 +22,7 @@ export default {
   "Larga · 3": "Ұзын қару · 3",
   "Larga": "Ұзын қару",
   "Saltar": "Секіру",
+  "Mapa de Pavlodar": "Павлодар картасы",
   "Pavlodar": "Павлодар",
   "Pavlodar / Kazajistán": "Павлодар / Қазақстан",
   "Clic": "Басу",
