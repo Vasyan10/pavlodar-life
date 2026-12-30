@@ -7,10 +7,76 @@
 // Incoming JSON messages (field t):
 //   entrar {nombre} · p {d:[x,z,n,h,a,v,s,m,ap,pi,sa], q?:1} · f {ve,b,v} · tiro · puno · golpe {a,daño,p} · baja {a} · cae · chat · partida
 //   voz {on:0|1} (activar o apagar la voz) · vs {a:id, d:{k:'o'|'a',sdp}|{k:'i',c}|{k:'b'}} (señalización WebRTC de la voz)
+//   dueno {codigo}|{token} (verificación privada del coche personal del dueño; nunca se reenvía)
 // Outgoing JSON messages:
 //   hola {v,id,cupo,jugadores} · l {j:[[id,...d],...]} · forwarded messages with de:<senderId> · sale {de}
-//   voz {de,on} · vs {de,d} (sólo al destinatario)
+//   voz {de,on} · vs {de,d} (sólo al destinatario) · dueno {ok,token?,revalidado?,motivo?} (sólo al remitente)
 export const CUPO=50,LARGO=1024,MAX_NOMBRE=20,SALA_PAVLODAR='pavlodar'
+export const APODO_DUENO='Vasyan',AUTO_DUENO_ID='grandeur2017'
+export const MAX_INTENTOS_DUENO=5,BLOQUEO_DUENO_MS=15*60*1000,TOKEN_DUENO_MS=30*24*3600*1000
+
+export function normalizarApodo(apodo){
+ return String(apodo??'').trim().normalize('NFC').toLowerCase()
+}
+
+export function esVehiculoDueno(ve){
+ return typeof ve==='string'&&/(?:^|\/)grandeur2017(?:\/|$)/i.test(ve)
+}
+
+const enc=new TextEncoder()
+function igualesConstante(a,b){
+ if(!a||!b||a.length!==b.length)return false
+ let d=0
+ for(let i=0;i<a.length;i++)d|=a[i]^b[i]
+ return d===0
+}
+function bytesAB64Url(u8){
+ let s=''
+ for(let i=0;i<u8.length;i++)s+=String.fromCharCode(u8[i])
+ return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')
+}
+function b64UrlABytes(str){
+ if(typeof str!=='string'||!/^[A-Za-z0-9_-]{16,128}$/.test(str))return null
+ const pad=str.length%4===0?'':'='.repeat(4-(str.length%4))
+ try{
+  const bin=atob(str.replace(/-/g,'+').replace(/_/g,'/')+pad)
+  const out=new Uint8Array(bin.length)
+  for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i)
+  return out
+ }catch{return null}
+}
+async function sha256Bytes(texto){
+ const buf=await crypto.subtle.digest('SHA-256',enc.encode(texto))
+ return new Uint8Array(buf)
+}
+async function firmarHmac(secreto,carga){
+ const key=await crypto.subtle.importKey('raw',enc.encode(secreto),{name:'HMAC',hash:'SHA-256'},false,['sign'])
+ const sig=await crypto.subtle.sign('HMAC',key,enc.encode(carga))
+ return new Uint8Array(sig)
+}
+export async function compararCodigoConstante(secreto,intento){
+ if(typeof secreto!=='string'||!secreto||typeof intento!=='string'||!intento)return false
+ const [a,b]=await Promise.all([sha256Bytes(secreto),sha256Bytes(intento)])
+ return igualesConstante(a,b)
+}
+export async function emitirTokenDueno(secreto,apodoNorm,expMs){
+ const payload='v1.'+apodoNorm+'.'+String(expMs)
+ const sig=bytesAB64Url(await firmarHmac(secreto,payload))
+ return payload+'.'+sig
+}
+export async function verificarTokenDueno(secreto,token,apodoNorm,ahoraMs){
+ if(typeof secreto!=='string'||!secreto||typeof token!=='string'||token.length>256)return false
+ const partes=token.split('.')
+ if(partes.length!==4)return false
+ const [ver,ap,expStr,sigStr]=partes
+ if(ver!=='v1'||ap!==apodoNorm)return false
+ const exp=Number(expStr)
+ if(!Number.isSafeInteger(exp)||exp<=ahoraMs)return false
+ const sigBytes=b64UrlABytes(sigStr)
+ if(!sigBytes)return false
+ const esperado=await firmarHmac(secreto,'v1.'+ap+'.'+expStr)
+ return igualesConstante(sigBytes,esperado)
+}
 
 // Allowed browser origins: GitHub Pages for Pavlodar Life, localhost, and private LAN addresses.
 export const deCasa=origen=>/^https:\/\/vasyan10\.github\.io$|^https?:\/\/(localhost|127\.0\.0\.1|\[::1\]|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/.test(origen||'')
@@ -56,14 +122,22 @@ export function senalValida(d){
 function programarEnvio(fn,ms){const id=setTimeout(fn,ms);id?.unref?.()}
 
 export class Mesa{
- constructor(ahora=()=>Date.now(),programar=programarEnvio){this.ahora=ahora;this.gente=new Map();this.ultimo=0;this.vuelta=0;this.programar=programar;this.programado=false}
+ constructor(ahora=()=>Date.now(),programar=programarEnvio,opciones={}){
+  this.ahora=ahora;this.gente=new Map();this.ultimo=0;this.vuelta=0;this.programar=programar;this.programado=false
+  this.codigoDueno=typeof opciones?.codigoDueno==='string'&&opciones.codigoDueno.length>0?opciones.codigoDueno:''
+  this.apodoDueno=normalizarApodo(opciones?.apodoDueno||APODO_DUENO)
+  this.intentosDueno={fallos:0,hasta:0}
+  this._pendiente=Promise.resolve()
+ }
+ esperar(){return this._pendiente}
  // Restore minimal per-connection state after hibernation (id, nickname, public status f).
  // Positions are never persisted to Durable Object storage.
  recordar(ws){
   let j=this.gente.get(ws)
   if(!j){
-   const {id,nombre='',f=null,secreto=null,expulsado=false}=ws.deserializeAttachment()||{}
-   this.gente.set(ws,j={ws,id,nombre,d:null,f,secreto,expulsado,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!ws.deserializeAttachment()?.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
+   const att=ws.deserializeAttachment()||{}
+   const {id,nombre='',f=null,secreto=null,expulsado=false,dueno=false}=att
+   this.gente.set(ws,j={ws,id,nombre,d:null,f,secreto,expulsado,dueno:!!dueno,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!att.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
   }
   return j
  }
@@ -85,7 +159,63 @@ export class Mesa{
  }
  mandar(j,texto){if(j.expulsado)return;try{j.ws.send(texto)}catch{}}
  guardar(j){
-  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.expulsado?{expulsado:true}:{})})
+  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.dueno?{dueno:true}:{}),...(j.expulsado?{expulsado:true}:{})})
+ }
+ encolarDueno(j,m){
+  const codigo=typeof m.codigo==='string'?m.codigo:''
+  const token=typeof m.token==='string'?m.token:''
+  const tarea=this._pendiente.then(()=>this.verificarDueno(j,{codigo,token})).catch(()=>{})
+  this._pendiente=tarea
+  return tarea
+ }
+ async verificarDueno(j,{codigo,token}){
+  if(j.expulsado||!j.nombre)return
+  if(!this.codigoDueno){
+   j.dueno=false;this.guardar(j)
+   this.mandar(j,JSON.stringify({t:'dueno',ok:false,motivo:'no_configurado'}))
+   return
+  }
+  const apodoNorm=normalizarApodo(j.nombre)
+  if(!this.apodoDueno||apodoNorm!==this.apodoDueno){
+   j.dueno=false;this.guardar(j)
+   this.mandar(j,JSON.stringify({t:'dueno',ok:false,motivo:'cuenta'}))
+   return
+  }
+  const t=this.ahora()
+  if(token){
+   const valido=await verificarTokenDueno(this.codigoDueno,token,apodoNorm,t)
+   j.dueno=valido
+   this.guardar(j)
+   this.mandar(j,JSON.stringify(valido?{t:'dueno',ok:true,revalidado:true}:{t:'dueno',ok:false,motivo:'token'}))
+   return
+  }
+  if(this.intentosDueno.hasta>t){
+   this.mandar(j,JSON.stringify({t:'dueno',ok:false,motivo:'bloqueado',esperaMs:this.intentosDueno.hasta-t}))
+   return
+  }
+  if(this.intentosDueno.hasta&&this.intentosDueno.hasta<=t){
+   this.intentosDueno.fallos=0;this.intentosDueno.hasta=0
+  }
+  if(!codigo||codigo.length>256){
+   this.mandar(j,JSON.stringify({t:'dueno',ok:false,motivo:'codigo'}))
+   return
+  }
+  const ok=await compararCodigoConstante(this.codigoDueno,codigo)
+  if(!ok){
+   this.intentosDueno.fallos++
+   if(this.intentosDueno.fallos>=MAX_INTENTOS_DUENO){
+    this.intentosDueno.hasta=t+BLOQUEO_DUENO_MS
+    this.mandar(j,JSON.stringify({t:'dueno',ok:false,motivo:'bloqueado',esperaMs:BLOQUEO_DUENO_MS}))
+   }else{
+    this.mandar(j,JSON.stringify({t:'dueno',ok:false,motivo:'codigo',restantes:MAX_INTENTOS_DUENO-this.intentosDueno.fallos}))
+   }
+   return
+  }
+  this.intentosDueno.fallos=0;this.intentosDueno.hasta=0
+  j.dueno=true
+  this.guardar(j)
+  const firmado=await emitirTokenDueno(this.codigoDueno,apodoNorm,t+TOKEN_DUENO_MS)
+  this.mandar(j,JSON.stringify({t:'dueno',ok:true,token:firmado}))
  }
  recibir(ws,texto,todos){
   if(ws.deserializeAttachment()?.expulsado)return true
@@ -135,19 +265,24 @@ export class Mesa{
     }
    }
    j.nombre=(typeof m.nombre==='string'?m.nombre:'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,MAX_NOMBRE)||'Jugador'
+   if(normalizarApodo(j.nombre)!==this.apodoDueno)j.dueno=false
    this.guardar(j)
    if(!estaba)this.avisar(j,JSON.stringify({t:'entrar',de:j.id,nombre:j.nombre}),todos)
    return true
   }
   if(!j.nombre)return true
+  if(m.t==='dueno'){this.encolarDueno(j,m);return true}
   if(m.t==='voz')return this.voz(j,m,todos)
   if(m.t==='vs')return this.senal(j,m,todos)
   if(m.t==='f'){
-   j.f={ve:typeof m.ve==='string'?m.ve.slice(0,40):'',b:Number.isSafeInteger(m.b)&&m.b>=0?m.b:0,v:Number.isInteger(m.v)&&m.v>=0&&m.v<=100?m.v:100}
+   let ve=typeof m.ve==='string'?m.ve.slice(0,40):''
+   if(esVehiculoDueno(ve)&&!j.dueno)ve=''
+   j.f={ve,b:Number.isSafeInteger(m.b)&&m.b>=0?m.b:0,v:Number.isInteger(m.v)&&m.v>=0&&m.v<=100?m.v:100}
    this.guardar(j)
    this.avisar(j,JSON.stringify({t:'f',de:j.id,...j.f}),todos)
    return true
   }
+  if(m.t==='chat'&&typeof m.texto==='string'&&/^\/owner\b/i.test(m.texto.trim()))return true
   if(!REENVIAR.has(m.t)||PVP.has(m.t))return true
   if(LENTAS.has(m.t)){if(j.pocas<1)return true;j.pocas--}
   m.de=j.id
