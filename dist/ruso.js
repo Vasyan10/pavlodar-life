@@ -1074,4 +1074,15 @@ export default {
  "Cuenta: {nombre}":"Аккаунт: {nombre}",
  "¡Le diste de baja a {nombre}!":"Ты выбил {nombre}!",
  "¡Ganaste la partida!":"Ты выиграл раунд!",
+ "Voz: activada":"Голос: включён",
+ "Voz: desactivada":"Голос: выключен",
+ "Voz por cercanía: se oye a los jugadores a menos de {n} m":"Голос поблизости: слышно игроков ближе {n} м",
+ "Micrófono apagado":"Микрофон выключен",
+ "Micrófono encendido":"Микрофон включён",
+ "Sin micrófono: solo escuchas":"Микрофона нет: вы только слушаете",
+ "Sin acceso al micrófono: solo escuchas":"Нет доступа к микрофону: вы только слушаете",
+ "Habla: {nombres}":"Говорит: {nombres}",
+ "No se pudo conectar la voz con un jugador cercano":"Не удалось соединить голос с ближайшим игроком",
+ "Voz activada: se oye a los jugadores cercanos":"Голос включён: слышно ближайших игроков",
+ "Voz desactivada":"Голос выключен"
 };

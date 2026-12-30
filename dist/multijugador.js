@@ -20,6 +20,7 @@ import {tr,sinIdioma} from './idioma.js'
 import {leerPartida,guardarPartida,apodoCuentaActiva} from './almacenCuenta.js'
 import {doble,glifo,segun} from './leyendas.js'
 import {esPavlodar} from './pavlodarMundo.js'
+import {crearVoz} from './voz.js'
 import {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas} from './redConfig.js'
 export {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas}
 
@@ -56,6 +57,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  // Los que ya estaban al entrar: sólo el recién llegado se corre.
  const antes=new Set()
  const otros=new Map()
+ // Voz por cercanía (sólo Pavlodar), en voz.js.
+ const voz=esPavlodar?crearVoz({hud,say}):null
 
  // ---- Interfaz ----
  const estilo=document.createElement('style')
@@ -269,6 +272,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   otros.clear();antes.clear()
   partida=null;bajas=0;marcador.hidden=final.hidden=true
   abrirChat.hidden=true;cerrarChat();caja.value=''
+  voz?.reiniciar()
   lista.replaceChildren()
  }
  // Con la sala llena el servidor rechaza la conexión antes de abrirla, igual que si no hay red. En los dos casos se
@@ -439,6 +443,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     tr('Entraste a la sala {sala} · invita a tus amigos',{sala}))
    pintar();acercarse();return
   }
+  if(voz&&(m.t==='voz'||m.t==='vs')){voz.recibir(m);return}
   if(m.t==='l'){
    if(Array.isArray(m.j))for(const [id,...d] of m.j)if(typeof id==='string'&&id&&id!==yo&&id.length<=32&&(otros.has(id)||otros.size<CUPO-1))posicion(otro(id),d)
    acercarse();return
@@ -451,7 +456,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(m.t==='tiro'&&(trazos.length>=64||![m.x,m.y,m.z,m.tx,m.ty,m.tz].every(Number.isFinite)))return
   // Con mucha gente, las entradas y salidas sólo van al chat: el aviso grande no pararía.
   const anunciar=(o,texto)=>{if(otros.size<=8)say(texto);linea('',texto,'#9fe6ff')}
-  if(m.t==='sale'){const o=otros.get(m.de);if(o){if(o.nombre)anunciar(o,tr('{nombre} salió',{nombre:o.nombre}));quitar(o);otros.delete(m.de);pintar()}return}
+  if(m.t==='sale'){voz?.salio(m.de);const o=otros.get(m.de);if(o){if(o.nombre)anunciar(o,tr('{nombre} salió',{nombre:o.nombre}));quitar(o);otros.delete(m.de);pintar()}return}
   const o=otro(m.de)
   if(m.t==='entrar'){const nuevo=!o.nombre;o.nombre=m.nombre.slice(0,MAX_NOMBRE);etiquetar(o);if(nuevo)anunciar(o,tr('{nombre} entró a la sala',{nombre:o.nombre}));pintar()}
   else if(m.t==='f')ficha(o,m)
@@ -688,6 +693,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   tiro(x,y,z,tx,ty,tz){if(yo&&performance.now()-ultimoTiro>35&&(ultimoTiro=performance.now()))enviar({t:'tiro',x:+x.toFixed(2),y:+y.toFixed(2),z:+z.toFixed(2),tx:+tx.toFixed(2),ty:+ty.toFixed(2),tz:+tz.toFixed(2)})},
   actualizar(dt,propio){
    reloj+=dt;estado=propio
+   voz?.actualizar(yo,p,otros,enviar)
    // Avisar a la sala cuando uno cae, para que los demás lo vean tumbado
    if(yo&&salud.muerto&&!caido){caido=true;enviar({t:'cae'})}
    if(!salud.muerto)caido=false

@@ -6,8 +6,10 @@
 // or Durable Object storage writes, so the room can hibernate when idle.
 // Incoming JSON messages (field t):
 //   entrar {nombre} · p {d:[x,z,n,h,a,v,s,m,ap,pi,sa], q?:1} · f {ve,b,v} · tiro · puno · golpe {a,daño,p} · baja {a} · cae · chat · partida
+//   voz {on:0|1} (activar o apagar la voz) · vs {a:id, d:{k:'o'|'a',sdp}|{k:'i',c}|{k:'b'}} (señalización WebRTC de la voz)
 // Outgoing JSON messages:
 //   hola {v,id,cupo,jugadores} · l {j:[[id,...d],...]} · forwarded messages with de:<senderId> · sale {de}
+//   voz {de,on} · vs {de,d} (sólo al destinatario)
 export const CUPO=50,LARGO=1024,MAX_NOMBRE=20,SALA_PAVLODAR='pavlodar'
 
 // Allowed browser origins: GitHub Pages for Pavlodar Life, localhost, and private LAN addresses.
@@ -25,6 +27,30 @@ const POCAS=8,LENTAS=new Set(['chat','partida','cae']),ALCANCE=200
 // tiro se deja pasar: sólo dibuja el rastro de la bala y no hace daño por sí solo.
 const PVP=new Set(['golpe','baja','puno','partida'])
 const REENVIAR=new Set(['tiro','puno','golpe','baja','cae','chat','partida'])
+// Voz por cercanía (Pavlodar): la señalización WebRTC va sólo al destinatario y sólo si los dos tienen la voz encendida
+// y están a menos de VOZ_ALCANCE metros (el cliente conecta hasta 36 m y corta a 44 m; el margen cubre el retraso de posiciones).
+// Los mensajes de señalización pueden pasar de LARGO, hasta LARGO_VOZ, y tienen su propio límite de ritmo.
+export const LARGO_VOZ=16384,VOZ_ALCANCE=60
+const VOZ_RAFAGA=40,VOZ_RITMO=20,VOZ_TIPOS=new Set(['o','a','i','b'])
+const idValido=id=>typeof id==='string'&&/^[\w-]{1,32}$/.test(id)
+// Devuelve la carga limpia o null si la forma no es válida.
+export function senalValida(d){
+ if(!d||typeof d!=='object'||Array.isArray(d)||!VOZ_TIPOS.has(d.k))return null
+ if(d.k==='o'||d.k==='a'){
+  if(typeof d.sdp!=='string'||d.sdp.length<10||d.sdp.length>LARGO_VOZ-200||!d.sdp.startsWith('v=0'))return null
+  return {k:d.k,sdp:d.sdp}
+ }
+ if(d.k==='b')return {k:'b'}
+ const c=d.c
+ if(c===null||c===undefined)return {k:'i',c:null}
+ if(typeof c!=='object'||Array.isArray(c))return null
+ if(typeof c.candidate!=='string'||c.candidate.length>1000)return null
+ const limpia={candidate:c.candidate}
+ if(c.sdpMid!==undefined&&c.sdpMid!==null){if(typeof c.sdpMid!=='string'||c.sdpMid.length>32)return null;limpia.sdpMid=c.sdpMid}
+ if(c.sdpMLineIndex!==undefined&&c.sdpMLineIndex!==null){if(!Number.isInteger(c.sdpMLineIndex)||c.sdpMLineIndex<0||c.sdpMLineIndex>32)return null;limpia.sdpMLineIndex=c.sdpMLineIndex}
+ if(typeof c.usernameFragment==='string'&&c.usernameFragment.length<=256)limpia.usernameFragment=c.usernameFragment
+ return {k:'i',c:limpia}
+}
 
 // Un solo aviso breve: entrega lo aplazado aunque nadie vuelva a mandar mensajes. No escribe en disco.
 function programarEnvio(fn,ms){const id=setTimeout(fn,ms);id?.unref?.()}
@@ -37,7 +63,8 @@ export class Mesa{
   let j=this.gente.get(ws)
   if(!j){
    const {id,nombre='',f=null}=ws.deserializeAttachment()||{}
-   this.gente.set(ws,j={ws,id,nombre,d:null,f,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0})
+   this.gente.set(ws,j={ws,id,nombre,d:null,f,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!ws.deserializeAttachment()?.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
+
   }
   return j
  }
@@ -60,9 +87,11 @@ export class Mesa{
  recibir(ws,texto,todos){
   const j=this.recordar(ws),paso=this.frenar(j)
   if(!paso)return paso
-  if(typeof texto!=='string'||texto.length>LARGO)return true
+  if(typeof texto!=='string'||texto.length>LARGO_VOZ)return true
   let m;try{m=JSON.parse(texto)}catch{return true}
   if(!m||typeof m!=='object')return true
+  // Más de LARGO sólo se admite para la señalización de voz.
+  if(texto.length>LARGO&&m.t!=='vs')return true
   if(m.t==='p'){
    if(!j.nombre||!Array.isArray(m.d)||m.d.length!==DATOS||!m.d.every(Number.isFinite))return true
    // La primera posición y la de parada llegan a todos: quien está lejos y quieto no vuelve a enviar.
@@ -88,14 +117,16 @@ export class Mesa{
   if(m.t==='entrar'){
    const estaba=!!j.nombre
    j.nombre=(typeof m.nombre==='string'?m.nombre:'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,MAX_NOMBRE)||'Jugador'
-   ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f})
+   this.guardar(j)
    if(!estaba)this.avisar(j,JSON.stringify({t:'entrar',de:j.id,nombre:j.nombre}),todos)
    return true
   }
   if(!j.nombre)return true
+  if(m.t==='voz')return this.voz(j,m,todos)
+  if(m.t==='vs')return this.senal(j,m,todos)
   if(m.t==='f'){
    j.f={ve:typeof m.ve==='string'?m.ve.slice(0,40):'',b:Number.isSafeInteger(m.b)&&m.b>=0?m.b:0,v:Number.isInteger(m.v)&&m.v>=0&&m.v<=100?m.v:100}
-   ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f})
+   this.guardar(j)
    this.avisar(j,JSON.stringify({t:'f',de:j.id,...j.f}),todos)
    return true
   }
@@ -110,6 +141,49 @@ export class Mesa{
    if(m.t==='baja'){if(j.golpeo!==o.id)continue;j.golpeo=null}
    if((m.t==='tiro'||m.t==='puno')&&!this.cerca(j,o))continue
    this.mandar(o,salida)
+  }
+  return true
+ }
+ // Guarda el estado de voz en el adjunto para que sobreviva a la hibernación.
+ guardar(j){try{j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,voz:j.voz})}catch{}}
+ voz(j,m,todos){
+  if(j.pocas<1)return true
+  j.pocas--
+  const on=m.on===1||m.on===true
+  if(on===j.voz){
+   // Repetido: sólo se le devuelve al que enciende quién más tiene la voz, por si se reconectó.
+   if(on)for(const w of todos){const o=this.recordar(w);if(o!==j&&o.voz&&o.nombre)this.mandar(j,JSON.stringify({t:'voz',de:o.id,on:1}))}
+   return true
+  }
+  j.voz=on;this.guardar(j)
+  const aviso=JSON.stringify({t:'voz',de:j.id,on:on?1:0})
+  for(const w of todos){
+   const o=this.recordar(w)
+   if(o===j||!o.nombre)continue
+   // A los demás con voz se les avisa siempre; al encender, el propio jugador recibe la lista de los que ya la tienen.
+   if(o.voz)this.mandar(o,aviso)
+   if(on&&o.voz)this.mandar(j,JSON.stringify({t:'voz',de:o.id,on:1}))
+  }
+  return true
+ }
+ senal(j,m,todos){
+  if(!idValido(m.a)||m.a===j.id)return true
+  // Quien apagó la voz todavía puede colgar ('b') las conexiones que quedaron.
+  if(!j.voz&&m.d?.k!=='b')return true
+  const d=senalValida(m.d)
+  if(!d)return true
+  const t=this.ahora()
+  j.vozFichas=Math.min(VOZ_RAFAGA,j.vozFichas+(t-j.vozVisto)*VOZ_RITMO/1000);j.vozVisto=t
+  if(j.vozFichas<1)return true
+  j.vozFichas--
+  for(const w of todos){
+   const o=this.recordar(w)
+   if(o.id!==m.a||o===j)continue
+   // 'b' (colgar) llega aunque el otro ya se haya alejado o apagado la voz.
+   if(d.k!=='b'&&(!o.voz||!j.d||!o.d||!this.cerca(j,o,VOZ_ALCANCE)))return true
+   if(d.k==='b'&&!o.voz&&!j.voz)return true
+   this.mandar(o,JSON.stringify({t:'vs',de:j.id,d}))
+   break
   }
   return true
  }
@@ -136,5 +210,6 @@ export class Mesa{
   const j=this.gente.get(ws)??this.recordar(ws)
   this.gente.delete(ws)
   if(j.nombre)this.avisar(j,JSON.stringify({t:'sale',de:j.id}),todos.filter(w=>w!==ws))
+  j.voz=false
  }
 }
