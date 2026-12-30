@@ -1,8 +1,8 @@
 // Configuración única del servidor en línea de Pavlodar Life (Cloudflare Workers + Durable Objects).
-// Vacía hasta desplegar el servidor; en pruebas locales se admite ?servidor=ws://127.0.0.1:8787 (sólo localhost).
+// Dirección del servidor desplegado; si está vacía, el cliente no se conecta. En pruebas locales se admite ?servidor=ws://127.0.0.1:8787 (sólo localhost).
 import {esPavlodar,PAVLODAR} from './pavlodarMundo.js'
 
-export const SERVIDOR_ONLINE=''
+export const SERVIDOR_ONLINE='wss://pavlodar-life-online.vasavirimeev.workers.dev'
 export const SALA_PAVLODAR='pavlodar'
 export const MAX_NOMBRE=20
 
