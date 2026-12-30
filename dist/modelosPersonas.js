@@ -2,6 +2,7 @@ import {telefono,mobile as movil} from './telefono.js'
 import {soltarImagen} from './soltar.js'
 import {insistir} from './turnos.js'
 import {inflar} from './inflar.js'
+import {esPavlodar} from './pavlodarMundo.js'
 const archivos=['casual-man','casual-woman','business-man','business-woman']
 // Personas realistas convertidas por source/personas/convertir.py: archivo,
 // clase (0 hombre informal, 1 mujer informal, 2 hombre formal, 3 mujer
@@ -120,8 +121,29 @@ async function cargar(archivo){
  const abierto=abrirPersona(datos),{scene,animations,asset}=await new GLTFLoader().parseAsync(abierto,'')
  // El cargador ya copió lo que usa.
  for(const b of new Set([datos,abierto]))b.transfer?.(0)
+ if(esPavlodar&&archivo==='rappi01')rotularMaleta(scene)
  if(telefono)scene.traverse(o=>{if(o.material?.map)o.material.map.onUpdate=soltarImagen})
  return {scene,animations,asset,clone}
+}
+// La maleta del domiciliario rappi01 trae el logo de Rappi pintado en su atlas (cuadro naranja,
+// x 823–1015 y 347–539 de 1024). En Pavlodar no opera la marca bogotana: al cargar se tapa el logo
+// con el mismo naranja y se escribe «Жеткізу / Доставка», como en la maleta de la moto (rides.js).
+// El archivo y el id no cambian: la pinta comprada sigue siendo 'rappi01' y Bogotá la ve igual.
+export const MALETA_RAPPI={x0:830/1024,x1:1010/1024,y0:376/1024,y1:506/1024,naranja:'#ff441f'}
+export function rotularMaleta(scene){
+ const malla=scene.getObjectByProperty('isSkinnedMesh',true),mapa=malla?.material?.map,img=mapa?.image
+ if(!img?.width||typeof document==='undefined')return false
+ const c=document.createElement('canvas');c.width=img.width;c.height=img.height
+ const g=c.getContext('2d');g.drawImage(img,0,0)
+ const {x0,x1,y0,y1,naranja}=MALETA_RAPPI,w=c.width,h=c.height
+ const x=x0*w,y=y0*h,ancho=(x1-x0)*w,alto=(y1-y0)*h,cx=x+ancho/2
+ g.fillStyle=naranja;g.fillRect(x,y,ancho,alto)
+ g.fillStyle='#ffffff';g.textAlign='center';g.textBaseline='middle'
+ g.font='bold '+Math.round(alto*.27)+'px Arial, sans-serif';g.fillText('Жеткізу',cx,y+alto*.33,ancho*.92)
+ g.font='bold '+Math.round(alto*.24)+'px Arial, sans-serif';g.fillText('Доставка',cx,y+alto*.7,ancho*.92)
+ img.close?.()
+ mapa.image=c;mapa.needsUpdate=true
+ return true
 }
 
 // SkeletonUtils aísla los huesos y conserva las referencias de cada malla.
