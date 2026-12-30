@@ -1,5 +1,18 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "No tienes suficiente dinero para comprar la licencia. Precio: {precio}. Tu saldo: {saldo}.":"Жүргізуші куәлігін сатып алуға ақша жетпейді. Бағасы: {precio}. Сенде: {saldo}.",
+ "Ya tienes licencia de conducir.":"Сенде жүргізуші куәлігі бар.",
+ "Para comprar la licencia necesitas entrar en tu cuenta.":"Жүргізуші куәлігін сатып алу үшін аккаунтыңа кір.",
+ "La compra está en proceso.":"Сатып алу орындалуда.",
+ "No se pudo completar la compra de la licencia. Revisa tu saldo y tu licencia antes de volver a intentarlo.":"Жүргізуші куәлігін сатып алу аяқталмады. Қайта әрекет жасамас бұрын балансыңды және куәлігіңді тексер.",
+ "Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}. Ruta marcada.":"Сен жүргізуші куәлігін {precio} төлеп сатып алдың. Енді такси жүргізушісі болып жұмыс істей аласың: {lugar}. Бағыт белгіленді.",
+ "Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}.":"Сен жүргізуші куәлігін {precio} төлеп сатып алдың. Енді такси жүргізушісі болып жұмыс істей аласың: {lugar}.",
+ "El examen es gratuito. También puedes comprar una licencia igual sin examen por {precio}.":"Емтихан тегін. Осындай куәлікті емтихансыз {precio} төлеп сатып алуға болады.",
+ "Comprar licencia por {precio}":"Куәлікті сатып алу: {precio}",
+ "Confirmar compra de licencia":"Куәлікті сатып алуды растау",
+ "¿Pagar {precio} por tu licencia de conducir?":"Жүргізуші куәлігі үшін {precio} төлейсің бе?",
+ "Tu saldo: {saldo}. Después de la compra: {restante}.":"Балансың: {saldo}. Сатып алғаннан кейін: {restante}.",
+ "Confirmar y pagar":"Растау және төлеу",
  "Puedes llegar en taxi: botón «{boton}» → {destino}.": "Таксимен жетуге болады: «{boton}» түймесі → {destino}.",
  "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.": "Жүргізуші куәлігі қажет. Емтихан орны: {lugar}. Маршрут картада белгіленді.",
  "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}.": "Жүргізуші куәлігі қажет. Емтихан орны: {lugar}.",

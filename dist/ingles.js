@@ -1,6 +1,19 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "No tienes suficiente dinero para comprar la licencia. Precio: {precio}. Tu saldo: {saldo}.":"You don't have enough money to buy a license. Price: {precio}. Your balance: {saldo}.",
+ "Ya tienes licencia de conducir.":"You already have a driving license.",
+ "Para comprar la licencia necesitas entrar en tu cuenta.":"Sign in to your account to buy a license.",
+ "La compra está en proceso.":"The purchase is in progress.",
+ "No se pudo completar la compra de la licencia. Revisa tu saldo y tu licencia antes de volver a intentarlo.":"The license purchase could not be completed. Check your balance and license before trying again.",
+ "Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}. Ruta marcada.":"You bought your driving license for {precio}. You can now work as a taxi driver: {lugar}. Route marked.",
+ "Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}.":"You bought your driving license for {precio}. You can now work as a taxi driver: {lugar}.",
+ "El examen es gratuito. También puedes comprar una licencia igual sin examen por {precio}.":"The exam is free. You can also buy the same license without taking the exam for {precio}.",
+ "Comprar licencia por {precio}":"Buy license for {precio}",
+ "Confirmar compra de licencia":"Confirm license purchase",
+ "¿Pagar {precio} por tu licencia de conducir?":"Pay {precio} for your driving license?",
+ "Tu saldo: {saldo}. Después de la compra: {restante}.":"Your balance: {saldo}. After purchase: {restante}.",
+ "Confirmar y pagar":"Confirm and pay",
  "Puedes llegar en taxi: botón «{boton}» → {destino}.": "You can get there by taxi: «{boton}» button → {destino}.",
  "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.": "You need a driver's license to drive. Take the exam here: {lugar}. Route marked on the map.",
  "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}.": "You need a driver's license to drive. Take the exam here: {lugar}.",

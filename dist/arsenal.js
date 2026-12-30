@@ -61,6 +61,15 @@ function crear(){
   sumar(n){estado.plata+=n;guardar()},
   // Cobra si alcanza. Devuelve false cuando falta plata.
   pagar(n){if(estado.plata<n)return false;estado.plata-=n;guardar();return true},
+  // El cobro y la entrega se guardan juntos; la memoria cambia sólo si se guardó.
+  cobrarGuardando(transaccion){
+   const r=transaccion({plata:estado.plata,armas:[...estado.armas],balas:estado.balas,chaleco:Math.round(estado.chaleco)})
+   if(r.ok){
+    estado.plata=r.saldo
+    for(const f of oyentes){try{f()}catch(e){console.warn(e)}}
+   }
+   return r
+  },
   // Chaleco antibalas: de 0 a 100. Absorbe parte de cada bala hasta gastarse.
   get chaleco(){return estado.chaleco},
   comprarChaleco(){
