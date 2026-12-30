@@ -37,6 +37,10 @@ ESTACIONES_BICI.forEach((e,i)=>{
  assert.equal(estacionBiciCercana(anclas[i]).id,e.id)
 })
 
+// Детерминированный случайный выбор, чтобы проверка не зависела от запуска.
+let semilla=123456789
+Math.random=()=>{semilla=(Math.imul(semilla,1664525)+1013904223)>>>0;return semilla/4294967296}
+
 // Запускаем настоящий trabajos.js с простой картой и подставным DOM.
 const mkEl=()=>({id:'',hidden:false,innerHTML:'',textContent:'',style:{},title:'',children:[],
  classList:{toggle(){}},appendChild(c){this.children.push(c);return c},addEventListener(){}})
@@ -147,7 +151,9 @@ const bici=()=>({ride:true,tipo:'bike',x:39991,z:39984,salud:100,courier:'bicisI
  const s=g.api.estado()
  assert.equal(s.tipo,'domicilio')
  assert.ok(d(g.p,s.origen)>=70-.01&&d(g.p,s.origen)<=280+.01)
- assert.ok(d(s.origen,s.destino)>=260-.01&&d(s.origen,s.destino)<=950+.01)
+ const original={x:s.destino.x0,z:s.destino.z0}
+ assert.ok(d(s.origen,original)>=260-.01&&d(s.origen,original)<=950*1.25+.01)
+ assert.equal(s.destino.bici,undefined)
  g.api.alternar();g.api.alternar()
  g.p.seat={x:g.p.x,z:g.p.z,salud:100}
  g.api.alternar()

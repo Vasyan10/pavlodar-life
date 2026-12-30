@@ -267,6 +267,88 @@ console.log('OK Центральный сквер:', skverCounts)
  console.log('OK арки: центр по покрытию игры, стойки вне покрытия')
 }
 
+// Парк Победы: один мемориал в точке OSM, объекты вне дорог, тротуаров, дорожек и зданий.
+{
+ const { gunzipSync } = await import('node:zlib')
+ const geoP = JSON.parse(readFileSync(new URL('../map-source/osm-park-pobedy.geojson', import.meta.url), 'utf8'))
+ const fp = id => geoP.features.find(f => f.properties.osm_id === id)
+ const parkP = fp(57944027).geometry.coordinates[0].map(c => toXZ(c))
+ const plazaP = fp(1173875766).geometry.coordinates.map(c => toXZ(c))
+ const obelisk = toXZ(fp(3608775783).geometry.coordinates)
+ const pathsP = geoP.features.filter(f => f.properties.highway && f.geometry.type === 'LineString').map(f => ({
+  id: f.properties.osm_id, pts: f.geometry.coordinates.map(c => toXZ(c)),
+  w: ['footway', 'path', 'pedestrian', 'steps', 'cycleway'].includes(f.properties.highway) ? 2.4 : 6
+ }))
+ const roadsP = [], buildingsP = [], treesP = [], pavingP = []
+ for (const id of ['157_155', '157_156', '157_157', '158_155', '158_156', '158_157']) {
+  let raw
+  try { raw = readFileSync(new URL('../dist/pavlodar/' + id + '.bin', import.meta.url)) } catch { continue }
+  const d = JSON.parse((raw[0] === 31 && raw[1] === 139 ? gunzipSync(raw) : raw).toString())
+  roadsP.push(...d[0]); buildingsP.push(...d[1].map(b => b[3])); treesP.push(...d[3])
+  pavingP.push(...d[2].filter(z => z[0] >= 3).map(z => z[1]))
+  for (const line of d[4]) for (let i = 1; i < line.length; i++) {
+   const a = line[i - 1], b = line[i], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz)
+   if (l < .02) continue
+   const nx = -dz / l * 2.57, nz = dx / l * 2.57
+   pavingP.push([a, b, [b[0] + nx, b[1] + nz], [a[0] + nx, a[1] + nz]])
+  }
+ }
+ for (const f of geoP.features) if (f.geometry.type === 'Polygon' && (f.properties.building || f.properties.amenity === 'parking'))
+  buildingsP.push(f.geometry.coordinates[0].map(c => toXZ(c)))
+ const boxes = pavingP.map(p => ({p, x0: Math.min(...p.map(q => q[0])), x1: Math.max(...p.map(q => q[0])),
+  z0: Math.min(...p.map(q => q[1])), z1: Math.max(...p.map(q => q[1]))}))
+ const paved = (x, z) => boxes.some(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && vnutri(x, z, q.p))
+ const counts = {gazon: 0, ploshchad: 0, derevya: 0, skameyki: 0, fonari: 0, klumby: 0, memorial: 0}
+ const errors = []
+ for (const f of readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'indice.json')) {
+  const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8'))
+  const cellOK = (x, z) => assert.equal(Math.round(x / 256) + '_' + Math.round((z + 115) / 256) + '.json', f, 'Парк Победы: чужая клетка ' + x + ',' + z)
+  for (const [x, z, w, l, kind] of d.pobedaPokrov || []) {
+   cellOK(x, z)
+   assert.ok([0, 1, 2].includes(kind))
+   if (kind) counts.ploshchad += w * l; else counts.gazon += w * l
+   for (let a = x - w / 2 + .5; a < x + w / 2; a++) for (let b = z - l / 2 + .5; b < z + l / 2; b++)
+    if (!vnutri(a, b, parkP)) errors.push('покрытие вне парка ' + a + ',' + b)
+  }
+  for (const m of d.pobedaMemorial || []) {
+   counts.memorial++
+   cellOK(m.x, m.z)
+   assert.equal(m.osm, 3608775783)
+   assert.ok(Math.hypot(m.x - obelisk[0], m.z - obelisk[1]) < .1, 'Обелиск Славы смещён')
+   const c = Math.cos(m.ang), s = Math.sin(m.ang)
+   for (const [u0, u1, v0, v1] of [[-4.8, 4.8, -5.6, 5.6], [5.5, 8.5, -1.5, 1.5], [7, 25, -13.55, -12.05]]) {
+    for (let u = u0; u <= u1; u += .5) for (let v = v0; v <= v1; v += .5) {
+     const x = m.x + c * u + s * v, z = m.z - s * u + c * v
+     if (!vnutri(x, z, plazaP) || paved(x, z)) errors.push('мемориал на дорожке или вне площади ' + x.toFixed(1) + ',' + z.toFixed(1))
+     if (roadsP.some(r => dline(x, z, r[3]) < r[0] / 100) || buildingsP.some(b => vnutri(x, z, b)))
+      errors.push('мемориал на дороге или в здании')
+     if (treesP.some(t => Math.hypot(t[0] - x, t[1] - z) < .8)) errors.push('мемориал пересекает дерево игры')
+    }
+   }
+  }
+  for (const [key, r] of [['Derevya', .8], ['Skameyki', .95], ['Fonari', .3], ['Klumby', .4]]) {
+   for (const [x, z] of d['pobeda' + key] || []) {
+    cellOK(x, z); n++
+    counts[key.toLowerCase()]++
+    let why = ''
+    if (!vnutri(x, z, parkP)) why = 'вне парка'
+    else if (vnutri(x, z, plazaP)) why = 'на мемориальной площади'
+    else if (pathsP.some(p => dline(x, z, p.pts) < p.w / 2 + r - .02)) why = 'на дорожке OSM'
+    else if (paved(x, z)) why = 'на дорожке или тротуаре игры'
+    else if (roadsP.some(v => dline(x, z, v[3]) < v[0] / 100 + r)) why = 'на дороге'
+    else if (buildingsP.some(b => vnutri(x, z, b) || dline(x, z, [...b, b[0]]) < r)) why = 'в здании'
+    else if (key === 'Derevya' && treesP.some(t => Math.hypot(t[0] - x, t[1] - z) < 5.5)) why = 'дублирует дерево игры'
+    if (why) errors.push(key + ' ' + x + ',' + z + ': ' + why)
+   }
+  }
+ }
+ assert.equal(errors.length, 0, errors.slice(0, 20).join('\n'))
+ assert.equal(counts.memorial, 1, 'должен быть один Обелиск Славы')
+ assert.ok(counts.gazon > 40000 && counts.ploshchad > 1500 && counts.derevya > 200 &&
+  counts.skameyki > 15 && counts.fonari > 15 && counts.klumby > 10, JSON.stringify(counts))
+ console.log('OK Парк Победы:', counts)
+}
+
 if (problemy.length) { console.error(problemy.slice(0, 40).join('\n')); console.error('всего проблем:', problemy.length) }
 assert.equal(problemy.length, 0, 'объекты ландшафта перекрывают проходы, велодорожки или фонтаны')
 console.log('OK raskladka: проверено объектов', n, 'проходов', prohody.length, 'велодорожек', velo.length, 'фонтанов', fontCount)
