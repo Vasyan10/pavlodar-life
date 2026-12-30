@@ -98,10 +98,10 @@ function letreros(){
  // Ряд цветных плакатов у краёв: одна панель для дальнего вида.
  {
   const [x,y,w,h]=ATLAS.greenRow
-  const cols=['#ffd400','#1764ee','#f12626','#12b8c9','#ff7a00','#a33ad6','#18c24b','#1764ee']
+  const cols=['#e7c65a','#6d8fbf','#c96d64','#6aa9a4','#d59a62','#9a86b5','#78a878','#6d8fbf']
   cols.forEach((c,i)=>{
    const cw=w/cols.length,X=x+i*cw
-   g.fillStyle=c;g.fillRect(X,y,cw,h)
+   g.fillStyle=c;g.fillRect(X+cw*.12,y,cw*.76,h)
    g.fillStyle=cols[(i+2)%cols.length];g.beginPath();g.arc(X+cw*.5,y+h*.43,Math.min(cw,h)*.27,0,Math.PI*2);g.fill()
    g.fillStyle='#fff5cf';g.fillRect(X+cw*.15,y+h*.78,cw*.7,h*.08)
   })
@@ -533,12 +533,12 @@ function fachadaGreenwich(b,oeste,H,nivel,daleko){
  if(detalle)for(let s=4;s<L-2;s+=6.3)q.lamina(s,s+.06,2.75,H-.15,.14,VERDE_OSC)
 
  // Цветные вертикальные плакаты между башнями.
- const colores=[0xffd400,0x125cf0,0xf52222,0x16c45a,0xf4e6ff]
- const acentos=[0xef3028,0xffd400,0xffd400,0xf52222,0x125cf0]
+ const colores=[0xe6d48a,0x8aa4c4,0xd08a82,0x86b59a,0xe7e1d4]
+ const acentos=[0xc47a72,0xd8c98a,0xe4d7a4,0xc47a72,0x8aa4c4]
  {
   const izq=t1e+2.0,der=t2a-2.0,n=5,paso=(der-izq)/n
   for(let i=0;i<n;i++){
-   const a=izq+i*paso+.55,e=izq+(i+1)*paso-.55
+   const a=izq+i*paso+1.15,e=izq+(i+1)*paso-1.15
    q.lamina(a,e,3.05,11.15,.22,colores[i])
    if(!lejos){
     q.lamina(a+.55,e-.55,7.3,10.0,.28,acentos[i])
@@ -548,16 +548,16 @@ function fachadaGreenwich(b,oeste,H,nivel,daleko){
  }
  // Края снаружи башен: сплошной ряд плакатов под крышей, серая полоса
  // и застеклённые входы первого этажа.
- const extremos=[[.8,t1a-.8],[t2a+.8,L-.8]]
+ const extremos=[[.8,t1a-.8],[t2e+.8,L-.8]]
  extremos.forEach(([a,e],j)=>{
   if(lejos)q.letrero(a,e,8.75,11.25,.22,ATLAS.greenRow)
   else{
    const n=5,paso=(e-a)/n
-   const cols=j?[0x125cf0,0xffd400,0x16c45a,0xf52222,0xff8a00]:[0xf52222,0xffd400,0x16c45a,0x125cf0,0xff8a00]
+   const cols=j?[0x8aa4c4,0xe6d48a,0x86b59a,0xd08a82,0xd7b48a]:[0xd08a82,0xe6d48a,0x86b59a,0x8aa4c4,0xd7b48a]
    for(let i=0;i<n;i++){
     const x=a+i*paso
-    q.lamina(x,x+paso,8.75,11.25,.22,cols[i])
-    if(detalle)q.lamina(x+paso*.25,x+paso*.75,9.5,10.5,.28,i%2?0xa52ad6:0xfff1b8)
+    q.lamina(x+paso*.14,x+paso*.86,8.75,11.25,.22,cols[i])
+    if(detalle)q.lamina(x+paso*.32,x+paso*.68,9.5,10.5,.28,i%2?0xb7a8c4:0xf3ead2)
    }
   }
   q.lamina(a,e,5.55,6.65,.22,0x8e9398)
@@ -580,9 +580,8 @@ function fachadaGreenwich(b,oeste,H,nivel,daleko){
  // Две широкие лестничные башни с тёмной внутренней частью и частыми ламелями.
  for(const c of torres){
   const a=c-ancho/2,e=c+ancho/2,d1=1.15
-  const metal=0xb8c0c4,marco=0x70787e,oscuro=0x2b3033
-  q.pieza(a,e,BAJO,arriba,0,d1,oscuro)
-  if(!lejos)b.face('solid',[P(e,H,0),P(a,H,0),P(a,arriba,0),P(e,arriba,0)],oscuro)
+  const metal=0xd5dadd,marco=0xb7bec2
+  // Без глухой подложки: между светлыми ламелями видна зелёная стена.
   const paso=detalle?.34:lejos?3.7:1.05
   for(let y=detalle?.35:lejos?1.5:.5;y<arriba-.25;y+=paso)q.lamina(a,e,y,y+(lejos?.23:.15),d1+.08,metal)
   // Рама и средний вертикальный профиль.

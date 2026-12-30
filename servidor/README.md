@@ -35,7 +35,7 @@ python3 -m http.server 8000 --directory dist
 http://127.0.0.1:8000/?servidor=ws://127.0.0.1:8787
 ```
 
-Параметр `?servidor=` принимается клиентом **только** для `localhost`, `127.0.0.1` и `[::1]` (произвольные адреса игнорируются в целях безопасности).
+Параметр `?servidor=` принимается клиентом **только** для `localhost`, `127.0.0.1` и `[::1]` (произвольные адреса игнорируются в целях безопасности). Без него клиент подключается к опубликованному серверу, поэтому для локальной проверки всегда добавляйте `?servidor=`.
 
 ## Деплой на Cloudflare (бесплатный тариф)
 
@@ -51,7 +51,7 @@ npx wrangler deploy
 ```
 
 3. Wrangler выдаст адрес вида `https://pavlodar-life-online.<subdomain>.workers.dev`.
-4. Пропишите `wss://pavlodar-life-online.<subdomain>.workers.dev` в константе `SERVIDOR_ONLINE` в `dist/redConfig.js`, выполните `python3 source/versionar_modulos.py` и влейте изменение в `main`.
+4. Адрес сервера уже записан в `SERVIDOR_ONLINE` в `dist/redConfig.js`: `wss://pavlodar-life-online.vasavirimeev.workers.dev`. Если адрес изменится, обновите константу и выполните `python3 source/versionar_modulos.py`.
 
 ### Вариант B: деплой через CI / агента
 

@@ -389,7 +389,13 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             mitad,_,_=ficha_via(t,e['id'])
             nom_via=(t.get('name:ru') or t.get('name') or '').strip()
             for tramo in partes(linea,'LineString'):
-                superficies.append(tramo.buffer(mitad,cap_style=2,join_style=2));ejes.append(tramo)
+                if e['id']==58096371 and tramo.bounds[3]>39938.9 and tramo.bounds[1]<40412.1:
+                    # Проезжая часть участка Кривенко–Естая шире: полуширина 9,68 м.
+                    x0,za,x1,zb=tramo.bounds;caja=box(x0-50,39938.96,x1+50,40412.01)
+                    for t in partes(tramo.intersection(caja),'LineString'):superficies.append(t.buffer(9.68,cap_style=2,join_style=2))
+                    for t in partes(tramo.difference(caja),'LineString'):superficies.append(t.buffer(mitad,cap_style=2,join_style=2))
+                else:superficies.append(tramo.buffer(mitad,cap_style=2,join_style=2))
+                ejes.append(tramo)
             if anterior(e):
                 previa=LineString([proyectar(p['lon'],p['lat']) for p in e.get('_geometria_anterior',g)]).intersection(limite)
                 for tramo in partes(previa,'LineString'):
@@ -554,6 +560,10 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 margen=mitad+3
                 cajas=[(f'{i}_{j}',i*256-128-margen,j*256-243-margen,i*256+128+margen,j*256+13+margen) for i,j,_ in casillas(tramo,margen)]
                 for clave,camino in cortar_via(list(tramo.coords),cajas):
+                    # Сатпаева от Кривенко до Естая (z 39939–40412): 6 полос при полуширине 9,68 м.
+                    # Точки служб рядом отодвинуты на тротуар до 11,28 м от оси.
+                    if e['id']==58096371 and camino and all(39938.9<=q[1]<=40412.1 for q in camino):
+                        celdas[clave][0].append([968,tipo,nombre_via,camino,int(unica),None,0,6]);continue
                     celdas[clave][0].append([round(mitad*100),tipo,nombre_via,camino,int(unica),None,0,carriles])
         elif via in ('footway','pedestrian','path','cycleway'):
             zona(LineString(puntos).buffer(1.2,cap_style=2),5)
@@ -604,6 +614,15 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             if inicio:break
         if inicio:break
     assert inicio,'No se encontró un punto de aparición libre'
+    # Пешеходные переходы через улицу Академика Сатпаева у Кривенко: только узлы OSM highway=crossing
+    # 14048805657 (южная сторона) и 6623534557 (северная сторона). Формат слоя d[7] в Павлодаре: [x, z, угол оси дороги в радианах, полуширина в метрах].
+    for px,pz in ((39974.4,39980.6),(39975.9,40009.2)):
+        i,j=celda(px,pz);d=celdas[f'{i}_{j}']
+        via=next(v for v in d[0] if v[2] and 'Сатпаева' in v[2] and LineString(v[3]).distance(Point(px,pz))<1)
+        linea=LineString(via[3]);s0=linea.project(Point(px,pz))
+        a=linea.interpolate(max(0,s0-2));b=linea.interpolate(min(linea.length,s0+2))
+        q=linea.interpolate(s0)
+        d[7].append([round(q.x,2),round(q.y,2),round(math.atan2(b.y-a.y,b.x-a.x),4),round(via[0]/100,2)])
     sellos={}
     for id_,d in celdas.items():
         d.append({'source':'OSM','id':id_})
