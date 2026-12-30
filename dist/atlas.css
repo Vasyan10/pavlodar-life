@@ -105,3 +105,68 @@ body.mando #paradas button.actual{outline:3px solid var(--lime);outline-offset:-
 body.mando #barrio{padding-bottom:58px}
 body.mando #atlas{max-height:calc(100dvh - 72px)}
 body.mando #columna{width:min(100%,max(220px,calc(100dvh - 264px)))}
+
+/* Estilo claro tipo plano urbano (Pavlodar) */
+body.mapa2gis #mini{border:2.5px solid #ffffff;box-shadow:0 4px 18px #0f172a40;background:#f5f3eb}
+body.mapa2gis #mini:hover{border-color:#16a34a}
+body.mapa2gis #mini>span{background:#fffffff0;color:#1e293b;border:1px solid #cbd5e1;box-shadow:0 2px 8px #0f172a26}
+body.mapa2gis #mini svg path{fill:#1a73e8;stroke:#ffffff;stroke-width:5}
+body.mapa2gis #norteMini circle{fill:#fffffff2;stroke:#cbd5e1;stroke-width:2}
+body.mapa2gis #norteMini text{fill:#1e293b;font-weight:750}
+
+body.mapa2gis #barrio{background:#0f172a73}
+body.mapa2gis #atlas{--lime:#1da51d;background:#ffffff;color:#1f2937;border:1px solid #e2e8f0;box-shadow:0 20px 64px #0f172a38;padding:16px 22px}
+body.mapa2gis #columna{width:min(100%,max(300px,calc(94dvh - 215px)))}
+body.mapa2gis #cerrarMapa{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
+body.mapa2gis #cerrarMapa:hover{background:#e2e8f0;color:#0f172a}
+body.mapa2gis .escalas{background:#f1f5f9}
+body.mapa2gis .escalas button{color:#475569}
+body.mapa2gis .escalas button[aria-pressed=true]{color:#ffffff;background:#16a34a}
+body.mapa2gis #vistaMapa{background-color:#f5f3eb;box-shadow:0 0 0 1px #d6d3c9;border-radius:14px}
+body.mapa2gis #vistaMapa:before{display:none}
+body.mapa2gis .estadoAtlas,body.mapa2gis .viaAtlas{background:#fffffff5;color:#1f2937;border:1px solid #e2e8f0;box-shadow:0 4px 14px #0f172a1f;text-shadow:none}
+body.mapa2gis .metrosAtlas{color:#1f2937;border-bottom-color:#334155;text-shadow:0 1px 0 #ffffff,0 0 4px #ffffff}
+body.mapa2gis .norteAtlas{background:#fffffff0;color:#1f2937;border:1px solid #cbd5e1;text-shadow:none;box-shadow:0 2px 8px #0f172a1a}
+body.mapa2gis .norteAtlas:before{border-bottom-color:#1f2937}
+body.mapa2gis .barraMapa{color:#475569}
+body.mapa2gis .controlesAtlas button{background:#ffffff;color:#1f2937;border:1px solid #cbd5e1;box-shadow:0 2px 6px #0f172a14}
+body.mapa2gis .controlesAtlas button:hover{background:#f1f5f9}
+body.mapa2gis #columna .pie{color:#64748b}
+body.mapa2gis #itinerario .micro{color:#16a34a;font-weight:700}
+body.mapa2gis #itinerario h2{color:#0f172a}
+body.mapa2gis #buscarVia{background:#f8fafc;color:#0f172a;border:1px solid #cbd5e1}
+body.mapa2gis #buscarVia:focus{border-color:#16a34a;background:#ffffff}
+body.mapa2gis #buscarVia::placeholder{color:#64748b}
+body.mapa2gis #paradas{scrollbar-color:#cbd5e1 transparent}
+body.mapa2gis #paradas button{color:#1e293b;border-bottom:1px solid #f1f5f9}
+body.mapa2gis #paradas button:hover,body.mapa2gis #paradas button:focus-visible{color:#15803d;background:#f0fdf4;border-radius:8px}
+body.mapa2gis #paradas button.actual{color:#15803d;background:#dcfce7;border-radius:8px}
+body.mapa2gis #paradas span{background:#e2e8f0;color:#334155}
+body.mapa2gis #paradas button.actual span{background:#16a34a;color:#ffffff}
+body.mapa2gis #paradas small{color:#64748b}
+body.mapa2gis .sinParadas{color:#64748b}
+body.mapa2gis .accionesAtlas button,body.mapa2gis #luz{background:#f1f5f9;color:#1f2937;border:1px solid #e2e8f0}
+body.mapa2gis .accionesAtlas button:hover,body.mapa2gis #luz:hover{background:#e2e8f0}
+
+body.mapa2gis #atlas[data-escala=ciudad] .pin:before{width:12px;height:12px;border:2.5px solid #ffffff;background:var(--cat,#16a34a);box-shadow:0 2px 6px #0f172a40}
+body.mapa2gis #atlas[data-escala=ciudad] .pin.foco:before,body.mapa2gis #atlas[data-escala=ciudad] .pin:hover:before{border-color:#ffffff;background:#1a73e8;transform:rotate(-45deg) scale(1.18)}
+body.mapa2gis #aqui{background:#1a73e8;border:3px solid #ffffff;box-shadow:0 0 0 7px #1a73e840,0 2px 8px #0f172a45}
+body.mapa2gis #aqui:after{border-bottom-color:#1a73e8}
+
+.fichaAtlas{flex-direction:column;align-items:stretch;position:relative;gap:6px}
+.fichaInfo{flex:none;width:100%;min-width:0;padding-right:26px}
+.fichaTipo{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;padding:2px 7px;border-radius:999px;margin-bottom:4px;background:color-mix(in srgb,var(--cat,#16a34a) 18%,transparent);color:var(--cat,#16a34a)}
+.fichaDir{margin-top:2px}
+.fichaDist{margin-top:3px;font-weight:600}
+.fichaAcciones{display:flex;gap:6px;width:100%;margin-top:2px}
+.fichaAcciones button{flex:1}
+.fichaAtlas>button:last-child{position:absolute;top:6px;right:8px;width:26px;height:26px;line-height:1}
+
+body.mapa2gis .fichaAtlas{background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;box-shadow:0 4px 14px #0f172a0f}
+body.mapa2gis .fichaAtlas b{color:#0f172a;font-size:15px}
+body.mapa2gis .fichaDir{color:#475569}
+body.mapa2gis .fichaDist{color:#15803d}
+body.mapa2gis .fichaAcciones button.primario{background:#16a34a;color:#ffffff}
+body.mapa2gis .fichaAcciones button.viajar{background:#e2e8f0;color:#1e293b}
+body.mapa2gis .fichaAtlas>button:last-child{color:#64748b}
+body.mapa2gis .verMarca{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;font-weight:650;padding:5px 10px;font-size:12px;margin-top:5px}

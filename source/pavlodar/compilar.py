@@ -278,7 +278,8 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
     anchuras={'motorway':7,'trunk':7,'primary':7,'secondary':7,'tertiary':3.5,'residential':3.5,'unclassified':3.5,'living_street':3.5,'service':3.5,'track':3.5}
     def ficha_via(t):
         via=t.get('highway');unica=t.get('oneway') in ('yes','1','true','-1')
-        kutuzov=bool(re.search('кутуз|kutuz',t.get('name','')+' '+t.get('old_name','')+' '+t.get('name:ru',''),re.I))
+        # El antiguo Кутузова es ahora el проспект Нурсултана Назарбаева (Нұрсұлтан Назарбаев даңғылы).
+        kutuzov=bool(re.search('кутуз|kutuz|назарбаев|nazarbaye?v', ' '.join(t.get(k,'') or '' for k in ('name','old_name','name:ru','name:kk','_nombre_osm')),re.I))
         carriles=3 if kutuzov and unica else 6 if kutuzov else (2 if numero(t.get('lanes'),0)>=2 or via in ('motorway','trunk','primary','secondary') else 1) if unica else 4 if numero(t.get('lanes'),0)>=4 or via in ('motorway','trunk','primary','secondary') else 2
         return carriles*1.76,unica,carriles
     # La unión completa evita bordillos transversales en cruces y costuras de celdas.
