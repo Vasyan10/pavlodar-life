@@ -53,7 +53,9 @@ export const habla=texto=>tr(texto)
 // Los textos fijos de index.html, y el selector de la pausa y de la pantalla de carga.
 export function traducirPagina(raiz=document.body){
  document.documentElement.lang=idioma
- document.title=tr(document.querySelector('#game')?'Bogotown: el juego de Bogotá en 3D':document.title)
+ // Con ?mapa=bogota se abre la ciudad original, con su título de siempre.
+ const juego=document.querySelector('#game'),bogota=new URLSearchParams(location.search).get('mapa')==='bogota'
+ document.title=juego?bogota?tr('Bogotown: el juego de Bogotá en 3D'):'Pavlodar Life':tr(document.title)
  // El enlace conserva el idioma también si el navegador bloquea el almacenamiento.
  for(const e of raiz.querySelectorAll('a[href],button[data-src]')){
   const a=e.hasAttribute('data-src')?'data-src':'href',ruta=e.getAttribute(a)
@@ -64,7 +66,8 @@ export function traducirPagina(raiz=document.body){
   }
  }
  for(const e of document.querySelectorAll('meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[property="og:image:alt"]')){
-  e.content=tr(e.content)
+  // Los enlaces de Pavlodar llevan su propia descripción; las demás páginas traducen la que traen.
+  e.content=juego&&!bogota?e.getAttribute('property')==='og:title'?'Pavlodar Life':tr('Explora Pavlodar en 3D a pie, en carro o en moto y trabaja en taxi o domicilios. Gratis, desde el navegador y sin instalar nada.'):tr(e.content)
  }
  if(textos){
   const nodos=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT)

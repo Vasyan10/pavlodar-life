@@ -12,12 +12,12 @@ export const rides=[]
 const modelos=[
  {nombre:'Urbana paseo',real:'Bicicleta urbana',tipo:'bike',color:0x276c56,carga:false,forma:'urbana',malla:'biciurbana'},
  {nombre:'MTB',real:'Bicicleta de montaña',tipo:'bike',color:0xc14b35,carga:false,forma:'mtb',malla:'bicimtb'},
- {nombre:'Rappi reparto en bicicleta',tipo:'bike',color:0x18201e,carga:true,forma:'rappi',malla:'bicimtb'},
+ {nombre:esPavlodar?'Bicicleta de reparto':'Rappi reparto en bicicleta',tipo:'bike',color:0x18201e,carga:true,forma:'rappi',malla:'bicimtb'},
  {nombre:'Motoneta',real:'Honda PCX 160',tipo:'moto',color:0x4b7180,carga:false,forma:'scooter',malla:'nmax'},
  {nombre:'Street 150',real:'Yamaha YBR 125',tipo:'moto',color:0x25384a,carga:false,forma:'street',malla:'boxer'},
  {nombre:'Trail',tipo:'moto',color:0xb47c25,carga:false,forma:'trail',malla:'xr150'},
  {nombre:'Motoneta clásica',real:'Honda Super Cub',tipo:'moto',color:0x902c24,carga:false,forma:'classic',malla:'crypton'},
- {nombre:'Rappi reparto en moto',tipo:'moto',color:0x272a28,carga:true,forma:'rappi',malla:'boxer'},
+ {nombre:esPavlodar?'Moto de reparto':'Rappi reparto en moto',tipo:'moto',color:0x272a28,carga:true,forma:'rappi',malla:'boxer'},
  {nombre:'Naked 200',real:'Bajaj Pulsar 135',tipo:'moto',color:0x8c1c22,carga:false,forma:'street',malla:'pulsar'},
  {nombre:'Naked 150',real:'Yamaha FZ16',tipo:'moto',color:0x1b4f8f,carga:false,forma:'street',malla:'fz'}
 ]
@@ -344,8 +344,14 @@ function build(spec,paint,buildId){
   }
   const canvas=document.createElement('canvas');canvas.width=384;canvas.height=256
   const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.textAlign='center'
-  ctx.font='italic bold 118px Georgia, serif';ctx.fillText('Rappi',190,111)
-  ctx.font='italic bold 77px Arial, sans-serif';ctx.fillText('Turbo',192,212)
+  if(esPavlodar){
+   // Rótulo neutro en kazajo y ruso: aquí no opera la marca bogotana.
+   ctx.font='bold 76px Arial, sans-serif';ctx.fillText('Жеткізу',192,112,352)
+   ctx.font='bold 66px Arial, sans-serif';ctx.fillText('Доставка',192,205,352)
+  }else{
+   ctx.font='italic bold 118px Georgia, serif';ctx.fillText('Rappi',190,111)
+   ctx.font='italic bold 77px Arial, sans-serif';ctx.fillText('Turbo',192,212)
+  }
   const print=new T.CanvasTexture(canvas); print.colorSpace=T.SRGBColorSpace
   const ink=new T.MeshStandardMaterial({map:print,alphaTest:.28,roughness:.92})
   for(const s of [-1,0,1]){

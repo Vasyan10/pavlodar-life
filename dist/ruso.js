@@ -1,6 +1,8 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+"Pavlodar":"Павлодар",
 "Pavlodar / Kazajistán":"Павлодар / Казахстан",
+"Explora Pavlodar en 3D a pie, en carro o en moto y trabaja en taxi o domicilios. Gratis, desde el navegador y sin instalar nada.":"Исследуй Павлодар в 3D пешком, на машине или мотоцикле, работай в такси и доставке. Бесплатно, прямо в браузере, без установки.",
 "Mapa de Pavlodar":"Карта Павлодара",
 
   "Bogotown · Recorrido 3D por Bogotá": "Bogotown · 3D-прогулка по Боготе",
@@ -81,7 +83,7 @@ export default {
   "Desliza sobre la calle para mirar. Lleva la palanca hasta el borde para trotar. Toca el personaje para cambiar de vista, o el velocímetro al conducir. Mantén Freno para ir en reversa.": "Проведите по экрану, чтобы осмотреться. Двигайте джойстик до края, чтобы бежать. Коснитесь персонажа для смены вида или спидометра за рулём. Удерживайте тормоз для заднего хода.",
   "Suavizado temporal · T": "Временное сглаживание · T",
   "Ver rendimiento · I": "Показать производительность · I",
-  "Cargando Bogotown…": "Загрузка Bogotown…",
+  "Cargando Pavlodar Life…": "Загрузка Pavlodar Life…",
   "Idioma": "Язык",
   "El navegador pausó los gráficos después de una falla. Volvemos a intentar en {s} s.": "Браузер остановил графику после сбоя. Повтор через {s} с.",
   "Este navegador no tiene WebGL 2 activo. Para jugar abre el enlace en Safari o Chrome con aceleración gráfica.": "WebGL 2 выключен. Откройте игру в Chrome или Safari с аппаратным ускорением.",
@@ -456,6 +458,8 @@ export default {
   "Quitar moto": "Забрать мотоцикл",
   "Urbana paseo": "Городской прогулочный",
   "MTB": "Горный велосипед",
+  "Bicicleta de reparto": "Курьерский велосипед",
+  "Moto de reparto": "Курьерский мотоцикл",
   "Rappi reparto en bicicleta": "Курьерский велосипед Rappi",
   "Rappi reparto en moto": "Курьерский мотоцикл Rappi",
   "Motoneta clásica": "Классический скутер",
@@ -931,7 +935,7 @@ export default {
   "Por esta calle no hay nada.": "На этой улице ничего нет.",
   "There is nothing down this street.": "На этой улице ничего нет.",
   "Ir a Bogotown": "Перейти в Bogotown",
-  "Gas": "Топливо",
+  "Gas": "Газ",
   "KM/H": "КМ/Ч",
   "Bogotá · Chicó": "Богота · Чико",
   "Carrera 16": "Каррера-16",

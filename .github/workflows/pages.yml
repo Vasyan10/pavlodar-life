@@ -23,8 +23,10 @@ jobs:
           node source/prueba_pavlodar.mjs
           node source/prueba_pavlodar_jugable.mjs
           node source/prueba_pavlodar_trafico.mjs
+          node source/prueba_pavlodar_conexion.mjs
           node source/prueba_hora_kazajstan.mjs
           node source/prueba_pavlodar_monturas.mjs
+          node source/prueba_pavlodar_senales.mjs
           node source/prueba_idioma.mjs
           node source/prueba_idioma_ruso.mjs
           python3 source/versionar_modulos.py --revisar
