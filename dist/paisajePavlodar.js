@@ -6,6 +6,7 @@
 import {T,scene,renderer,tex} from './render.js'
 import {altura} from './relieve.js'
 import {solidoSuelto,stolbSuelto} from './espacio.js'
+import {ochistitSloyCentra,vershinyGazonovCentra} from './centrZelen.js'
 
 const cache=new Map(),peticiones=new Map()
 let indice=null,promesaIndice=null
@@ -334,6 +335,7 @@ function trotuaryPobedy(d){
 function construirEnGrupo(datos,d,n,g){
  if(!datos||n<1||g.userData.paisajePostroen)return
  g.userData.paisajePostroen=true
+ datos=ochistitSloyCentra(datos,d)
  // Коллизии: стволы, скамейки, фонари, ограждения, колонны пергол и чаши фонтанов. Снимаются вместе с сектором (событие 'removed').
  const tverdye=[]
  // solidoSuelto поворачивает длинную сторону на -giro относительно поворота меша (ry вокруг Y), поэтому знак обратный.
@@ -498,6 +500,24 @@ function construirEnGrupo(datos,d,n,g){
     bArb2.push(mat4(fx,fy+0.22,fz,0.55,0.24,0.55,ix*1.3+iz))
     bFlor[col].push(mat4(fx,fy+0.36,fz,0.34,0.22,0.34,ix*0.7+iz*1.1))
    }
+  }
+ }
+
+ // Газоны центральных дворов, обрезанные по текущим дорогам, тротуарам и зданиям.
+ if(datos.centrGazony?.length){
+  const {pos,ox,oz}=vershinyGazonovCentra(datos.centrGazony,d,altura)
+  if(pos.length){
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   const norm=new Float32Array(pos.length)
+   for(let i=1;i<norm.length;i+=3)norm[i]=1
+   geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
+   geo.computeBoundingSphere()
+   const mesh=new T.Mesh(geo,R.mat.gazonSkvera)
+   mesh.position.set(ox,0,oz);mesh.receiveShadow=n>0
+   mesh.matrixAutoUpdate=false;mesh.updateMatrix()
+   mesh.name='centr-gazon';mesh.userData.esPaisaje=true
+   g.add(mesh)
   }
  }
 
