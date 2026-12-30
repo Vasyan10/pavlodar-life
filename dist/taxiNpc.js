@@ -496,7 +496,7 @@ let grafoLocal=null,cargandoGrafo=null
  // Посадка по клавише F: такси ждёт рядом, игрок сам садится.
  function abordar(){
   if(fase!=='esperando'||!auto||p.seat)return false
-  if(hypot(auto.x-p.x,auto.z-p.z)>9)return false
+  if(hypot(auto.x-p.x,auto.z-p.z)>18)return false
   subirAlTaxi()
   return true
  }
@@ -540,7 +540,7 @@ let grafoLocal=null,cargandoGrafo=null
   btnLlamar.hidden=ver||!!p.seat
   if(!ver){ultimoHtml='';return}
   const estadoTxt=fase==='llegando'?tr('Taxi en camino…')
-   :fase==='esperando'?(hypot(auto.x-p.x,auto.z-p.z)<=9?tr('El taxi llegó · F para subir'):tr('El taxi llegó · acércate para subir'))
+   :fase==='esperando'?(hypot(auto.x-p.x,auto.z-p.z)<=18?tr('El taxi llegó · F para subir'):tr('El taxi llegó · acércate para subir'))
    :tr('En camino a {d}',{d:tr(destino?.nombre||'')})
   const dTxt=restDist!=null?distancia(restDist):''
   const btnTxt=fase==='viajando'?tr('Bajar (F)'):tr('Cancelar')
@@ -654,7 +654,7 @@ let grafoLocal=null,cargandoGrafo=null
   cancelar,
   bajarTemprano,
   abordar,
-  get esperaAbordar(){return fase==='esperando'&&!!auto&&!p.seat&&hypot(auto.x-p.x,auto.z-p.z)<=9},
+  get esperaAbordar(){return fase==='esperando'&&!!auto&&!p.seat&&hypot(auto.x-p.x,auto.z-p.z)<=18},
   abrir,
   cerrar,
   actualizar,
