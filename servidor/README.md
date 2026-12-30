@@ -51,7 +51,7 @@ npx wrangler deploy
 ```
 
 3. Wrangler выдаст адрес вида `https://pavlodar-life-online.<subdomain>.workers.dev`.
-4. Адрес сервера уже записан в `SERVIDOR_ONLINE` в `dist/redConfig.js`: `wss://pavlodar-life-online.vasavirimeev.workers.dev`. Если адрес изменится, обновите константу и выполните `python3 source/versionar_modulos.py`.
+4. Этот адрес записан как резервный в `SERVIDOR_RESERVA` в `dist/redConfig.js`: `wss://pavlodar-life-online.vasavirimeev.workers.dev`. Основной адрес `SERVIDOR_ONLINE` — `wss://pavlodar-life-online.pages.dev`. Если адрес изменится, обновите константу и выполните `python3 source/versionar_modulos.py`.
 
 ### Вариант B: деплой через CI / агента
 
@@ -66,3 +66,16 @@ npx wrangler deploy
 - Часть 3: общий чат и личные сообщения.
 - Часть 4: совместные поездки в машинах (пассажиры).
 - Часть 5: голосовой чат поблизости (WebRTC P2P только с бесплатными STUN-серверами, без платного TURN).
+
+## Основной адрес через Cloudflare Pages
+
+Некоторые сети Казахстана не всегда открывают `workers.dev`. В двух сериях проверок Globalping из Казахстана часть запросов к этому адресу не устанавливала соединение, тогда как проверенные адреса `pages.dev` отвечали.
+
+Основной адрес — `wss://pavlodar-life-online.pages.dev`. Если подключиться не удалось, клиент чередует его с резервным `workers.dev`. При локальной проверке с `?servidor=` используется только указанный локальный сервер.
+
+Прокси передаёт запросы в тот же Worker через сервисную привязку `ONLINE`, поэтому игроки остаются в одном городе.
+
+Повторная публикация прокси после изменения `servidor/pages/_worker.js`:
+```bash
+npx wrangler pages deploy servidor/pages --project-name pavlodar-life-online --branch main
+```
