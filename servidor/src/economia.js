@@ -7,7 +7,6 @@
 // y la migración única del progreso local tiene un tope máximo.
 
 export const SALDO_INICIAL=50000
-export const PRECIO_LICENCIA_NPC=100000
 export const MAX_SALDO_MIGRACION=500000
 export const MAX_SALDO=50_000_000
 export const MAX_INGRESO_EVENTO=25000
@@ -26,7 +25,6 @@ export const TIPOS_MENSAJE=new Set([
  'cuenta_estado',
  'cuenta_mov',
  'cuenta_licencia_examen',
- 'comprar_licencia_npc',
 ])
 
 export function normalizarApodo(apodo){
@@ -98,7 +96,6 @@ function resumen(c){
   licencia:!!c.licencia,
   licenciaFecha:c.licenciaFecha||null,
   migrado:!!c.migrado,
-  precioLicencia:PRECIO_LICENCIA_NPC,
  }
 }
 
@@ -262,31 +259,6 @@ export class Economia{
   return resp
  }
 
- async comprarLicenciaNpc(j,m){
-  const opId=opIdValido(m?.opId)?m.opId:''
-  if(!opId)return {t:'compra_licencia',ok:false,codigo:'op_invalida'}
-  if(!j?.cuentaAuth||!j.apodoNorm)return {t:'compra_licencia',ok:false,opId,codigo:'no_autenticado'}
-  const c=await this.leerCuenta(j.apodoNorm)
-  if(!c)return {t:'compra_licencia',ok:false,opId,codigo:'no_encontrada'}
-  const ahora=this.ahora()
-  c.txRecientes=limpiarTx(c.txRecientes,ahora)
-  if(c.txRecientes[opId])return c.txRecientes[opId].r
-  if(c.licencia){
-   return {t:'compra_licencia',ok:false,opId,codigo:'ya_tiene',estado:resumen(c)}
-  }
-  if(c.saldo<PRECIO_LICENCIA_NPC){
-   return {t:'compra_licencia',ok:false,opId,codigo:'sin_saldo',estado:resumen(c)}
-  }
-  c.saldo-=PRECIO_LICENCIA_NPC
-  c.licencia=true
-  c.licenciaFecha=new Date(ahora).toISOString()
-  c.actualizado=c.licenciaFecha
-  const resp={t:'compra_licencia',ok:true,opId,precio:PRECIO_LICENCIA_NPC,saldo:c.saldo,estado:resumen(c)}
-  c.txRecientes[opId]={r:resp,t:ahora}
-  await this.guardarCuenta(c)
-  return resp
- }
-
  manejar(j,m,mandar){
   return this.encolar(async()=>{
    if(j.expulsado)return
@@ -295,7 +267,6 @@ export class Economia{
    else if(m.t==='cuenta_estado')resp=await this.estadoCuenta(j)
    else if(m.t==='cuenta_mov')resp=await this.movimiento(j,m)
    else if(m.t==='cuenta_licencia_examen')resp=await this.otorgarLicenciaExamen(j,m)
-   else if(m.t==='comprar_licencia_npc')resp=await this.comprarLicenciaNpc(j,m)
    if(resp&&!j.expulsado)mandar(j,JSON.stringify(resp))
   })
  }

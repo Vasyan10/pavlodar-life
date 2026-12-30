@@ -21,7 +21,7 @@ function esc(s){
 export function autoescuela({
  T,scene,p,altura,say,hud,gente,liberar,detenerControles,parqueo,ubicarAuto,
  subirAuto,soltarAuto,prepararLugar,puntoMini,ocupado=()=>false,buscado=()=>0,
- activo=true,requerida=false,compraLicencia=compraLocal,
+ activo=true,requerida=false,compraLicencia=compraLocal,alLicenciaExamen=null,
 }){
  if(!activo){
   return {
@@ -283,7 +283,7 @@ export function autoescuela({
   colocarMarca(null)
   hudPractica.hidden=true;ultimoHud=''
   registrarResultadoPractica(aprobada)
-  if(aprobada)compraLicencia.notificarExamen?.()
+  if(aprobada)alLicenciaExamen?.()
   const destino=devolver?ENTRADA_AUTOCZON:null
   if(destino&&prepararLugar)try{await prepararLugar(destino.x,destino.z)}catch{}
   soltarAuto?.(pr.auto,destino)

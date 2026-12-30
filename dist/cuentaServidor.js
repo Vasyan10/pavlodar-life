@@ -7,7 +7,6 @@ import {
 } from './almacenCuenta.js'
 import {arsenal} from './arsenal.js'
 import {leerEstadoLicencia,guardarEstadoLicencia} from './licencia.js'
-import {PRECIO_LICENCIA,establecerProveedorRemoto} from './compraLicencia.js'
 
 function generarTokenSecreto(){
  const bytes=new Uint8Array(32)
@@ -44,9 +43,7 @@ function obtenerOCrearMeta(){
 
 export function iniciarCuentaServidor({red,alEstado}={}){
  let autenticado=false
- let precioLicencia=PRECIO_LICENCIA
  let estadoRemoto=null
- let pendienteCompra=null
  const oyentesEstado=new Set()
  if(typeof alEstado==='function')oyentesEstado.add(alEstado)
 
@@ -58,7 +55,6 @@ export function iniciarCuentaServidor({red,alEstado}={}){
   if(!est||typeof est!=='object')return
   respaldarParaServidor()
   estadoRemoto=est
-  if(Number.isFinite(est.precioLicencia)&&est.precioLicencia>0)precioLicencia=est.precioLicencia
   if(Number.isFinite(est.saldo)&&est.saldo>=0)arsenal.sincronizarSaldo(est.saldo)
   const localLic=leerEstadoLicencia()
   if(est.licencia&&!localLic.aprobada){
@@ -108,36 +104,7 @@ export function iniciarCuentaServidor({red,alEstado}={}){
    if(m.estado)aplicarEstado(m.estado)
    return true
   }
-  if(m.t==='compra_licencia'){
-   if(m.estado)aplicarEstado(m.estado)
-   if(pendienteCompra&&(!m.opId||m.opId===pendienteCompra.opId)){
-    const p=pendienteCompra
-    pendienteCompra=null
-    clearTimeout(p.timer)
-    p.resolve(m.ok?{ok:true,precio:m.precio??precioLicencia,saldo:m.saldo??arsenal.plata}:{ok:false,codigo:m.codigo||'error'})
-   }
-   return true
-  }
   return false
- }
-
- function comprarLicenciaNpc(){
-  if(!autenticado||!red?.activo)return Promise.resolve({ok:false,codigo:'sin_conexion'})
-  if(pendienteCompra)return Promise.resolve({ok:false,codigo:'en_curso'})
-  const opId=nuevoOpId('lic')
-  return new Promise(resolve=>{
-   const timer=setTimeout(()=>{
-    if(pendienteCompra?.opId===opId){
-     pendienteCompra=null
-     resolve({ok:false,codigo:'tiempo'})
-    }
-   },10000)
-   pendienteCompra={opId,resolve,timer}
-   if(!red.enviarExtra?.({t:'comprar_licencia_npc',opId})){
-    clearTimeout(timer);pendienteCompra=null
-    resolve({ok:false,codigo:'sin_conexion'})
-   }
-  })
  }
 
  function notificarExamen(){
@@ -147,10 +114,8 @@ export function iniciarCuentaServidor({red,alEstado}={}){
 
  const api={
   activo:()=>autenticado&&!!red?.activo,
-  precio:()=>precioLicencia,
   estado:()=>estadoRemoto,
   alEstado(fn){oyentesEstado.add(fn);return ()=>oyentesEstado.delete(fn)},
-  comprarLicenciaNpc,
   notificarExamen,
   autenticar,
  }
@@ -165,13 +130,6 @@ export function iniciarCuentaServidor({red,alEstado}={}){
  red?.alConectar?.(()=>autenticar())
  red?.alDesconectar?.(()=>{
   autenticado=false
-  if(pendienteCompra){
-   const p=pendienteCompra;pendienteCompra=null
-   clearTimeout(p.timer)
-   p.resolve({ok:false,codigo:'sin_conexion'})
-  }
  })
-
- establecerProveedorRemoto(api)
  return api
 }

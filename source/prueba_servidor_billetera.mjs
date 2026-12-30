@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict'
 import {Mesa} from '../servidor/src/plaza.js'
 import {
- Economia,crearAlmacenMemoria,hashToken,
- SALDO_INICIAL,PRECIO_LICENCIA_NPC,MAX_SALDO_MIGRACION,
- MAX_INGRESO_EVENTO,MAX_INGRESO_MINUTO,VENTANA_INGRESO_MS,
+ crearAlmacenMemoria,hashToken,
+ SALDO_INICIAL,MAX_SALDO_MIGRACION,
+ MAX_INGRESO_EVENTO,VENTANA_INGRESO_MS,
 } from '../servidor/src/economia.js'
 
 function crearSocket(){
@@ -73,29 +73,21 @@ mesa.recibir(ws1,JSON.stringify({t:'cuenta_auth',token:token1,migrar:{saldo:5000
 await mesa.esperar()
 assert.equal(ws1.recibidos.at(-1).estado.licencia,false)
 
-// 3. Compra atómica e idempotente de licencia NPC por 100 000 ₸.
-mesa.recibir(ws1,JSON.stringify({t:'comprar_licencia_npc',opId:'buy-1'}),todos)
+// 3. No existe compra de licencia a NPC en el servidor.
+const prevLen=ws1.recibidos.length
+mesa.recibir(ws1,JSON.stringify({t:'comprar_licencia_npc',opId:'npc-1'}),todos)
 await mesa.esperar()
-resp=ws1.recibidos.at(-1)
-assert.equal(resp.t,'compra_licencia')
-assert.equal(resp.ok,true)
-assert.equal(resp.precio,PRECIO_LICENCIA_NPC)
-assert.equal(resp.saldo,MAX_SALDO_MIGRACION-PRECIO_LICENCIA_NPC)
-assert.equal(resp.estado.licencia,true)
+assert.equal(ws1.recibidos.length,prevLen)
+assert.equal((await almacen.get('cta:damir')).licencia,false)
 
-// Repetir el mismo opId devuelve la misma respuesta sin cobrar dos veces.
-mesa.recibir(ws1,JSON.stringify({t:'comprar_licencia_npc',opId:'buy-1'}),todos)
+// 4. Licencia por examen en el servidor (idempotente).
+mesa.recibir(ws1,JSON.stringify({t:'cuenta_licencia_examen',opId:'ex-1'}),todos)
+mesa.recibir(ws1,JSON.stringify({t:'cuenta_licencia_examen',opId:'ex-1'}),todos)
 await mesa.esperar()
 assert.equal(ws1.recibidos.at(-1).ok,true)
-assert.equal(ws1.recibidos.at(-1).saldo,MAX_SALDO_MIGRACION-PRECIO_LICENCIA_NPC)
+assert.equal(ws1.recibidos.at(-1).estado.licencia,true)
 
-// Nuevo opId con licencia ya obtenida se rechaza.
-mesa.recibir(ws1,JSON.stringify({t:'comprar_licencia_npc',opId:'buy-2'}),todos)
-await mesa.esperar()
-assert.equal(ws1.recibidos.at(-1).ok,false)
-assert.equal(ws1.recibidos.at(-1).codigo,'ya_tiene')
-
-// 4. Cuenta nueva con saldo inicial (50 000 ₸): no alcanza para comprar licencia.
+// 5. Límites de ingresos reportados por el cliente, gastos y ritmo por minuto + idempotencia.
 const ws3=crearSocket()
 const token3='C'.repeat(43)
 mesa.sumar(ws3,[ws1,ws2,ws3])
@@ -104,49 +96,46 @@ mesa.recibir(ws3,JSON.stringify({t:'cuenta_auth',token:token3}),[ws1,ws2,ws3])
 await mesa.esperar()
 assert.equal(ws3.recibidos.at(-1).estado.saldo,SALDO_INICIAL)
 
-mesa.recibir(ws3,JSON.stringify({t:'comprar_licencia_npc',opId:'no-cash'}),[ws1,ws2,ws3])
-await mesa.esperar()
-assert.equal(ws3.recibidos.at(-1).ok,false)
-assert.equal(ws3.recibidos.at(-1).codigo,'sin_saldo')
-
-// 5. Límites de ingresos reportados por el cliente y ritmo por minuto + idempotencia.
 mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'big-1',tipo:'ingreso',monto:MAX_INGRESO_EVENTO+1}),[ws1,ws2,ws3])
 await mesa.esperar()
 assert.equal(ws3.recibidos.at(-1).ok,false)
 assert.equal(ws3.recibidos.at(-1).codigo,'limite_evento')
 
 mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'inc-1',tipo:'ingreso',monto:20000}),[ws1,ws2,ws3])
-mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'inc-1',tipo:'ingreso',monto:20000}),[ws1,ws2,ws3]) // duplicado
+mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'inc-1',tipo:'ingreso',monto:20000}),[ws1,ws2,ws3])
 mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'inc-2',tipo:'ingreso',monto:25000}),[ws1,ws2,ws3])
-mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'inc-3',tipo:'ingreso',monto:20000}),[ws1,ws2,ws3]) // excede 60 000 / min
+mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'inc-3',tipo:'ingreso',monto:20000}),[ws1,ws2,ws3])
 await mesa.esperar()
 assert.equal(ws3.recibidos.at(-1).ok,false)
 assert.equal(ws3.recibidos.at(-1).codigo,'limite_ritmo')
 assert.equal(ws3.recibidos.at(-1).estado.saldo,SALDO_INICIAL+45000)
 
-// Tras pasar la ventana de 1 minuto vuelve a permitir ingresos.
 t+=VENTANA_INGRESO_MS+1000
 mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'inc-4',tipo:'ingreso',monto:10000}),[ws1,ws2,ws3])
 await mesa.esperar()
 assert.equal(ws3.recibidos.at(-1).ok,true)
 assert.equal(ws3.recibidos.at(-1).estado.saldo,SALDO_INICIAL+55000)
 
-// Ahora sí alcanza para comprar licencia NPC.
-mesa.recibir(ws3,JSON.stringify({t:'comprar_licencia_npc',opId:'buy-aliya'}),[ws1,ws2,ws3])
+// Gasto mayor que saldo se rechaza; gasto válido se descuenta una vez.
+mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'g-big',tipo:'gasto',monto:999999}),[ws1,ws2,ws3])
+await mesa.esperar()
+assert.equal(ws3.recibidos.at(-1).ok,false)
+assert.equal(ws3.recibidos.at(-1).codigo,'sin_saldo')
+
+mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'g-1',tipo:'gasto',monto:15000}),[ws1,ws2,ws3])
+mesa.recibir(ws3,JSON.stringify({t:'cuenta_mov',opId:'g-1',tipo:'gasto',monto:15000}),[ws1,ws2,ws3])
 await mesa.esperar()
 assert.equal(ws3.recibidos.at(-1).ok,true)
-assert.equal(ws3.recibidos.at(-1).saldo,5000)
-assert.equal(ws3.recibidos.at(-1).estado.licencia,true)
+assert.equal(ws3.recibidos.at(-1).estado.saldo,SALDO_INICIAL+40000)
 
 // 6. Hibernación del Durable Object: nueva instancia de Mesa con el mismo almacen conserva sesión y datos.
 const mesa2=new Mesa(ahora,null,{almacen})
 mesa2.recibir(ws3,JSON.stringify({t:'cuenta_estado'}),[ws3])
 await mesa2.esperar()
 assert.equal(ws3.recibidos.at(-1).ok,true)
-assert.equal(ws3.recibidos.at(-1).estado.saldo,5000)
-assert.equal(ws3.recibidos.at(-1).estado.licencia,true)
+assert.equal(ws3.recibidos.at(-1).estado.saldo,SALDO_INICIAL+40000)
 
-// 7. Integración cliente (cuentaServidor.js + compraLicencia.js + respaldo sin pérdida).
+// 7. Integración cliente (cuentaServidor.js + respaldo sin pérdida + modo sin conexión).
 const lsMap=new Map()
 globalThis.localStorage={
  getItem:k=>lsMap.has(k)?lsMap.get(k):null,
@@ -160,7 +149,6 @@ A.activarCuenta('c-remoto','Serik')
 A.guardarPartida('arsenal',JSON.stringify({plata:140000,armas:['punos'],balas:{},chaleco:0}))
 const {arsenal}=await import('../dist/arsenal.js')
 const L=await import('../dist/licencia.js')
-const {compraLicencia}=await import('../dist/compraLicencia.js')
 const {iniciarCuentaServidor}=await import('../dist/cuentaServidor.js')
 
 const wsCli=crearSocket()
@@ -189,22 +177,16 @@ await mesa2.esperar()
 await new Promise(r=>setTimeout(r,20))
 assert.equal(cli.activo(),true)
 assert.equal(arsenal.plata,140000)
-// Se creó respaldo de los datos previos antes de aplicar estado del servidor.
 assert.ok(lsMap.has('pavlodar.respaldo.servidor.v1.c-remoto'))
 
-// Compra en línea delega al servidor y actualiza saldo y licencia.
-const rBuy=await compraLicencia.comprar({confirmado:true})
-assert.equal(rBuy.ok,true)
-assert.equal(arsenal.plata,40000)
+cli.notificarExamen()
+await mesa2.esperar()
+await new Promise(r=>setTimeout(r,20))
 assert.equal(L.tieneLicencia(),true)
-const cuentaSerik=await almacen.get('cta:serik')
-assert.equal(cuentaSerik.saldo,40000)
-assert.equal(cuentaSerik.licencia,true)
+assert.equal((await almacen.get('cta:serik')).licencia,true)
 
-// Desconexión: el modo sin conexión sigue disponible sin romper.
 redFake.activo=false
 for(const fn of oyentesDisc)fn()
 assert.equal(cli.activo(),false)
-assert.equal(compraLicencia.consultar().disponible,true)
 
 console.log('OK prueba_servidor_billetera')
