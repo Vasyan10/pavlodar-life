@@ -3,7 +3,7 @@ import {accionAdmin,escribirRegistro,leerRegistro} from './adminRegistro.js'
 import './adminSecciones.js'
 import {manejarLideres,OPS_LIDERES,restaurarNombrado,idPublicoApodo,buscarJugadorAdmin} from './adminLideres.js'
 import {manejarBloqueos,OPS_BLOQUEOS,bloqueoActivo} from './adminBloqueos.js'
-import {manejarAkimAdmin,OPS_AKIM} from './adminAkim.js'
+import {manejarAkimAdmin,OPS_AKIM,enviarAkim} from './adminAkim.js'
 import {manejarJugadores,OPS_JUGADORES} from './adminJugadores.js'
 import {manejarAjustes,OPS_AJUSTES} from './adminAjustes.js'
 const norm=s=>String(s??'').trim().normalize('NFC').toLowerCase()
@@ -75,6 +75,7 @@ export class Admin{
    if(j.expulsado||!j.nombre)return
    if(norm(j.nombre)!==this.mesa.apodoDueno&&await bloqueoActivo(this,j))this.expulsar(j,todos,'ban')
    if(!j.expulsado)await restaurarNombrado(this.mesa,j,todos)
+   if(!j.expulsado)await enviarAkim(this.mesa,j)
   })
  }
  expulsar(o,todos,motivo){

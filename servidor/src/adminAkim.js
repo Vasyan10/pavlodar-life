@@ -1,6 +1,6 @@
 // Минимальные выборы акима. Админ открывает выборы, игроки голосуют один раз,
 // победитель ждёт назначения админом. Полномочий нет.
-import {buscarJugadorAdmin,idPublicoApodo} from './adminLideres.js'
+import {buscarJugadorAdmin,idPublicoApodo,jugadoresEnLinea} from './adminLideres.js'
 import {normalizarApodo} from './economia.js'
 
 const CLAVE='admin:akim'
@@ -25,6 +25,21 @@ function vista(e){
 
 export async function estadoAkim(mesa){return vista(await leer(mesa))}
 
+export async function mensajeAkim(mesa){
+ const v=vista(await leer(mesa))
+ return {t:'akim',...v}
+}
+
+export async function enviarAkim(mesa,j){
+ if(!j?.nombre||j.expulsado)return
+ mesa.mandar(j,JSON.stringify(await mensajeAkim(mesa)))
+}
+
+export async function razoslatAkim(mesa,todos){
+ const texto=JSON.stringify(await mensajeAkim(mesa))
+ for(const j of jugadoresEnLinea(mesa,todos||[]))mesa.mandar(j,texto)
+}
+
 export async function manejarAkimAdmin(mesa,m,todos){
  const fallo=codigo=>({ok:false,codigo})
  const e=await leer(mesa)
@@ -39,6 +54,7 @@ export async function manejarAkimAdmin(mesa,m,todos){
   }
   if(candidatos.length<2)return fallo('malo_kandidatov')
   await guardar(mesa,{abierta:true,candidatos,votos:{},ganador:null,akim:e.akim||null})
+  await razoslatAkim(mesa,todos)
   return vista(await leer(mesa))
  }
  if(m.op==='akim_cerrar'){
@@ -54,6 +70,7 @@ export async function manejarAkimAdmin(mesa,m,todos){
   e.abierta=false
   e.ganador=luchshie.length===1&&max>0?luchshie[0]:null
   await guardar(mesa,e)
+  await razoslatAkim(mesa,todos)
   const r=vista(e)
   if(!e.ganador)r.codigo=max<=0?'net_golosov':'nichya'
   return r
@@ -72,20 +89,20 @@ export async function golosAkim(mesa,j,m,todos=[]){
  if(!j?.nombre||j.expulsado)return {t:'akim',ok:false,codigo:'net_igroka'}
  const e=await leer(mesa)
  if(m.op==='sostoyanie')return {t:'akim',...vista(e)}
- if(m.op!=='golos')return {t:'akim',ok:false,codigo:'accion_invalida'}
- if(!e.abierta)return {t:'akim',ok:false,codigo:'vybory_zakryty'}
+ if(m.op!=='golos')return {t:'akim',...vista(e),ok:false,codigo:'accion_invalida'}
+ if(!e.abierta)return {t:'akim',...vista(e),ok:false,codigo:'vybory_zakryty'}
  const kto=normalizarApodo(j.apodoNorm||j.nombre)
- if(e.votos[kto])return {t:'akim',ok:false,codigo:'uzhe_golosoval'}
+ if(e.votos[kto])return {t:'akim',...vista(e),ok:false,codigo:'uzhe_golosoval',golos:true}
  const p=await buscarJugadorAdmin(mesa,todos,m.kandidat)
  const kand=p&&e.candidatos.find(c=>c.apodo===p.apodo)
  if(!kand){
   const norm=normalizarApodo(m.kandidat)
   const poImeni=e.candidatos.find(c=>c.apodo===norm||idPublicoApodo(c.apodo)===String(m.kandidat||'').trim())
-  if(!poImeni)return {t:'akim',ok:false,codigo:'net_kandidata'}
+  if(!poImeni)return {t:'akim',...vista(e),ok:false,codigo:'net_kandidata'}
   e.votos[kto]=poImeni.apodo
  }else e.votos[kto]=kand.apodo
  await guardar(mesa,e)
- return {t:'akim',ok:true}
+ return {t:'akim',ok:true,golos:true,...vista(e)}
 }
 
 export const OPS_AKIM=new Set(['akim_estado','akim_abrir','akim_cerrar','akim_nombrar'])
