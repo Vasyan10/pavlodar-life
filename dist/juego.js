@@ -676,7 +676,7 @@ centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parque
 }})
 const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
-const syncNpc=crearSyncNpc({p,movilidad:p.movilidad,traffic,ubicarAuto,autosCirculando,liberarAutoLocal,adoptarAutoLocal,retirarAutoRemoto,enviar:m=>red.enviarNpc(m),cargando:()=>!cargaInicial.hidden||viajando,esPavlodar})
+const syncNpc=crearSyncNpc({p,movilidad:p.movilidad,traffic,ubicarAuto,autosCirculando,liberarAutoLocal,adoptarAutoLocal,retirarAutoRemoto,enviar:m=>red.enviarNpc(m),otrosJugadores:()=>red.jugadoresNpc(),cargando:()=>!cargaInicial.hidden||viajando,esPavlodar})
 red.alNpc(m=>syncNpc.recibir(m))
 enlazarSyncNpc(syncNpc)
 document.addEventListener('visibilitychange',()=>syncNpc.fijarPestanaActiva(!document.hidden))

@@ -198,6 +198,7 @@ export function crearSyncNpc({
  adoptarAutoLocal=()=>false,
  retirarAutoRemoto=()=>{},
  enviar=()=>{},
+ otrosJugadores=()=>[],
  cargando=()=>false,
  ahoraLocal=()=>Date.now(),
  ahoraMono=()=>globalThis.performance?.now?.()??Date.now(),
@@ -207,6 +208,7 @@ export function crearSyncNpc({
  let activo=false,miId=null,boot='',listoTerreno=false,pestanaActiva=true
  let seq=0,idContador=0,ultimoEnvioMono=-Infinity,ultimoNsActivo=null
  let horaOverride=false
+ let vecinos=[]
 
  const celdas=new Map()
  const locales=new Map()
@@ -239,7 +241,7 @@ export function crearSyncNpc({
   let respaldo=null
   for(const q of traffic){
    if(!q||q===p?.seat||q.remotoNpc||q.desplazado===true||localPorAuto.has(q))continue
-   if(autosCirculando().has(q))continue
+   if(autosCirculando().has(q)||q.obj?.visible)continue
    if(q.ambulancia&&modelo!=='ambulancia')continue
    if(q.bus&&modelo!=='bus')continue
    if(modeloDeAuto(q)===modelo)return q
@@ -762,6 +764,7 @@ export function crearSyncNpc({
 
  function actualizar(dt){
   if(!activo)return
+  vecinos=otrosJugadores().filter(o=>!p||hypot(o.x-p.x,o.z-p.z)<800)
   reloj.actualizar()
   actualizarRemotos(max(0,dt||0))
   enviarCambiosSiToca()
@@ -777,5 +780,6 @@ export function crearSyncNpc({
   get celdas(){return celdas},
   get locales(){return locales},
   get remotos(){return remotos},
+  get otrosJugadores(){return vecinos},
  }
 }

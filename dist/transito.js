@@ -58,7 +58,20 @@ export function autosCirculando(){return circulando}
 export function liberarAutoLocal(q){circulando.delete(q)}
 export function retirarAutoRemoto(q){q.remotoNpc=false;ocultar(q)}
 export function adoptarAutoLocal(q,x,z,a,v=0){
- const cerca=tramoCercano(x,z,18)
+ // Выбираем полосу, совпадающую с направлением переданной машины.
+ let cerca=null,menor=Infinity
+ const alcanceBusqueda=18
+ for(let i=floor((x-alcanceBusqueda)/paso);i<=floor((x+alcanceBusqueda)/paso);i++)
+ for(let j=floor((z-alcanceBusqueda)/paso);j<=floor((z+alcanceBusqueda)/paso);j++)
+ for(const {s} of indice.get(clave(i,j))??[]){
+  if(s.nivelRuta||s.subterraneo!==undefined||s.ancho<1.6||tramoAutodromo(s))continue
+  if(s.u*sin(a)-s.v*cos(a)<.35)continue
+  const d=max(0,min(s.l,(x-s.a.x)*s.u+(z-s.a.z)*s.v))
+  if(s.l-d<12)continue
+  const d2=(x-s.a.x-d*s.u)**2+(z-s.a.z-d*s.v)**2
+  if(d2<menor&&d2<alcanceBusqueda**2){menor=d2;cerca={s,d}}
+ }
+ if(!cerca)cerca=tramoCercano(x,z,18)
  if(!cerca)return false
  const r=ruta(cerca.s,cerca.d,Math.imul(serie+1,0x9e3779b9),q.bus)
  if(r.l-cerca.d<12)return false
@@ -458,6 +471,44 @@ function preparar(p,inicial){
   }
  }
  candidatos.sort((a,b)=>a.peso-b.peso)
+ if(esPavlodar&&syncNpc?.activo){
+  // Владелец создаёт трафик и около других игроков в своих клетках.
+  const propios=candidatos.filter(c=>syncNpc.puedeGenerar(c.x,c.z))
+  const adicionales=[]
+  for(const o of jugadoresDistantes(p)){
+   const lista=[]
+   for(let i=floor((o.x-180)/paso);i<=floor((o.x+180)/paso);i++)
+   for(let j=floor((o.z-180)/paso);j<=floor((o.z+180)/paso);j++)
+   for(const {s,d,x,z} of indice.get(clave(i,j))??[]){
+    const dist=hypot(x-o.x,z-o.z)
+    if(dist<65||dist>180||tramoAutodromo(s)||!syncNpc.puedeGenerar(x,z))continue
+    if(enCampoNpc(x,z,o))continue
+    lista.push({s,d,x,z,peso:abs(dist-110)})
+   }
+   lista.sort((a,b)=>a.peso-b.peso)
+   adicionales.push(...lista.slice(0,30))
+  }
+  candidatos.length=0
+  // Сохраняем существующий порядок выбора локальных кандидатов.
+  adicionales.reverse()
+  const n=max(propios.length,adicionales.length)
+  for(let i=0;i<n;i++){
+   if(i<adicionales.length)candidatos.push(adicionales[i])
+   if(i<propios.length)candidatos.push(propios[i])
+  }
+ }
+}
+
+function jugadoresDistantes(p){
+ if(!esPavlodar||!syncNpc?.activo)return []
+ return syncNpc.otrosJugadores.filter(o=>hypot(o.x-p.x,o.z-p.z)>120).slice(0,3)
+}
+
+function distanciaJugadores2(q,p){
+ let d=(q.x-p.x)**2+(q.z-p.z)**2
+ if(esPavlodar&&syncNpc?.activo&&q.syncId)
+  for(const o of syncNpc.otrosJugadores)d=min(d,(q.x-o.x)**2+(q.z-o.z)**2)
+ return d
 }
 // Al viajar se deja un auto cerca del jugador. Evitamos enviar una fila de
 // tráfico hacia él, especialmente si queda en un cruce o en una vía estrecha.
@@ -501,6 +552,16 @@ function colocar(q,p,{s,d,extra},localesLibres=Infinity){
  if(esPavlodar&&!reinicioTransito&&!sembrando&&enCampoNpc(x,z,p)&&hypot(x-p.x,z-p.z)<entrada)return false
  if(esPavlodar&&enAutodromo(x,z))return false
  if(esPavlodar&&syncNpc?.activo&&!syncNpc.puedeGenerar(x,z))return false
+ if(esPavlodar&&syncNpc?.activo){
+  for(const o of syncNpc.otrosJugadores){
+   const d=hypot(x-o.x,z-o.z)
+   if(d<19||d<entrada&&enCampoNpc(x,z,o))return false
+  }
+  for(const reg of syncNpc.remotos.values()){
+   const t=reg.car
+   if(t&&hypot(x-t.x,z-t.z)<8.5)return false
+  }
+ }
  if(hypot(x-p.x,z-p.z)<19||p.movilidad?.invade(q,x,z,a)||cabeAuto(x,z,a,q,h))return false
  // Deja espacio para avanzar antes de incorporar el coche.
  for(const avance of [7,14]){
@@ -997,6 +1058,13 @@ function simular(p,dt,vecinas){
   const metaAutos=esPavlodar?max(1,floor(anteriorAutos/2)):anteriorAutos
   const metaLocales=esPavlodar?floor(anteriorLocales/2):anteriorLocales
   let cupo=max(0,min(disponibles,metaAutos-quedanNucleo-desplazados.length))
+  if(esPavlodar&&syncNpc?.activo){
+   let recibidas=0
+   for(const reg of syncNpc.remotos.values())if(reg.car&&hypot(reg.car.x-p.x,reg.car.z-p.z)<220)recibidas++
+   let adicionales=0
+   for(const o of jugadoresDistantes(p))if(syncNpc.puedeGenerar(o.x,o.z))adicionales+=metaAutos
+   cupo=max(0,min(disponibles,metaAutos-recibidas+adicionales-quedanNucleo-desplazados.length))
+  }
   // Если машин больше цели (ночь, смена уровня), убираем только те, что далеко или вне поля зрения.
   if(circulando.size>cupo+quedanNucleo){
    const sobran=[],visiblesSobra=[]
@@ -1054,7 +1122,7 @@ function simular(p,dt,vecinas){
   }
  }else if(exterior){
   exterior=false
-  for(const q of traffic)if(q!==p.seat&&q.exterior&&q.desplazado!==true&&!circulando.has(q)){
+  for(const q of traffic)if(q!==p.seat&&q.exterior&&q.desplazado!==true&&!q.remotoNpc&&!circulando.has(q)){
    devolver(q);repintar=true
   }
  }
@@ -1067,11 +1135,16 @@ function simular(p,dt,vecinas){
    if(esPavlodar)limpiarTransicionNpc(q)
    circulando.delete(q);continue
   }
-  const distancia2=(q.x-p.x)**2+(q.z-p.z)**2,rutaCorta=r.l-r.d<4
+  // Машины, появившиеся до подключения, убираем из чужих клеток.
+  if(esPavlodar&&syncNpc?.activo&&syncNpc.celdas.size&&!q.syncId&&!q.pool&&!syncNpc.puedeGenerar(q.x,q.z)){
+   if(!retrasar(q))ocultar(q)
+   continue
+  }
+  const distancia2=distanciaJugadores2(q,p),rutaCorta=r.l-r.d<4
   // La que va con sirena sigue hasta que casi no se oye: si no, el sonido se corta de golpe.
   // Застрявшую машину убираем, только если её не видно: иначе она исчезает на глазах у игрока.
   const atascadoLejos=fuera&&!q.enFila&&!enVista(q.x,q.z,p)&&(rutaCorta&&!r.siguiente&&r.parado>3&&distancia2>22**2||r.parado>12&&distancia2>30**2)
-  const debeSalir=(esPavlodar&&enAutodromo(q.x,q.z))||q.salidaNpc||distancia2>distanciaDibujo2||atascadoLejos||distancia2>25**2&&(!fuera||distancia2>(q.emergencia?235:enMarcha?88:133)**2||rutaCorta||r.parado>5)&&!(esPavlodar?enCampoNpc(q.x,q.z,p):enVista(q.x,q.z,p))
+  const debeSalir=(esPavlodar&&enAutodromo(q.x,q.z))||q.salidaNpc||distancia2>distanciaDibujo2||atascadoLejos||distancia2>25**2&&(!fuera||distancia2>(q.emergencia?235:enMarcha?88:133)**2||rutaCorta||r.parado>5)&&!(esPavlodar?enCampoNpc(q.x,q.z,p):enVista(q.x,q.z,p))&&!(esPavlodar&&syncNpc?.activo&&q.syncId&&syncNpc.otrosJugadores.some(o=>hypot(q.x-o.x,q.z-o.z)<220&&enCampoNpc(q.x,q.z,o)))
   if(debeSalir&&!retrasar(q)){
    if(fuera||q.pool)ocultar(q)
    else{devolver(q);repintar=true}

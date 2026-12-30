@@ -914,6 +914,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   alDueno(fn){manejadorDueno=fn},
   enviarNpc(datos){if(ws?.readyState!==1)return false;enviar(datos);return true},
   alNpc(fn){manejadorNpc=fn},
+  jugadoresNpc(){return [...otros.values()].filter(o=>o.listo&&o.ahora).map(o=>({x:o.ahora.x,z:o.ahora.z,a:o.ahora.a||0}))},
   alConectar(fn){manejadorConectar=fn;if(yo)fn?.()},
   alComando(fn){manejadorComando=fn},
   actualizar(dt,propio){
