@@ -154,11 +154,12 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
  assert.ok(inicio>=0&&fin>inicio,'не найден код управления')
  const codigo=control.slice(inicio,fin)+' return hit\n}\nglobalThis.ejecutar=step\nglobalThis.jugador=actor\n'
 
+ const {PAGO_GRUZCHIK}=await import('../dist/datosGruzchik.js')
  function crear(v0=AUTO_DUENO.rendimiento[0],extra={}){
   const llamadas=[]
   const estado={modo:'libre'}
   const ctx=vm.createContext({
-   ...manejo,Math,esPavlodar:true,inercia(){},poseRide(){},
+   ...manejo,PAGO_GRUZCHIK,Math,esPavlodar:true,inercia(){},poseRide(){},
    ubicarAuto(c,x,z,a){c.x=x;c.z=z;c.a=a;c.obj.rotation.x=0;c.obj.rotation.z=0},
    conducir(p,x,z,a,piso,h){
     p.desvio=null
@@ -169,7 +170,7 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
     return 0
    }
   })
-  vm.runInContext('const {cos,sin,abs,hypot,min,max}=Math,clip=(x,a,b)=>min(b,max(a,x));const actor={x:0,z:0,a:0,v:0,steer:0,seat:null};'+codigo.replace('export function step','function step'),ctx)
+  vm.runInContext('const {cos,sin,abs,hypot,min,max}=Math,clip=(x,a,b)=>min(b,max(a,x));const actor={x:0,z:0,a:0,v:0,steer:0,seat:null};'+codigo.replace('export function step','function step').replace('export const carga=','const carga='),ctx)
   const p=ctx.jugador
   const c={rendimiento:[...AUTO_DUENO.rendimiento],salud:100,obj:{scale:{x:1,y:1,z:1},rotation:{x:0,z:0}},...extra}
   Object.assign(p,{x:0,z:0,a:0,v:v0,steer:0,seat:c,vehiculoPrevio:c,balance:0,empuje:0,arrastre:0,vl:0})
