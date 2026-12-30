@@ -885,6 +885,7 @@ selector('ciclovia',modoCiclovia,{real:tr('Domingos y festivos, de 7 a. m. a 2 p
  try{localStorage.setItem(claveCiclovia,v)}catch{}
  ciclo.modo(v)
 })
+if(esPavlodar)$('#menuCiclovia').hidden=true
 navigator.getBattery?.().then(b=>{
  const leer=()=>{conBateria=!b.charging;aplicarAhorro()}
  b.addEventListener('chargingchange',leer);leer()
