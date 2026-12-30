@@ -348,5 +348,8 @@ export default {
   "Saliste de la sala": "Бөлмеден шықтың",
   "Alguien": "Біреу",
   "alguien": "біреу",
-  "Se desconectó el mando": "Контроллер ажыратылды"
+  "Se desconectó el mando": "Контроллер ажыратылды",
+  "{calle}, {numero}": "{calle}, {numero}",
+  "{nombre} · {calle}, {numero}": "{nombre} · {calle}, {numero}",
+  "{nombre} · {calle}": "{nombre} · {calle}"
 };
