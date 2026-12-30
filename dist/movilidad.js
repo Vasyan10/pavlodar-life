@@ -225,6 +225,8 @@ export function crearMovilidad(trafico,estacionados){
  function cruzar(q,dt,p){
   const e=chico[q.cruce]
   const o=personas[q.cruce]
+  // En Pavlodar no hay cruces de Chicó: quien los usaría espera en su bordillo.
+  if(!o){q.espera=true;return}
   // Esperar en el bordillo hasta tener tiempo de cruzar de una vez.
   const origen=q.f===0||q.f===1
   let espera=origen&&verdePeatonal(reloj,e,true)<q.len/q.vel
