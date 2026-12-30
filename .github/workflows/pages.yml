@@ -35,6 +35,7 @@ jobs:
           node source/prueba_idioma.mjs
           node source/prueba_idioma_ruso.mjs
           node source/prueba_cuentas.mjs
+          node source/prueba_pestanas.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:
     needs: verify
