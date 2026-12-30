@@ -1,4 +1,4 @@
-import {adaptarMisiones} from './pavlodarJugable.js'
+import {adaptarMisiones,esPavlodar} from './pavlodarJugable.js'
 // Encargos con personajes. Cada uno lo da un personaje parado en la ciudad, marcado con
 // un rombo sobre la cabeza y un punto morado en el minimapa.
 // Se habla con F (o el botón de acción) estando a pie y cerca.
@@ -82,6 +82,9 @@ const MISIONES=[
   pasos:[carro(),{tipo:'seguir',duracion:60,texto:'Sigue al carro marcado sin acercarte mucho'}]}
 ]
 adaptarMisiones(LUGARES,MISIONES)
+// En Pavlodar se desactivan los encargos antiguos de Bogotown.
+// Se conserva el encargo inicial «Ve al АвтоЦОН».
+const SIN_ENCARGOS_ANTIGUOS=esPavlodar
 const RADIO=14,CLAVE='bogotown.misiones',EMBUDO='bogotown.embudo'
 // Un color por significado, igual en la calle y en los mapas: morado quien da un encargo,
 // turquesa a dónde ir ahora y rojo a quién seguir.
@@ -92,7 +95,9 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
  const progreso=inicio?progresoInicial():null
  let inicial=progreso?.paso===MISION_INICIAL.pasos[0].id?MISION_INICIAL.pasos[0]:null
  let guardado={}
- try{guardado=JSON.parse(leerPartida('misiones'))||{}}catch{}
+ // Los encargos activos nunca se restauran al cargar. En Pavlodar el guardado
+ // antiguo se deja intacto: puede contener el saldo anterior y el historial.
+ if(!SIN_ENCARGOS_ANTIGUOS)try{guardado=JSON.parse(leerPartida('misiones'))||{}}catch{}
  let hechas=new Set((Array.isArray(guardado.hechas)?guardado.hechas:[]).filter(id=>MISIONES.some(m=>m.id===id)))
  if(hechas.size>=MISIONES.length)hechas.clear()
  let actual=null,paso=0,reloj=0,total=0,aviso=false,charla=null,pendientes=null,seguido=null,lejos=0
@@ -110,7 +115,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
  const estilo=document.createElement('style')
  estilo.textContent=`#mision{right:max(22px,env(safe-area-inset-right));top:calc(var(--top) + 96px);width:min(280px,60vw);
   background:#0b1518d9;border-radius:16px;padding:12px 15px;text-align:left;box-shadow:0 3px 13px #0005;font-size:14px;line-height:1.35}
-  #mision b{display:block;font-size:15px;color:var(--lime)}#mision .obj{margin-top:4px}
+  #mision[hidden]{display:none!important}#mision b{display:block;font-size:15px;color:var(--lime)}#mision .obj{margin-top:4px}
   #mision .meta{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:12px;opacity:.85}
   #mision .tiempo.apurado{color:#ff7a6b;font-weight:700}#mision.activa .obj:before{content:'◆ ';color:#64f5e0}#mision .morado{color:#c99bff}
   #charla{left:50%;bottom:calc(var(--bot) + 90px);transform:translateX(-50%);width:min(520px,88vw);pointer-events:auto;
@@ -132,7 +137,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
  document.head.appendChild(estilo)
  const panel=document.createElement('button')
  panel.id='mision';panel.title=tr('Misión actual')
- panel.onclick=e=>{e.stopPropagation();if(actual)cancelar();else if(inicial)say(texto(inicial));else say(tr('Busca los puntos morados del mapa y habla con la persona.'))}
+ panel.onclick=e=>{e.stopPropagation();if(SIN_ENCARGOS_ANTIGUOS){if(inicial)say(texto(inicial));return}if(actual)cancelar();else if(inicial)say(texto(inicial));else say(tr('Busca los puntos morados del mapa y habla con la persona.'))}
  hud.appendChild(panel)
  const cuadro=document.createElement('div')
  cuadro.id='charla';cuadro.hidden=true
@@ -140,7 +145,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
 
  // ---- Disponibilidad ----
  const libre=m=>!actual&&!hechas.has(m.id)
- const gente=MISIONES.map(m=>personas.crear({...m.personaje,color:MORADO,m,
+ const gente=(SIN_ENCARGOS_ANTIGUOS?[]:MISIONES).map(m=>personas.crear({...m.personaje,color:MORADO,m,
   activo:()=>libre(m),alHablar(){abrirCharla(this.m)}}))
  function disponible(q){return libre(q.m)}
 
@@ -184,6 +189,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
 
  // ---- Diálogos ----
  function abrirCharla(m){
+  if(SIN_ENCARGOS_ANTIGUOS)return
   charla=gente[MISIONES.indexOf(m)]
   cuadro.innerHTML=`<b>${tr(m.personaje.nombre)}</b><p>${habla(m.frase)}</p><div class="botones"><span class="pago">${tr(m.titulo)} · ${tr('paga {plata}',{plata:pesos(m.pago)})}</span><button class="no">${tr('Ahora no')} ${glifo('B')}</button><button class="si">${doble(tr('Acepto (F)'),tr('Acepto')+' '+glifo('A'))}</button></div>`
   cuadro.hidden=false
@@ -194,6 +200,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
  const dialogo={get q(){return charla},e(){aceptar()},cerrar(){charla=null;cuadro.hidden=true}}
  function cerrarCharla(){personas.soltar(dialogo);dialogo.cerrar()}
  function aceptar(){
+  if(SIN_ENCARGOS_ANTIGUOS)return
   const q=charla;if(!q)return
   cerrarCharla()
   actual=q.m;paso=0;total=actual.limite||0;anotar(actual.id,'inicios');iniciarPaso()
@@ -251,6 +258,15 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
  }
  function pintar(dist){
   let html
+  if(SIN_ENCARGOS_ANTIGUOS){
+   panel.hidden=!inicial
+   if(!inicial){
+    if(panel.innerHTML)panel.innerHTML=''
+    ultimoPanel=''
+    panel.classList.toggle('activa',false)
+    return
+   }
+  }
   if(!actual&&inicial){
    const d=dist??Math.hypot(inicial.lugar.x-p.x,inicial.lugar.z-p.z)
    html=`<b>${tr(MISION_INICIAL.titulo)}</b><div class="obj">${texto(inicial)}</div><div class="meta"><span>${distancia(d)}</span></div>`+pistaReparto()

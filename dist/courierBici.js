@@ -5,8 +5,8 @@ import {leerInicioCuenta} from './almacenCuenta.js'
 
 // Оплата велокурьера по фактическому времени заказа (маршруты 150–380 м, в среднем 265 м).
 // Оценка модели: около 56 с на заказ с разгоном, остановками и паузой между заказами.
-// За смену из 20 заказов с чаевыми и бонусом серии около 1 160 ₸ за заказ, около 75 000 ₸ в час.
-export const PAGO_REPARTO=Object.freeze({base:500,metro:.8,multaTarde:.5,propina:100})
+// За смену из 20 заказов с чаевыми и бонусом серии около 541 ₸ за заказ, около 35 000 ₸ в час (75% от такси).
+export const PAGO_REPARTO=Object.freeze({base:234,metro:.372,multaTarde:.5,propina:47})
 
 export const DISTANCIAS_BICI=Object.freeze({desde:[35,120],min:150,max:380,ajuste:60,tiempoBase:40,velocidad:3.5})
 

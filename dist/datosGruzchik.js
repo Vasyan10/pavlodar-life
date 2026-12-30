@@ -2,11 +2,11 @@
 import {registrarLugar} from './lugaresJuego.js'
 
 export const PAGO_GRUZCHIK=Object.freeze({
- base:300,
+ base:143,
  referencia:42,
- metro:2.5,
- minimo:300,
- maximo:350,
+ metro:1.14,
+ minimo:143,
+ maximo:164,
  radio:3.2,
  factorVelocidad:0.65,
  velocidadCarga:5.25*0.65,
