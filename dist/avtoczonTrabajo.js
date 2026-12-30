@@ -32,7 +32,7 @@ export function crearTrabajoAutoczon({red,cuenta,say,liberar,alCambiar}={}){
    +'#ofertaAutoczon h3{margin:0 0 8px;font-size:17px;color:#7ff0e4}'
    +'#ofertaAutoczon .sub{margin:0 0 12px;font-size:12px;opacity:.82}'
    +'#ofertaAutoczon .acciones{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:12px}'
-   +'#ofertaAutoczon button.primario{padding:9px 16px;border-radius:14px;background:#35c9bc;color:#05201e;font-weight:700;cursor:pointer;border:0}'
+   +'#ofertaAutoczon button.primario{cursor:pointer;padding:9px 16px;border-radius:14px;background:#35c9bc;color:#05201e;font-weight:700;cursor:pointer;border:0}'
    +'#ofertaAutoczon button.secundario{padding:8px 14px;border-radius:14px;background:#ffffff1e;color:#fff;font-weight:600;cursor:pointer;border:0}'
    +'.trabajoAutoczon{margin-top:14px;padding-top:12px;border-top:1px solid #ffffff20}'
    +'.trabajoAutoczon h4{margin:0 0 6px;font-size:15px;color:#7ff0e4}'
@@ -82,9 +82,22 @@ export function crearTrabajoAutoczon({red,cuenta,say,liberar,alCambiar}={}){
   return tr('No se pudo completar la operación.')
  }
 
+ function liberarRaton(){
+  liberar?.()
+  if(typeof document!=='undefined'&&document.pointerLockElement){
+   try{document.exitPointerLock()}catch{}
+  }
+ }
+ if(typeof document!=='undefined'){
+  document.addEventListener('pointerlockchange',()=>{
+   if(ofertaEntrante&&document.pointerLockElement)liberarRaton()
+  })
+ }
+
  function pintarOferta(){
   if(!fondo||!cajaOferta)return
   if(!ofertaEntrante){fondo.hidden=true;return}
+  liberarRaton()
   fondo.hidden=false
   const precio=ofertaEntrante.precio
   const saldo=arsenal.plata
@@ -172,7 +185,6 @@ export function crearTrabajoAutoczon({red,cuenta,say,liberar,alCambiar}={}){
   if(m.t==='avtoczon_oferta'&&m.trato){
    ofertaEntrante=m.trato
    respondiendo=false
-   liberar?.()
    pintarOferta()
    return true
   }
@@ -241,8 +253,8 @@ export function crearTrabajoAutoczon({red,cuenta,say,liberar,alCambiar}={}){
    +'<p class="sub">'+esc(lineaJefe)+' · '+esc(lineaEmp)+'</p>'
   if(aviso)html+='<div class="aviso mal">'+esc(aviso)+'</div>'
   html+='<div class="acciones" style="justify-content:flex-start;margin:6px 0 8px">'
-  if(rol!=='empleado')html+='<button class="secundario" data-emp-rol="empleado">'+esc(tr('Trabajar de empleado'))+'</button>'
-  if(rol!=='jefe')html+='<button class="secundario" data-emp-rol="jefe">'+esc(tr('Ser jefe'))+'</button>'
+  if(!rol)html+='<button class="secundario" data-emp-rol="empleado">'+esc(tr('Trabajar de empleado'))+'</button>'
+  if(!sala.jefe)html+='<button class="secundario" data-emp-rol="jefe">'+esc(tr('Ser jefe'))+'</button>'
   if(rol)html+='<button class="peligro" data-emp-salir="1">'+esc(tr('Dejar el puesto'))+'</button>'
   html+='</div>'
 
@@ -259,7 +271,7 @@ export function crearTrabajoAutoczon({red,cuenta,say,liberar,alCambiar}={}){
    if(cerca.length){
     html+='<div class="listaCerca">'
     for(const o of cerca){
-     html+='<div class="itemCerca"><span>'+esc(o.nombre)+' ('+Math.round(o.d)+' m)</span>'
+     html+='<div class="itemCerca"><span>'+esc(tr('{nombre} ({n} m)',{nombre:o.nombre,n:Math.round(o.d)}))+'</span>'
       +'<button class="primario" data-emp-ofrecer="'+esc(o.id)+'">'+esc(tr('Ofrecer licencia'))+'</button></div>'
     }
     html+='</div>'

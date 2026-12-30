@@ -685,7 +685,7 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
  alPasajero:(subio,q)=>{ruidos.puerta(q,subio);jugador.reiniciar();suavizado.invalidar();hood=false;if(!subio)vistaPasajeroOnline();uiTime=-1e4;updateUI()},
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
 const cuentaRemota=esPavlodar?iniciarCuentaServidor({red}):null
-let trabajoAutoczon=esPavlodar?crearTrabajoAutoczon({red,cuenta:cuentaRemota,say,liberar:()=>raton?.soltar(),alCambiar:()=>escuela?.refrescar?.()}):null
+let trabajoAutoczon=esPavlodar?crearTrabajoAutoczon({red,cuenta:cuentaRemota,say,liberar:stop,alCambiar:()=>escuela?.refrescar?.()}):null
 const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:stop,activo:esPavlodar,soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
  if(p.seat===q){

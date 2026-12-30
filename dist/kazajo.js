@@ -1,5 +1,6 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "{nombre} ({n} m)":"{nombre} ({n} м)",
  "Este apodo ya está registrado en otro dispositivo. Puedes seguir jugando localmente, pero el trabajo en el АвтоЦОН requiere tu dispositivo original u otro apodo.":"Бұл лақап ат басқа құрылғыда тіркелген. Жергілікті ойын жұмыс істейді, бірақ АвтоЦОН-да жұмыс істеу үшін бастапқы құрылғы немесе басқа лақап ат керек.",
  "Ya hay un jefe en el АвтоЦОН.":"АвтоЦОН-да бастық қазірдің өзінде бар.",
  "El puesto de jefe requiere aprobación del propietario.":"Бастық лауазымы иесінің мақұлдауын талап етеді.",

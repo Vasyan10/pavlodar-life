@@ -1,5 +1,6 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "{nombre} ({n} m)":"{nombre} ({n} м)",
  "Este apodo ya está registrado en otro dispositivo. Puedes seguir jugando localmente, pero el trabajo en el АвтоЦОН requiere tu dispositivo original u otro apodo.":"Этот никнейм уже зарегистрирован на другом устройстве. Локальная игра работает, но для работы в АвтоЦОНе нужно исходное устройство или другой никнейм.",
  "Ya hay un jefe en el АвтоЦОН.":"В АвтоЦОНе уже есть начальник.",
  "El puesto de jefe requiere aprobación del propietario.":"Должность начальника требует подтверждения владельца.",

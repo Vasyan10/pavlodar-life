@@ -1,6 +1,7 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "{nombre} ({n} m)":"{nombre} ({n} m)",
  "Este apodo ya está registrado en otro dispositivo. Puedes seguir jugando localmente, pero el trabajo en el АвтоЦОН requiere tu dispositivo original u otro apodo.":"This nickname is already registered on another device. Local play keeps working, but АвтоЦОН work requires your original device or another nickname.",
  "Ya hay un jefe en el АвтоЦОН.":"There is already a boss at АвтоЦОН.",
  "El puesto de jefe requiere aprobación del propietario.":"The boss role requires owner approval.",
