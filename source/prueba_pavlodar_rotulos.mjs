@@ -330,14 +330,14 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2069855909,ring,nivel),true)
   assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel)
   previas=caras.length
-  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'вывеска Тулпара')
+  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,nivel===0?2:3,'арка из двух частей и надпись на стекле Тулпара')
   assert.ok(Math.max(...caras.flatMap(c=>c.p.map(p=>p[1])))>=7.73,'крыша Тулпара')
   resumen.push(nivel+': '+caras.length)
  }
  for(const nivel of [1,0]){
   const caras=[]
   assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2069855909,ring,nivel),true)
-  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'вывеска Тулпара вдали')
+  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,2,'две части арки Тулпара вдали')
   assert.ok(caras.some(c=>c.c===0xa7aaa8),'серый фасад Тулпара вдали')
   resumen.push('lejos '+nivel+': '+caras.length)
  }
