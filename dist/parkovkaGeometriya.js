@@ -249,6 +249,17 @@ function uprostit(pts){
  return out
 }
 
+export function polosyTrotuarov(line){
+ const pts=uprostit(line||[]),out=[]
+ for(let i=1;i<pts.length;i++){
+  const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
+  if(l<.02)continue
+  const nx=-dz/l*2.57,nz=dx/l*2.57
+  out.push([a,b,[b[0]+nx,b[1]+nz],[a[0]+nx,a[1]+nz]])
+ }
+ return out
+}
+
 export function prepyatstviya(lot,d){
  const B=box(lot.poly),extra=lot.extra||{}
  const dorogi=[...(d?.[0]||[]),...(extra.roads||[])]
@@ -317,6 +328,13 @@ export function prepyatstviya(lot,d){
  function vZdanii(){poligony(zdaniya,.2)}
  vZdanii()
  poligony(trotuary,0,true)
+ // Вторая очередь: d[4] — края дороги, тротуар шириной 2,57 м идёт в сторону (−dz, dx).
+ if(lot.bordyury){
+  const polosy=[]
+  for(const line of [...(d?.[4]||[]),...(extra.curbs||[])])
+   polosy.push(...polosyTrotuarov(line))
+  poligony(polosy,0,true)
+ }
  return {obshchie,proezdy}
 }
 

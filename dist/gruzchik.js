@@ -203,7 +203,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
    ver=true
    const куда=lleva&&destino?tr('Lleva la caja: {lugar}',{lugar:etiquetaLugar(mall.id)}):tr('Toma la siguiente caja en el punto de carga')
    const aviso=confirmar>0?'<div class="obj">'+tr('Pulsa de nuevo para terminar el turno de carga. Una caja no entregada no se paga.')+'</div>':''
-   html='<b>📦 '+tr('Cargador')+' · '+etiquetaLugar(mall.id)+'</b><div class="obj">'+куда+'</div>'+aviso+'<div class="obj">'+pesos(ganancia)+'</div>'
+   html='<b>📦 '+etiquetaLugar(mall.id)+'</b><div class="obj">'+куда+'</div>'+aviso+'<div class="obj">'+pesos(ganancia)+'</div>'
   }
   panel.hidden=!ver
   if(ver&&panel.innerHTML!==html)panel.innerHTML=html
