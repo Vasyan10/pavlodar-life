@@ -28,7 +28,7 @@ NE_NAZEMNYE = {'underground', 'multi-storey', 'rooftop', 'sheds', 'carports', 'g
 PRIDOROZHNYE = {'street_side', 'lane', 'on_street', 'on_kerb', 'half_on_kerb'}
 
 # Отдельные площадки с достаточной свободной площадью.
-# 1173381673 у City Centre пропущена: в основном занята тротуаром.
+# 1173381673 у City Centre: парковка по обе стороны внутреннего проезда.
 VYBRANY = {
     355267625, 436113607, 436114647, 842201402,
     356710982, 1175259282, 1533313035, 1538316838, 1533348885,
@@ -43,6 +43,8 @@ VTORAYA = {
 }
 VYBRANY |= VTORAYA
 KOSYE = set()
+CITY_CENTRE_PARKING = 1173381673
+VYBRANY.add(CITY_CENTRE_PARKING)
 
 
 def proyectar(lon, lat):
@@ -365,6 +367,53 @@ def zapasnaya_razmetka(pts, roads, buildings, walks):
     return best
 
 
+def razmetka_city_centre(pts, roads, buildings, walks):
+    """Два ряда мест по сторонам проезда перед City Centre; шаг совпадает с местами личных машин."""
+    a, b = (39953.3, 40039.3), (39957.9, 40106.1)
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    l = math.hypot(dx, dz)
+    ux, uz = dx / l, dz / l
+    # Восточная нормаль.
+    ex, ez = uz, -ux
+
+    def free(x, z):
+        if not vnutri(x, z, pts):
+            return False
+        if any(vnutri(x, z, p) for p in buildings + walks):
+            return False
+        for v in roads:
+            if len(v) > 6 and v[6]:
+                continue
+            if any(rasstoyanie(x, z, q, r) < v[0] / 100 + .30 for q, r in zip(v[3], v[3][1:])):
+                return False
+        return True
+
+    # Границы между существующими местами личных автомобилей.
+    z0 = (40053.28 + 40056.48) / 2
+    t0 = (z0 - a[1]) / uz
+    lines = []
+    for side in (-1, 1):
+        for k in range(-8, 23):
+            t = t0 + k * 3.2
+            # Сохраняем небольшие проходы для пешеходов через площадку.
+            cx, cz = a[0] + ux * t, a[1] + uz * t
+            samples = []
+            off = 2.15
+            while off <= 8.8:
+                x, z = cx + side * ex * off, cz + side * ez * off
+                if not free(x, z):
+                    break
+                samples.append((x, z))
+                if off >= 7.15:
+                    break
+                off += .1
+            if len(samples) >= 33:
+                x0, y0 = samples[0]
+                x1, y1 = samples[-1]
+                lines.append([round(x0, 2), round(y0, 2), round(x1, 2), round(y1, 2)])
+    return lines
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--dist', type=Path, default=RAIZ / 'dist')
@@ -421,7 +470,30 @@ def main():
                             if ryadom(ramka(strip), ramka(pts)):
                                 bordyury.append(strip)
             walks = walks + bordyury
-        lines = razmetka(pts, roads, buildings, walks)
+        city_extra = None
+        if e['id'] == CITY_CENTRE_PARKING:
+            city_extra = extra
+            pavers = [p for p in kletka(cid)[2] if p[0] == 5 and len(p[1]) >= 3]
+            walks = [p[1] for p in pavers] + extra['pavers']
+            i, j = map(int, cid.split('_'))
+            for a in range(i - 1, i + 2):
+                for b in range(j - 1, j + 2):
+                    other = f'{a}_{b}'
+                    for line in kletka(other)[4]:
+                        if len(line) < 2 or not ryadom(ramka(line), ramka(pts), 3):
+                            continue
+                        if other != cid:
+                            extra.setdefault('curbs', []).append(line)
+                        for u, v in zip(line, line[1:]):
+                            dx, dz = v[0] - u[0], v[1] - u[1]
+                            l = math.hypot(dx, dz)
+                            if l < .02:
+                                continue
+                            nx, nz = -dz / l * 2.57, dx / l * 2.57
+                            walks.append([u, v, [v[0] + nx, v[1] + nz], [u[0] + nx, u[1] + nz]])
+            lines = razmetka_city_centre(pts, roads, buildings, walks)
+        else:
+            lines = razmetka(pts, roads, buildings, walks)
         if bordyury is not None and len(lines) < 3:
             lines = zapasnaya_razmetka(pts, roads, buildings, walks)
         lot = {
@@ -432,6 +504,8 @@ def main():
         }
         if bordyury is not None:
             lot['bordyury'] = True
+        if city_extra is not None:
+            lot['tolkoBordyury'] = True
         if any(extra.values()):
             lot['extra'] = extra
         loty.append(lot)

@@ -6,7 +6,7 @@
 import {haySemaforo} from './semaforosDatos.js'
 import {crearMovilidad} from './movilidad.js'
 
-const SPAWN=[39999.0,39987.2]
+const SPAWN=[39942.7,40036.7]
 const clave=(x,z)=>Math.round(x*10)+'_'+Math.round(z*10)
 export const enSectorKz=(x,z)=>Math.abs(x-256*Math.round(x/256))<=125&&Math.abs(z+115-256*Math.round((z+115)/256))<=125
 
