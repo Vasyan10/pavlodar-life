@@ -253,6 +253,53 @@ export class Economia{
   return resp
  }
 
+ async transferirLicenciaJugador({vendedorApodoNorm,compradorApodoNorm,jefeApodoNorm='',precio,comisionVendedorPct=0.10,comisionJefePct=0,opId}){
+  return this.encolar(async()=>{
+   if(!opIdValido(opId))return {ok:false,codigo:'op_invalida'}
+   if(!vendedorApodoNorm||!compradorApodoNorm||vendedorApodoNorm===compradorApodoNorm)return {ok:false,codigo:'auto_venta'}
+   const monto=Math.floor(Number(precio))
+   if(!Number.isSafeInteger(monto)||monto<=0)return {ok:false,codigo:'precio_invalido'}
+   const hayJefeExtra=!!(jefeApodoNorm&&jefeApodoNorm!==vendedorApodoNorm&&jefeApodoNorm!==compradorApodoNorm&&comisionJefePct>0)
+   const [comprador,vendedor,jefe]=await Promise.all([
+    this.leerCuenta(compradorApodoNorm),
+    this.leerCuenta(vendedorApodoNorm),
+    hayJefeExtra?this.leerCuenta(jefeApodoNorm):Promise.resolve(null),
+   ])
+   if(!comprador||!vendedor)return {ok:false,codigo:'no_encontrada'}
+   const ahora=this.ahora()
+   comprador.txRecientes=limpiarTx(comprador.txRecientes,ahora)
+   if(comprador.txRecientes[opId])return comprador.txRecientes[opId].r
+   if(comprador.licencia)return {ok:false,codigo:'ya_tiene'}
+   if(comprador.saldo<monto)return {ok:false,codigo:'sin_saldo'}
+   const comision=Math.round(monto*comisionVendedorPct)
+   const comisionJefe=jefe?Math.round(monto*comisionJefePct):0
+   const ahoraIso=new Date(ahora).toISOString()
+   comprador.saldo-=monto
+   comprador.licencia=true
+   comprador.licenciaFecha=ahoraIso
+   comprador.actualizado=ahoraIso
+   vendedor.saldo=Math.min(MAX_SALDO,vendedor.saldo+comision)
+   vendedor.actualizado=ahoraIso
+   if(jefe){
+    jefe.saldo=Math.min(MAX_SALDO,jefe.saldo+comisionJefe)
+    jefe.actualizado=ahoraIso
+   }
+   const resp={
+    ok:true,precio:monto,comision,comisionJefe,
+    comprador:resumen(comprador),vendedor:resumen(vendedor),
+    ...(jefe?{jefe:resumen(jefe)}:{}),
+   }
+   comprador.txRecientes[opId]={r:resp,t:ahora}
+   const lote={
+    [this.claveCuenta(comprador.apodoNorm)]:comprador,
+    [this.claveCuenta(vendedor.apodoNorm)]:vendedor,
+   }
+   if(jefe)lote[this.claveCuenta(jefe.apodoNorm)]=jefe
+   await this.almacen.put(lote)
+   return resp
+  })
+ }
+
  manejar(j,m,mandar){
   return this.encolar(async()=>{
    if(j.expulsado)return
