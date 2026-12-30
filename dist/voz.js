@@ -4,6 +4,7 @@
 // (NAT simétrico, cortafuegos estrictos) la conexión directa puede no establecerse.
 // La voz está apagada por defecto; el micrófono se pide sólo al encenderla. Sin micrófono o sin permiso se puede escuchar.
 import {tr} from './idioma.js'
+import {telefono,tactil} from './telefono.js'
 
 export const ALCANCE=36,CORTE=44,MAX_PARES=6
 const STUN=[{urls:['stun:stun.cloudflare.com:3478','stun:stun.l.google.com:19302']}]
@@ -22,18 +23,36 @@ export function elegirVecinos(candidatos,max=MAX_PARES){
  return candidatos.filter(c=>c.d<=(c.conectado?CORTE:ALCANCE)).sort((a,b)=>a.d-b.d||(a.id<b.id?-1:1)).slice(0,max).map(c=>c.id)
 }
 
+
+export const TECLA_VOZ='N'
+export function ignorarTeclaVoz(e,doc=globalThis.document){
+ if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey)return true
+ for(const n of [...(e.composedPath?.()||[]),e.target,doc?.activeElement]){
+  if(!n||!n.matches)continue
+  if(n.isContentEditable||n.matches('input,textarea,select,[contenteditable]:not([contenteditable="false"]),#tecladoMando,[role="textbox"]'))return true
+ }
+ return !!doc?.querySelector('#chat form:not([hidden]),#tecladoMando:not([hidden]),#help:not([hidden]),#otraPestana,#cuentaCaja')
+}
+
 export function crearVoz({hud,say}){
- let activo=false,mudo=false,sinMicro=false,flujo=null,pidiendo=false
+ const pulsarParaHablar=!(telefono||(tactil&&!globalThis.matchMedia?.('(any-pointer:fine)').matches))
+ let activo=false,mudo=false,sinMicro=false,flujo=null,pidiendo=false,mantenida=false,alCambiar=null,ultimoCambio=''
+ const silenciados=new Set(),nombresConocidos=new Map()
  let sesion=null,enviar=null,ultimoAviso=0,ultimaRevision=0
  const conVoz=new Set(),pares=new Map(),pendientes=new Map()
  let audioCtx=null,medidorPropio=null,hablandoPropio=false
 
  const caja=document.createElement('div')
  caja.id='vozCerca';caja.hidden=true
- caja.innerHTML=`<button type="button" class="vozPrincipal" aria-pressed="false"></button><button type="button" class="vozMudo" hidden></button><small class="vozEstado" hidden></small><div class="vozAudios" hidden></div>`
+ caja.innerHTML=`<button type="button" class="vozPrincipal" aria-pressed="false"></button><button type="button" class="vozMudo" hidden></button><small class="vozEstado" hidden></small><span class="vozPulsar" hidden></span><div class="vozAudios" hidden></div>`
  const estilo=document.createElement('style')
- estilo.textContent=`#vozCerca{position:absolute;left:calc(var(--mx) + 118px);top:calc(var(--top) + 70px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:250px;pointer-events:auto;font-size:12px}
+ estilo.textContent=`#vozCerca{position:absolute;left:calc(var(--mx) + 118px);top:calc(var(--top) + 70px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:440px;pointer-events:auto;font-size:12px}
   #vozCerca[hidden]{display:none}
+  #vozCerca .vozPulsar{border-radius:16px;padding:6px 11px;background:#0b1518d9;color:#dfe9ec;font:650 12px system-ui;white-space:nowrap}
+  #vozCerca .vozPulsar[hidden]{display:none}
+  #vozCerca .vozPulsar.activo{background:#1f6f4ad9;color:#eafff1}
+  #vozPausa[hidden]{display:none}
+  #panel #vozPausa small{margin-top:5px;font-size:12px}
   #vozCerca button{border:0;border-radius:16px;padding:6px 11px;background:#0b1518d9;color:#dfe9ec;font:650 12px system-ui;cursor:pointer;box-shadow:0 2px 9px #0005;white-space:nowrap}
   #vozCerca .vozPrincipal[aria-pressed=true]{background:#1f6f4ad9;color:#eafff1}
   #vozCerca .vozPrincipal.habla{box-shadow:0 0 0 2px #7dff9b,0 2px 9px #0005}
@@ -55,11 +74,47 @@ export function crearVoz({hud,say}){
  caja.addEventListener('pointerdown',e=>e.stopPropagation())
  const boton=caja.querySelector('.vozPrincipal'),botonMudo=caja.querySelector('.vozMudo'),estado=caja.querySelector('.vozEstado'),audios=caja.querySelector('.vozAudios')
 
+ const pausaCaja=document.getElementById('panel')?document.createElement('div'):null
+ if(pausaCaja){
+  pausaCaja.id='vozPausa';pausaCaja.hidden=true
+  pausaCaja.innerHTML='<button type="button" class="wide" aria-pressed="false"></button><small></small>'
+  const cerrar=document.getElementById('close')
+  if(cerrar)cerrar.after(pausaCaja);else document.getElementById('panel').prepend(pausaCaja)
+  pausaCaja.querySelector('button').onclick=()=>{if(activo)apagar(true);else encender()}
+ }
+ function silenciado(id,nombre=''){
+  nombre=nombre||pares.get(id)?.nombre||''
+  if(nombre)nombresConocidos.set(id,nombre)
+  else nombre=nombresConocidos.get(id)||''
+  return silenciados.has('id:'+id)||!!nombre&&silenciados.has('n:'+nombre)
+ }
+ function alternarSilencio(id,nombre=''){
+  const q=pares.get(id)
+  nombre=nombre||q?.nombre||''
+  if(silenciado(id,nombre)){
+   silenciados.delete('id:'+id)
+   if(nombre)silenciados.delete('n:'+nombre)
+  }else silenciados.add(nombre?'n:'+nombre:'id:'+id)
+  if(q){
+   if(q.audio)q.audio.muted=silenciado(id,q.nombre)
+   if(silenciado(id,q.nombre))q.habla=false
+  }
+  ultimoCambio=''
+  pintar()
+ }
+
  function pintar(){
   boton.setAttribute('aria-pressed',String(activo))
-  boton.textContent=activo?'🎙 '+tr('Voz: activada'):'🎙 '+tr('Voz: desactivada')
-  boton.title=tr('Voz por cercanía: se oye a los jugadores a menos de {n} m',{n:ALCANCE})
-  botonMudo.hidden=!activo||sinMicro
+  const principal='🎙 '+(activo?tr('Voz: activada'):tr('Voz: desactivada'))
+  const textoPrincipal=principal+(pulsarParaHablar&&!activo?' ['+TECLA_VOZ+']':'')
+  if(boton.textContent!==textoPrincipal)boton.textContent=textoPrincipal
+  boton.title=tr('Voz por cercanía: se oye a los jugadores a menos de {n} m',{n:ALCANCE})+(pulsarParaHablar?' · '+tr('Mantén {tecla} para hablar',{tecla:TECLA_VOZ}):'')
+  botonMudo.hidden=!activo||sinMicro||pulsarParaHablar
+  const pulsar=caja.querySelector('.vozPulsar')
+  pulsar.hidden=!activo||sinMicro||!pulsarParaHablar
+  const textoPulsar=activo&&!mudo?'🎙 '+tr('Transmitiendo'):'🎤 '+tr('Mantén {tecla} para hablar',{tecla:TECLA_VOZ})
+  if(pulsar.textContent!==textoPulsar)pulsar.textContent=textoPulsar
+  pulsar.classList.toggle('activo',activo&&!mudo)
   botonMudo.textContent=mudo?'🔇 '+tr('Micrófono apagado'):'🎤 '+tr('Micrófono encendido')
   botonMudo.classList.toggle('mudo',mudo)
   let texto=''
@@ -72,10 +127,32 @@ export function crearVoz({hud,say}){
   estado.hidden=!texto
   if(estado.textContent!==texto)estado.textContent=texto
   boton.classList.toggle('habla',activo&&hablandoPropio)
+  if(pausaCaja){
+   pausaCaja.hidden=!sesion
+   const b=pausaCaja.querySelector('button'),h=pausaCaja.querySelector('small')
+   const t=activo?tr('Apagar la voz'):tr('Activar la voz')
+   if(b.textContent!=='🎙 '+t)b.textContent='🎙 '+t
+   b.setAttribute('aria-pressed',String(activo))
+   const texto=pulsarParaHablar?tr('Mantén {tecla} para hablar',{tecla:TECLA_VOZ}):''
+   if(h.textContent!==texto)h.textContent=texto
+   h.hidden=!texto
+  }
+  const firma=JSON.stringify([activo,mudo,sinMicro,!!sesion])
+  if(firma!==ultimoCambio){ultimoCambio=firma;alCambiar?.()}
+ }
+ function soltarHabla(){
+  mantenida=false
+  if(!pulsarParaHablar)return
+  const cambio=!mudo
+  mudo=true
+  for(const t of flujo?.getAudioTracks()||[])t.enabled=false
+  hablandoPropio=false
+  if(cambio)pintar()
  }
  pintar()
  boton.onclick=()=>{if(activo)apagar(true);else encender()}
  botonMudo.onclick=()=>{
+  if(pulsarParaHablar)return
   mudo=!mudo
   for(const t of flujo?.getAudioTracks()||[])t.enabled=!mudo
   pintar()
@@ -116,9 +193,9 @@ export function crearVoz({hud,say}){
   }
   pidiendo=false
   if(!sesion){for(const t of flujo?.getTracks()||[])t.stop();flujo=null;return}
-  activo=true;mudo=false;sinMicro=!flujo
+  activo=true;mudo=pulsarParaHablar&&!mantenida;sinMicro=!flujo
   if(flujo){
-   for(const t of flujo.getAudioTracks())t.enabled=true
+   for(const t of flujo.getAudioTracks())t.enabled=!mudo
    medidorPropio=medidor(flujo)
   }
   enviar?.({t:'voz',on:1})
@@ -127,6 +204,7 @@ export function crearVoz({hud,say}){
   pintar()
  }
  function apagar(avisar){
+  mantenida=false
   if(!activo)return
   for(const id of [...pares.keys()])cerrarPar(id,true)
   activo=false;hablandoPropio=false;conVoz.clear();pendientes.clear()
@@ -157,6 +235,7 @@ export function crearVoz({hud,say}){
     audios.appendChild(a);q.audio=a
    }
    q.audio.srcObject=stream
+   q.audio.muted=silenciado(id,q.nombre)
    q.audio.play?.().catch(()=>{})
    q.medidor=medidor(stream)
   }
@@ -242,6 +321,7 @@ export function crearVoz({hud,say}){
   }
   for(const [id,q] of pares){
    q.nombre=otros.get(id)?.nombre||q.nombre
+   if(q.audio)q.audio.muted=silenciado(id,q.nombre)
    const o=otros.get(id)
    q.dist=o?Math.hypot(o.ahora.x-p.x,o.ahora.z-p.z):CORTE
    if(q.audio)q.audio.volume=Math.max(0,Math.min(1,volumenPorDistancia(q.dist)))
@@ -256,13 +336,41 @@ export function crearVoz({hud,say}){
   hablandoPropio=!!flujo&&!mudo&&nivel(medidorPropio)>.035
   let cambio=antes!==hablandoPropio
   for(const q of pares.values()){
-   const h=!!q.medidor&&q.pc.connectionState==='connected'&&nivel(q.medidor)>.02
+   const h=!silenciado(q.id,q.nombre)&&!!q.medidor&&q.pc.connectionState==='connected'&&nivel(q.medidor)>.02
    if(h!==q.habla){q.habla=h;cambio=true}
   }
   if(cambio)pintar()
  }
 
+ window.addEventListener('keydown',e=>{
+  if(e.code!=='Key'+TECLA_VOZ||!pulsarParaHablar||!sesion||ignorarTeclaVoz(e))return
+  e.preventDefault()
+  if(e.repeat||mantenida)return
+  if(!activo){
+   if(pidiendo)return
+   mantenida=true
+   encender()
+   return
+  }
+  if(sinMicro||!flujo)return
+  mantenida=true;mudo=false
+  for(const t of flujo.getAudioTracks())t.enabled=true
+  pintar()
+ },true)
+ window.addEventListener('keyup',e=>{if(e.code==='Key'+TECLA_VOZ)soltarHabla()},true)
+ window.addEventListener('blur',soltarHabla)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)soltarHabla()})
+ document.addEventListener('focusin',e=>{
+  const n=e.target
+  if(n?.isContentEditable||n?.matches?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),#tecladoMando,[role="textbox"]'))soltarHabla()
+ },true)
+
  const api={
+  pulsarParaHablar,soltarHabla,silenciado,alternarSilencio,
+  alCambiar(fn){alCambiar=fn},
+  alternar(){if(activo)apagar(true);else encender()},
+  alternarMicro(){botonMudo.onclick()},
+  vista:()=>({activo,mudo,sinMicro}),
   // Llamado en cada cuadro desde multijugador.js. id: nuestro id en la sala o null si no estamos dentro.
   actualizar(id,p,otros,mandar){
    enviar=mandar
@@ -270,10 +378,12 @@ export function crearVoz({hud,say}){
     // Entrada, salida o reconexión (id nuevo): se cierran los pares viejos y se vuelve a anunciar la voz.
     for(const k of [...pares.keys()])cerrarPar(k,false)
     pendientes.clear();conVoz.clear();fallidos.clear()
+    soltarHabla()
     sesion=id
     if(sesion&&activo)enviar?.({t:'voz',on:1})
    }
    caja.hidden=!sesion
+   if(pausaCaja&&pausaCaja.hidden===!!sesion)pintar()
    if(!sesion||!activo)return
    const ahora=performance.now()
    if(ahora-ultimaRevision>=REVISION_MS){ultimaRevision=ahora;revisar(ahora,p,otros)}
@@ -299,8 +409,10 @@ export function crearVoz({hud,say}){
   },
   salio(id){conVoz.delete(id);cerrarPar(id,false);pendientes.delete(id);fallidos.delete(id)},
   reiniciar(){
+   soltarHabla()
    for(const k of [...pares.keys()])cerrarPar(k,false)
    pendientes.clear();conVoz.clear();fallidos.clear();sesion=null;caja.hidden=true
+   pintar()
   },
   // Para pruebas
   estado:()=>({activo,mudo,sinMicro,sesion,conVoz:[...conVoz],pares:[...pares.values()].map(q=>({id:q.id,estado:q.pc.connectionState,sig:q.pc.signalingState,ice:q.pc.iceConnectionState,volumen:q.audio?.volume??null,dist:q.dist,pistas:q.audio?.srcObject?.getAudioTracks().length||0}))})
