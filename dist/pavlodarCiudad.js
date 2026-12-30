@@ -9,6 +9,7 @@ import {construirPavlodar,liberarPavlodar} from './ciudad.js'
 import {locales} from './locales.js'
 import {prepararPaisaje,montarPaisaje} from './paisajePavlodar.js'
 import {prepararParkovku,montirovatParkovku} from './parkovkaPavlodar.js'
+import {ochistitDerevyaCentra} from './centrZelen.js'
 
 export function sectoresPavlodar(preparar){
  const activos=new Map(),cache=new Map(),peticiones=new Map(),errores=new Map()
@@ -23,7 +24,7 @@ export function sectoresPavlodar(preparar){
   const p=fetch('pavlodar/'+t.id+'.bin?v='+CELDAS[t.id]).then(r=>{
    if(!r.ok)throw Error('Celda Pavlodar '+t.id+': HTTP '+r.status)
    return r.arrayBuffer()
-  }).then(descomprimir).then(d=>{d.id=t.id;cache.set(t.id,d)},e=>{errores.set(t.id,e);console.error(e)}).finally(()=>peticiones.delete(t.id))
+  }).then(descomprimir).then(d=>{d.id=t.id;ochistitDerevyaCentra(d);cache.set(t.id,d)},e=>{errores.set(t.id,e);console.error(e)}).finally(()=>peticiones.delete(t.id))
   peticiones.set(t.id,p)
  }
  function planear(x,z){
