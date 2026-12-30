@@ -281,6 +281,8 @@ export default {
  "Bicicleta urbana":"City bike",
  "MTB":"Mountain bike",
  "Bicicleta de montaña":"Mountain bike",
+ "Bicicleta de reparto":"Delivery bike",
+ "Moto de reparto":"Delivery motorcycle",
  "Rappi reparto en bicicleta":"Rappi delivery bike",
  "Rappi reparto en moto":"Rappi delivery motorcycle",
  "Motoneta":"Scooter",
