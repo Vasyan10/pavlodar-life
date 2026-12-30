@@ -1129,7 +1129,7 @@ function use(){
   soltarVista()
   const msg=enter(piso,bajarConductor,camionGruz)
   if(msg)say(tr(msg))
-  else{ruidos.puerta(null,true);jugador.reiniciar()}
+  else{ruidos.puerta(camionGruz,true);jugador.reiniciar();suavizado.invalidar();hood=false}
   uiTime=-1e4;return
  }
  if(!p.seat?.avion&&!piso.enBus&&gente.hablar()){uiTime=-1e4;return}
