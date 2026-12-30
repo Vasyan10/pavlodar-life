@@ -494,11 +494,12 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  // Lo que cambia poco va aparte: en qué anda (carro, moto, bus) y sus bajas.
  function vehiculo(c){
   if(!c||c.pasajeroOnline)return ''
-  if(c.deGarajeAjeno&&c.autoPropioDueno)return autosPropios.autos().get(c.autoPropioDueno)?.ve||''
+  if(c.deGarajeAjeno&&c.autoPropioDueno)return autosPropios.autos().get(c.autoPropioDueno+':'+(c.autoPropioCid||'default'))?.ve||autosPropios.autos().get(c.autoPropioDueno)?.ve||''
   if(c.avion)return 'a'
   if(c.tm)return 'c/dual/c8102e/TM 001/0'
   if(c.ride)return 'm/'+(c.spec??c.id??3)
   if(c.personalId===AUTO_DUENO.id)return claveVehiculoDueno()
+  if(c.ertisId)return 'c/'+c.ertisId+'/'+(c.pintura?.color?.getHexString?.()||'d8d8d5')+'/'+(c.num||'')+'/'+(c.taxi?1:0)
   const color=(c.pintura?.color?.getHex()??0xd8d8d5).toString(16)
   return c.sport?'s/'+color:'c/'+(c.real||'logan2')+'/'+color+'/'+(c.num||'BOG 093')+'/'+(c.taxi?1:0)
  }

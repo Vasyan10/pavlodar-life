@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import {AUTOS_SALON,AUTO_DUENO,buscarAutoCatalogo,rendimientoPersonal,generarPlacaKz,esPlacaKz,normalizarAutoGuardado} from '../dist/garajeConfig.js'
 
 // 1. Каталог: ровно 6 машин, Grandeur нет, цены совпадают с ceny.json, подержанная ровно 250 000 ₸ и <= 150 км/ч.
-assert.equal(AUTOS_SALON.length,6,'должно быть 6 машин в автосалоне')
+assert.equal(AUTOS_SALON.length,10,'6 базовых + 4 ERTIS (часть 1)')
 assert.ok(!AUTOS_SALON.some(a=>a.id===AUTO_DUENO.id||/grandeur/i.test(a.nombre)),'Grandeur не продаётся')
 
 const esperados={
@@ -49,5 +49,35 @@ assert.ok(garSrc.includes('q.deGaraje=true')&&garSrc.includes('q.personalId=auto
 const juegoSrc=fs.readFileSync(new URL('../dist/juego.js',import.meta.url),'utf8')
 assert.ok(juegoSrc.includes('rendimientoPersonal(auto.pid,auto.ve)'),'гость получает характеристики машины автосалона')
 assert.ok(juegoSrc.includes('q.deGaraje=false;q.personalId=null'),'чужая машина не считается своей для такси (#118)')
+
+
+// Проверка 4 машин ERTIS (часть 1) и их сжатых GLB (детальных и traffic)
+{
+ const {readFileSync,existsSync}=await import('node:fs')
+ const {resolve}=await import('node:path')
+ const ertis=AUTOS_SALON.filter(a=>a.base.startsWith('ertis-'))
+ assert.equal(ertis.length,4,'4 ERTIS cars in part 1')
+ const esperados=[
+  ['dealer_ertis_16_aqsu','ertis-16',450000,130,'ertis-16-aqsu.glb','traffic/ertis-16-aqsu-traffic.glb'],
+  ['dealer_ertis_02_saryarqa','ertis-02',2200000,160,'ertis-02-saryarqa.glb','traffic/ertis-02-saryarqa-traffic.glb'],
+  ['dealer_ertis_03_alatau','ertis-03',5500000,180,'ertis-03-alatau.glb','traffic/ertis-03-alatau-traffic.glb'],
+  ['dealer_ertis_17_sunkar','ertis-17',15000000,220,'ertis-17-sunkar.glb','traffic/ertis-17-sunkar-traffic.glb'],
+ ]
+ for(const [id,base,precio,vel,fDet,fTr] of esperados){
+  const a=buscarAutoCatalogo(id)
+  assert.ok(a,'falta '+id)
+  assert.equal(a.base,base);assert.equal(a.precio,precio);assert.equal(a.velocidadMaxKmh,vel)
+  for(const rel of [fDet,fTr]){
+   const full=resolve('dist/modelos/ertis',rel)
+   assert.ok(existsSync(full),'falta GLB: '+full)
+   const buf=readFileSync(full)
+   assert.equal(buf.readUInt32LE(0),0x46546C67,'GLB magic: '+rel)
+   assert.equal(buf.readUInt32LE(4),2,'GLB v2: '+rel)
+  }
+ }
+ // Самая дорогая машина — ERTIS Sunkar (15 млн), скорость растёт с ценой
+ const maxPrecio=Math.max(...ertis.map(a=>a.precio))
+ assert.equal(buscarAutoCatalogo('dealer_ertis_17_sunkar').precio,maxPrecio)
+}
 
 console.log('OK prueba_concesionario (6 машин, 250k б/у, KZ-номера, защита оплаты, гараж и характеристики гостя)')

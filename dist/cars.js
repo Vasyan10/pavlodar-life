@@ -12,6 +12,7 @@ import {autoReal,autoListo,placasReales,placasTaxi,patrullaReal,texturaTaxi,text
 import {pintarBus} from './rotulosBus.js'
 import {esPlacaKz} from './garajeConfig.js'
 import {aplicarDetallesGrandeur,quitarDetallesGrandeur} from './grandeurDetalles.js'
+import {esModeloErtis,aplicarErtis,quitarErtis} from './ertis.js'
 import {plan} from './planificador.js'
 import {T,scene,camera,Batch,V,pick,mats,PI,clamp,hour,mobile} from './render.js'
 export const cars=[],traffic=[]
@@ -1279,6 +1280,33 @@ function mostrar(q,p,dt,conductor){
  if(!q.obj.visible)return
  const d2=(q.x-p.x)**2+(q.z-p.z)**2
  if(q.sport)return mostrarDeportivo(q,detalle(q,p,d2))
+ if(q.ertis){
+  for(const m of q.lejos)if(m.visible)m.visible=m.matrixWorldAutoUpdate=false
+  if(q.detalles)for(const m of q.detalles)if(m.visible)m.visible=m.matrixWorldAutoUpdate=false
+  if(q.persona)q.persona.visible=q.persona.matrixWorldAutoUpdate=false
+  const vis=d2<(mobile?340:530)**2
+  q.ertis.obj.visible=vis
+  q.sombra.visible=vis
+  if(!vis)return
+  const parp=q.parpadeoHasta&&performance.now()<q.parpadeoHasta
+  const parpOn=parp&&Math.floor((q.parpadeoHasta-performance.now())/220)%2===0
+  const dx=q.x-q.ultimoX,dz=q.z-q.ultimoZ
+  const d=dx*sin(q.a)-dz*cos(q.a)
+  const v=dt>0&&abs(d)<3?d/dt:0
+  if(dt>0&&abs(d)<3){
+   const delta=sin(q.a-q.ultimoA)
+   const giro=p.seat===q?(p.volante??(p.steer||0)*.55/(1+.069*abs(v))):abs(d)>.0001?clamp(Math.atan(2.67*delta/d),-.475,.475):0
+   q.ertis.roll(d)
+   q.ertis.setSteering(giro)
+   if(abs(q.vel)-abs(v)>dt*3.7)q.frenada=.3
+   else q.frenada=Math.max(0,q.frenada-dt)
+  }
+  q.ertis.setLights(parp?parpOn:(conductor&&hour>.55))
+  q.ertis.setBraking(parp?parpOn:(conductor&&(q.frenada>0||abs(v)<.05)))
+  q.vel=v;q.ultimoX=q.x;q.ultimoZ=q.z;q.ultimoA=q.a
+  q.obj.matrixWorldNeedsUpdate=true
+  return
+ }
  const cerca=(!q.real||!!q.detalles)&&detalle(q,p,d2)
  if(cerca!==q.cerca){
   if(cerca&&!q.detalles)prepararAuto(q)
@@ -1303,8 +1331,9 @@ function mostrar(q,p,dt,conductor){
   }
   return
  }
- if(q.persona.visible!==conductor)q.obj.matrixWorldNeedsUpdate=true
- q.persona.visible=q.persona.matrixWorldAutoUpdate=conductor
+ const verPersona=conductor&&!q.ertisId
+ if(q.persona.visible!==verPersona)q.obj.matrixWorldNeedsUpdate=true
+ q.persona.visible=q.persona.matrixWorldAutoUpdate=verPersona
  if(q.real==='ambulancia'){
   // La del tráfico las prende si va en emergencia; la que se maneja, con la sirena (juego.js); la parqueada, nunca.
   const prendida=conductor&&!!(q===p.seat?q.sirena:q.emergencia)
@@ -1781,6 +1810,13 @@ const destinos=['Tunja','Villavicencio','Ibagué','Girardot','Medellín','Cali',
 export function decorarGrandeur(q,activar=true){if(activar)aplicarDetallesGrandeur(T,q);else quitarDetallesGrandeur(q)}
 export function revestirAuto(q,clave,color,num,taxi=false,publico=false){
  quitarDetallesGrandeur(q)
+ if(esModeloErtis(clave)){
+  const ok=revestirAuto(q,'logan2',color,num,false,publico)
+  if(!ok)return false
+  aplicarErtis(q,clave)
+  return true
+ }
+ quitarErtis(q)
  if(!q.real||q.sport)return false
  const ficha=datosAuto(clave)?.bus,cifra=+num.slice(-3)||0
  if(q.real!==clave||!!q.taxi!==taxi||q.especial){
