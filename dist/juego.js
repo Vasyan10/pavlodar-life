@@ -471,7 +471,7 @@ let joy={f:0,side:0,correr:false,freno:false,vuelo:null,leer(){},soltar(){}}
 const {sin,cos,hypot,abs,min,max}=Math
 let lastMsg=0,timeout,ultimoChoque=-1000
 function say(str){
- clearTimeout(timeout);let t=$('#toast');t.textContent=str;t.style.opacity=1;timeout=setTimeout(()=>t.style.opacity=0,2310)
+ clearTimeout(timeout);let t=$('#toast');t.textContent=str;t.style.opacity=1;t.style.maxWidth=esPavlodar&&String(str).length>110?(innerWidth>730?'min(660px, 50vw)':'90vw'):'';timeout=setTimeout(()=>t.style.opacity=0,esPavlodar&&String(str).length>110?Math.min(10000,String(str).length*55):2310)
 }
 const puedeSonar=()=>sound&&!paused&&!viajando&&!document.hidden
 function sincronizarAudio(){
