@@ -215,7 +215,7 @@ assert.equal(await compararCodigoConstante('',DUMMY_CODE),false)
    decorarGrandeur(c,on){c.obj.decorado=on},
    ubicarAuto(c,x,z,a){Object.assign(c,{x,z,a})},
    marcarLugar:noop,abrir:noop,abrirCodigo:noop,
-   abierto:false,dialogoAbierto:false,liberar:noop,red:null,
+   abierto:false,dialogoAbierto:false,liberar:noop,red:null,panelAdmin:()=>null,
    cerrar(){ctx.abierto=false},cerrarCodigo(){ctx.dialogoAbierto=false}
   })
   const api=script.runInContext(ctx)

@@ -70,6 +70,8 @@ import {trabajos,ARRIENDO_VEHICULO} from './trabajos.js'
 import {tieneLicenciaGuardada} from './courierBici.js'
 import {gruzchik} from './gruzchik.js'
 import {cargaUrbana} from './cargaUrbana.js'
+import {panelAdmin} from './admin.js'
+import {apodoCuentaActiva as apodoAdmin} from './almacenCuenta.js'
 import {carga} from './control.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {taxiNpc as crearTaxiNpc} from './taxiNpc.js'
@@ -746,6 +748,27 @@ const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:sto
  }
 }})
 
+const adminJuego=esPavlodar?panelAdmin({hud:$('#hud'),red,say,
+ liberar:()=>{garajeJuego.cerrar();stop()},
+ abrirCodigo:()=>{const nombre=(apodoAdmin()||'').trim().toLowerCase();if(nombre==='vasyan'){garajeJuego.abrirCodigo();return true}say(tr('Solo disponible para el propietario verificado'));return false},
+ alCuenta:()=>escuela?.refrescar?.(),
+ teletransportar:async(x,z,a,nombre)=>{
+  for(let i=0;viajando&&i<100;i++)await new Promise(r=>setTimeout(r,100))
+  if(viajando)return
+  if(jugadorSalud.muerto){adminJuego.fallecido();return}
+  const q=p.seat
+  red.bajarParaViaje()
+  if(q){
+   q.v=0
+   if(q.tomado)q.tomado=false
+   if(q.ride)q.ocultaCapo=false
+  }
+  p.v=0;p.steer=0;p.aim=0
+  await viajar(x,z,a,.13,nombre)
+  red.reenviarPosicion()
+ }
+}):null
+
 const mecanica=taller({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),auto:()=>ultimoAuto,reparar:c=>desgasteAutos.reparar(c),ley,alPagar:()=>ruidos.compra()})
 let ultimoAuto=null
 // Con una misión o un turno en marcha el mapa solo muestra lo de ese encargo.
@@ -1266,6 +1289,7 @@ updateUI()
 function panorama(){soltarVista();say(cambiarAngular()?tr('Vista panorámica'):tr('Vista normal'))}
 addEventListener('keydown',e=>{
  if(!cargaInicial.hidden||escuela.ocupado)return
+ if(typeof adminJuego!=='undefined'&&adminJuego?.abierto()){if(e.code==='Escape')adminJuego.cerrar();return}
  if(e.code==='Escape'&&raton.escapeReciente)return
  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)pause();return}
  if(viajando||paused||e.metaKey||e.ctrlKey||e.altKey)return

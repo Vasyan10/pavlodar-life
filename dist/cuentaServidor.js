@@ -142,14 +142,18 @@ export function iniciarCuentaServidor({red,alEstado}={}){
   servidorSaldo=Math.max(0,Math.floor(Number(est.saldo)||0))
   sincronizarMostrado()
   const localLic=leerEstadoLicencia()
+  const revocada=Number.isSafeInteger(est.licenciaRevocada)?est.licenciaRevocada:0
   if(est.licencia){
    guardarEstadoLicencia({
     ...localLic,
+    ...(revocada?{revocada}:{}),
     aprobada:true,
     fecha:est.licenciaFecha||localLic.fecha||new Date().toISOString(),
    })
+  }else if(!est.licencia&&revocada!==(localLic.revocada||0)){
+   guardarEstadoLicencia({...localLic,aprobada:false,fecha:null,revocada})
   }else if(!est.licencia&&localLic.aprobada){
-   red?.enviarExtra?.({t:'cuenta_licencia_examen',opId:nuevoOpId('ex')})
+   red?.enviarExtra?.({t:'cuenta_licencia_examen',opId:nuevoOpId('ex'),...(revocada?{revocada}:{})})
   }
   const meta=leerMetaServidor().datos
   if(meta&&est.migrado&&!meta.migrado){
@@ -228,10 +232,7 @@ export function iniciarCuentaServidor({red,alEstado}={}){
     }
    }
    if(m.estado){
-    estadoRemoto=m.estado
-    servidorSaldo=Math.max(0,Math.floor(Number(m.estado.saldo)||0))
-    sincronizarMostrado()
-    notificarEstado()
+    aplicarEstado(m.estado)
    }
    return true
   }
@@ -240,7 +241,8 @@ export function iniciarCuentaServidor({red,alEstado}={}){
 
  function notificarExamen(){
   if(!autenticado||!red?.activo)return false
-  return !!red.enviarExtra?.({t:'cuenta_licencia_examen',opId:nuevoOpId('ex')})
+  const revocada=leerEstadoLicencia().revocada||0
+  return !!red.enviarExtra?.({t:'cuenta_licencia_examen',opId:nuevoOpId('ex'),...(revocada?{revocada}:{})})
  }
 
  // Encolar todos los ingresos y gastos del cliente (en línea o sin conexión).
