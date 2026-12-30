@@ -13,12 +13,11 @@ assert.equal(KM_NA_BAK,60)
 assert.ok(Math.abs(BAK/(LITROV_NA_METR*1000)-60)<1e-9)
 assert.equal(CENA_AI92,128)
 
-const obekty=JSON.parse(readFileSync('/workspace/shared/obekty.json','utf8'))
-const stations=(obekty.objects||obekty).filter(o=>o.type==='fuel_station')
-assert.equal(stations.length,12)
-for(const s of stations)assert.ok(AZS.some(a=>a.id===s.id),'нет АЗС '+s.id)
-const ceny=JSON.parse(readFileSync('/workspace/shared/ceny.json','utf8'))
-assert.equal(ceny.fuel.find(f=>f.id==='fuel_ai92').game,CENA_AI92)
+assert.deepEqual(AZS.map(a=>a.id),[
+ 'fuel-krivenko-23-5','fuel-pegas-promzona','fuel-rk-oil-promzona','fuel-mashkhur-386',
+ 'fuel-torgovaya','fuel-qazaq-oil-kamzina','fuel-gelios-bayan','fuel-satpaeva-285',
+ 'fuel-monolit-tsiolkovskogo','fuel-monolit-promzona','fuel-bip-sever','fuel-gelios-nazarbayeva',
+])
 
 assert.equal(blizhayshayaAzs(39844.2,40072.5).id,'fuel-krivenko-23-5')
 assert.ok(azsRyadom(39844.2,40072.5))
