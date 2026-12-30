@@ -965,5 +965,13 @@ export default {
  "Por seguridad, escribe el código solo en este campo oculto":"Қауіпсіздік үшін кодты тек осы жасырын өріске енгізіңіз",
  "m":"м",
  "km":"км",
- "Cancelar":"Бас тарту"
+ "Cancelar":"Бас тарту",
+ "Taxi en tu auto":"Өз көлігіңізбен такси",
+ "Toca para empezar el turno":"Ауысымды бастау үшін басыңыз",
+ "K para empezar el turno":"K — ауысымды бастау",
+ "Cruceta ↓ para empezar el turno":"↓ — ауысымды бастау",
+ "Primero postúlate: {lugar}":"Алдымен жұмысқа орналасыңыз: {lugar}",
+ "Turno de taxi en tu propio auto. Sin auto de servicio ni alquiler.":"Өз көлігіңізбен такси ауысымы. Қызметтік көлік берілмейді, жалдау ақысы алынбайды.",
+ "Tu auto fue retirado: se acabó el turno de taxi":"Көлігіңіз алынды: такси ауысымы аяқталды",
+ "Taxi en tu auto: pulsa K o toca el aviso para empezar el turno.":"Өз көлігіңізбен такси: ауысымды бастау үшін K басыңыз немесе хабарламаны түртіңіз."
 };

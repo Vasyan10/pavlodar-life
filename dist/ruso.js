@@ -1304,5 +1304,13 @@ export default {
  "Por seguridad, escribe el código solo en este campo oculto":"В целях безопасности вводите код только в это скрытое поле",
  "m":"м",
  "km":"км",
- "Cancelar":"Отмена"
+ "Cancelar":"Отмена",
+ "Taxi en tu auto":"Такси на своей машине",
+ "Toca para empezar el turno":"Нажмите, чтобы начать смену",
+ "K para empezar el turno":"K — начать смену",
+ "Cruceta ↓ para empezar el turno":"Крестовина ↓ — начать смену",
+ "Primero postúlate: {lugar}":"Сначала устройтесь на работу: {lugar}",
+ "Turno de taxi en tu propio auto. Sin auto de servicio ni alquiler.":"Смена такси на своей машине. Служебная машина не выдаётся, аренда не взимается.",
+ "Tu auto fue retirado: se acabó el turno de taxi":"Вашу машину убрали: смена такси закончена",
+ "Taxi en tu auto: pulsa K o toca el aviso para empezar el turno.":"Такси на своей машине: нажмите K или коснитесь подсказки, чтобы начать смену."
 };
