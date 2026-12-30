@@ -79,6 +79,7 @@ import {autoescuela} from './autoescuela.js'
 import {autoescuelaLugar} from './autoescuelaLugar.js'
 import {crearKabinety} from './kabinety.js'
 import {regionLugar} from './regionLugar.js'
+import {gruzLugar} from './gruzLugar.js'
 import {avtosalonAster} from './avtosalonAster.js'
 import {COMIDAS,taller} from './economia.js'
 import {arsenal,pesos} from './arsenal.js'
@@ -660,6 +661,7 @@ if(inicioActivo){
 const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id),inicio:inicioActivo})
 const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
 const lugarRegion=regionLugar({activo:esPavlodar})
+const lugarGruz=gruzLugar({activo:esPavlodar})
 const площадкаАвтосалона=avtosalonAster({activo:esPavlodar})
 const gruz=gruzchik({p,altura,say,hud:$('#hud'),activo:esPavlodar,ocupado:()=>mision.activa||camello.activo||!!escuela?.activa})
 let centro=null,escuela=null
