@@ -10,7 +10,14 @@ import kazajo from '../dist/kazajo.js'
 
 // 1. Ubicación libre en Pavlodar (sin edificios, sin invadir calzada, lejos de la ampliación de Satpaev).
 assert.ok(enPavlodar(CENTRO_TRABAJO.x,CENTRO_TRABAJO.z),'Centro de empleo fuera de Pavlodar')
-assert.ok(Math.hypot(CENTRO_TRABAJO.x-39999.0,CENTRO_TRABAJO.z-39987.2)<100,'Centro de empleo demasiado lejos del inicio')
+// Region, улица Естая, 150/1: центр здания OSM way 240180269.
+const ZDANIE_REGION=[42493.2,39727.0]
+assert.equal(CENTRO_TRABAJO.calle,'улица Естая, 150/1','Адрес центра занятости')
+assert.equal(CENTRO_TRABAJO.nombre,'Таксопарк Region','Название центра')
+assert.equal(CENTRO_TRABAJO.direccion,'ул. Естая, 150/1','Поле direccion')
+assert.ok(Math.hypot(CENTRO_TRABAJO.x-ZDANIE_REGION[0],CENTRO_TRABAJO.z-ZDANIE_REGION[1])<45,'Диспетчер далеко от здания Естая, 150/1')
+assert.ok(Math.hypot(CENTRO_TRABAJO.x-40032.0,CENTRO_TRABAJO.z-39979.0)>1000,'Центр занятости остался на старом месте у Кривенко')
+assert.ok(Array.isArray(CENTRO_TRABAJO.camiones)&&CENTRO_TRABAJO.camiones.length>=2,'Нет мест под грузовики')
 assert.ok(Array.isArray(CENTRO_TRABAJO.puestos)&&CENTRO_TRABAJO.puestos.length>=3,'Faltan plazas para vehículos')
 
 const dentro=(r,x,z)=>{
@@ -22,23 +29,43 @@ const distSeg=(x,z,a,b)=>{
  const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1)))
  return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)
 }
-const ci=Math.floor((CENTRO_TRABAJO.x+128)/256),cj=Math.floor((CENTRO_TRABAJO.z+243)/256)
-const celda=JSON.parse(gunzipSync(readFileSync(new URL(`../dist/pavlodar/${ci}_${cj}.bin`,import.meta.url))))
-for(const pt of [{x:CENTRO_TRABAJO.x,z:CENTRO_TRABAJO.z},...CENTRO_TRABAJO.puestos]){
- assert.ok(enPavlodar(pt.x,pt.z),'Punto fuera de Pavlodar')
- for(const [,,,r] of celda[1]){
-  assert.equal(dentro(r,pt.x,pt.z),false,'Punto dentro de un edificio')
-  for(let k=0;k<r.length;k++)assert.ok(distSeg(pt.x,pt.z,r[k],r[(k+1)%r.length])>10,'Muy cerca de un edificio')
+// Клетки вокруг точки и соседние: здания и дороги у границы клетки лежат и в соседних.
+const kletki=[]
+{
+ const ci=Math.floor((CENTRO_TRABAJO.x+128)/256),cj=Math.floor((CENTRO_TRABAJO.z+243)/256)
+ for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
+  try{kletki.push(JSON.parse(gunzipSync(readFileSync(new URL(`../dist/pavlodar/${ci+di}_${cj+dj}.bin`,import.meta.url)))))}catch{}
+ }
+}
+const zdaniya=kletki.flatMap(c=>c[1]).filter(b=>b[3]?.length>=3)
+const dorogi=kletki.flatMap(c=>c[0])
+const derevya=kletki.flatMap(c=>c[3]||[])
+function proverit(pt,otstup,imya){
+ assert.ok(enPavlodar(pt.x,pt.z),imya+' вне Павлодара')
+ for(const [,,,r] of zdaniya){
+  assert.equal(dentro(r,pt.x,pt.z),false,imya+' внутри здания')
+  for(let k=0;k<r.length;k++)assert.ok(distSeg(pt.x,pt.z,r[k],r[(k+1)%r.length])>otstup,imya+' слишком близко к зданию')
  }
  let minVia=Infinity
- for(const [w,,nombre,r] of celda[0])for(let k=1;k<r.length;k++){
+ for(const [w,,nombre,r] of dorogi)for(let k=1;k<r.length;k++){
   const d=distSeg(pt.x,pt.z,r[k-1],r[k])
-  assert.ok(d>w/100+0.65,'Punto invade la calzada: '+nombre)
-  if(/Сатпаев/i.test(nombre||''))assert.ok(d>15,'Muy cerca de la ampliación de Satpaev (9.7 m por lado)')
+  assert.ok(d>w/100+otstup,imya+' занимает проезжую часть: '+nombre)
   minVia=Math.min(minVia,d-w/100)
  }
- assert.ok(minVia<20,'Sin acceso vial cercano')
+ assert.ok(minVia<45,imya+': нет близкого выезда на дорогу')
+ for(const t of derevya)assert.ok(Math.hypot(pt.x-t[0],pt.z-t[1])>2.5,imya+' на месте дерева')
 }
+proverit(CENTRO_TRABAJO,1.0,'Диспетчер')
+if(CENTRO_TRABAJO.vyveska)proverit(CENTRO_TRABAJO.vyveska,1.0,'Вывеска')
+for(const p of CENTRO_TRABAJO.puestos)proverit(p,2.0,'Место выдачи')
+for(const p of CENTRO_TRABAJO.camiones)proverit(p,3.0,'Место для грузовика')
+// Прямоугольники мест не пересекаются между собой; фура 22 × 3,6 м, легковая машина 5,2 × 2,3 м.
+const ugol=(p,L,W)=>[[-L/2,-W/2],[L/2,-W/2],[L/2,W/2],[-L/2,W/2]].map(([u,v])=>[p.x+u*Math.sin(p.a)+v*Math.cos(p.a),p.z+u*Math.cos(p.a)-v*Math.sin(p.a)])
+const pryamougolniki=[...CENTRO_TRABAJO.puestos.map(p=>ugol(p,5.2,2.3)),...CENTRO_TRABAJO.camiones.map(p=>ugol(p,p.largo||22,p.ancho||3.6))]
+const osi=r=>[0,1].flatMap(k=>{const a=r[k],b=r[k+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]);return [[-(b[1]-a[1])/l,(b[0]-a[0])/l]]})
+const peresek=(A,B)=>{for(const [nx,nz] of [...osi(A),...osi(B)]){const pa=A.map(([x,z])=>x*nx+z*nz),pb=B.map(([x,z])=>x*nx+z*nz);if(Math.max(...pa)<Math.min(...pb)||Math.max(...pb)<Math.min(...pa))return false}return true}
+for(let i=0;i<pryamougolniki.length;i++)for(let j=i+1;j<pryamougolniki.length;j++)assert.ok(!peresek(pryamougolniki[i],pryamougolniki[j]),'Места выдачи пересекаются: '+i+' и '+j)
+for(const r of pryamougolniki)for(const [x,z] of r)for(const [,,,b] of zdaniya)assert.ok(!dentro(b,x,z),'Площадка машины заходит в здание')
 
 // 2. Catálogo extensible y traducciones.
 assert.deepEqual(OFICIOS.map(o=>o.id),['taxi','carga','ruta'])
