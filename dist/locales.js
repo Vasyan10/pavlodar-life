@@ -1,6 +1,9 @@
 import {T,mats,addMat} from './render.js'
 import {tiendas,frente} from './tiendas.js'
 import {cafes} from './cafes.js'
+import {esPavlodar} from './pavlodarMundo.js'
+import {entrepiso} from './edificios.js'
+import {centrosDelSector,construirCentro,edificioDelLocal,nombreProtegido,pintarNombre,rotuloInquilino,entradaComercial} from './comerciosPavlodar.js'
 
 export function locales(b,d,nivel,diferir=false){
  const pasos=armarLocales(b,d,nivel)
@@ -12,7 +15,7 @@ export function locales(b,d,nivel,diferir=false){
 let pintando
 function* armarLocales(b,d,nivel){
  if(nivel<2)return
- const datos=(d[6]||[]).filter(([x,z,,,tipo,txt])=>{
+ let datos=(d[6]||[]).filter(([x,z,,,tipo,txt])=>{
    // Las vitrinas completas de la 82 y la T llevan sus propios rótulos.
    if(x===218.9&&z===1101.2||x===307.9&&z===1141||x===410&&z===1046.7||x===384.2&&z===1041.9)return false
    // La misma entrada aparece con un segundo nombre en la esquina de Tango.
@@ -26,6 +29,12 @@ function* armarLocales(b,d,nivel){
    if(x> -59&&x< -36&&Math.abs(z-281)<1&&['Residence Inn Bogota','Café Quindío Torre 90'].includes(txt))return false
    return !(x>=425&&x<551&&z>=976&&z<=1113&&x*.1+z<1150)
  })
+ const comerciales=esPavlodar?centrosDelSector(d):[]
+ const primero=datos.length
+ if(comerciales.length)datos=[...datos,...comerciales.map(({predio,h})=>{
+  const e=entradaComercial(predio)
+  return [e.x+e.u*e.L/2,e.z+e.v*e.L/2,Math.atan2(e.v,e.u),e.L,'tienda',h.nombre]
+ })]
  if(!datos.length)return
  if(!mats.escaparates){
   pintando??=interiores()
@@ -48,7 +57,9 @@ function* armarLocales(b,d,nivel){
   if(g){otro.drawImage(g.canvas,0,0);g.canvas.width=0}
   g=otro
  }
+ let indice=-1
  for(const [x,z,a,l,t,txt,subtipo=t] of datos){
+  indice++
   // Una vitrina singular puede incluir centenares de caras y dibujo en
   // el atlas. Mantener privado el lienzo hasta completar todos los locales.
   yield
@@ -63,6 +74,31 @@ function* armarLocales(b,d,nivel){
    }
    return g
   }}
+  if(indice>=primero){
+   const {predio,h}=comerciales[indice-primero]
+   construirCentro(local,predio,h,d,entrepiso(predio[0],predio[2]),frente,escaparate)
+   continue
+  }
+  if(esPavlodar){
+   const edificio=edificioDelLocal(d,x,z)
+   if(edificio&&!edificio.protegido){
+    const h=comerciales.find(c=>c.predio===edificio.predio)?.h
+    if(h){
+     if(String(txt).trim().toLocaleLowerCase('ru-RU')!==h.nombre.trim().toLocaleLowerCase('ru-RU')){
+      local.frente=frente
+      rotuloInquilino(local)
+     }
+     continue
+    }
+   }
+   if(tiendas(local,escaparate)||cafes(local))continue
+   independiente(local,subtipo)
+   if(!edificio?.protegido&&!nombreProtegido(txt)){
+    const W=l-.075,H=.55
+    if(W>0&&pintarNombre(local,txt,W,H))frente(local).aviso(0,2.795,.552,W,H)
+   }
+   continue
+  }
   if(tiendas(local,escaparate)||cafes(local))continue
   independiente(local,subtipo)
  }
