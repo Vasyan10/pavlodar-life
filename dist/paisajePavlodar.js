@@ -384,10 +384,19 @@ function construirEnGrupo(datos,d,n,g){
    bArka.push(mat4(px,altura(px,pz)+1.6,pz,0.12,3.2,0.12,a.ang))
    tverdoe(px,pz,0.3,0.3,a.ang)
   }
-  // две дуги, сходящиеся в форму сердца
+  // верх арки в форме сердца: две плавные дуги от стоек к середине
+  const bez=(t,P0,P1,P2,P3)=>{const u=1-t;return [0,1].map(j=>u*u*u*P0[j]+3*u*u*t*P1[j]+3*u*t*t*P2[j]+t*t*t*P3[j])}
   for(const sg of [-1,1]){
-   const px=a.x+nx*hw*0.5*sg,pz=a.z+nz*hw*0.5*sg
-   bArka.push(mat4(px,y+3.45,pz,hw*1.05,0.12,0.12,a.ang,0,sg*0.55))
+   const N=12
+   let prev=[hw,3.2]
+   for(let k=1;k<=N;k++){
+    const q=bez(k/N,[hw,3.2],[hw*1.55,6.6],[hw*0.25,6.1],[0,4.8])
+    const x0=prev[0]*sg,y0=prev[1],x1=q[0]*sg,y1=q[1]
+    const mx=(x0+x1)/2,my=(y0+y1)/2
+    let dx=x1-x0,dy=y1-y0
+    bArka.push(mat4(a.x+nx*mx,y+my,a.z+nz*mx,Math.hypot(dx,dy)+0.06,0.13,0.13,a.ang,0,Math.atan2(dy,dx)))
+    prev=q
+   }
   }
  }
  for(const [x,z,ang] of datos.skulptury||[]){
