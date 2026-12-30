@@ -437,3 +437,38 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2069713818,ring,2),false)
  console.log('Артур (уровень): '+resumen.join(', '))
 }
+
+// ТЦ «Квазар» (2010406190), Естая 81: своя модель, надпись, вход и дальний вид.
+{
+ const e=entorno(true)
+ assert.equal(e.ctx.FACHADA[2010406190],'kvazar')
+ assert.ok(e.ctx.centroPropio(2010406190))
+ const ring=tile('161_158')[1].find(p=>p[0]===2010406190)[3]
+ let previas=Infinity
+ const resumen=[]
+ for(const nivel of [2,1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2010406190,ring,nivel),true)
+  assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel+': '+caras.length)
+  previas=caras.length
+  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Квазар»')
+  assert.ok(caras.some(c=>c.c===0x6f8f9c),'дверь входа')
+  assert.ok(caras.some(c=>c.c===0x1d2223),'тёмные арки слева')
+  assert.ok(caras.some(c=>c.c===0xd2a24c),'полосатый козырёк')
+  const alturas=caras.flatMap(c=>c.p.map(p=>p[1]))
+  assert.ok(Math.max(...alturas)>13.8&&Math.max(...alturas)<=14.11,'волнистый парапет выше крыши')
+  assert.ok(caras.some(c=>c.c===0x1d2223&&c.p.some(p=>p[1]>4.9)),'высокие арки')
+  resumen.push(nivel+': '+caras.length)
+ }
+ for(const nivel of [1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2010406190,ring,nivel),true)
+  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Квазар» вдали')
+  const vidrio=caras.filter(c=>c.c===0x6f8286)
+  assert.ok(vidrio.some(c=>Math.min(...c.p.map(p=>p[1]))<4.5)&&vidrio.length>=8,'основная стеклянная полоса вдали')
+  assert.ok(Math.max(...caras.flatMap(c=>c.p.map(p=>p[1])))>13.8,'волнистый парапет вдали')
+  resumen.push('lejos '+nivel+': '+caras.length)
+ }
+ assert.equal(e.ctx.dibujarCentroLejos({face(){}},2010406190,ring,2),false)
+ console.log('Квазар (уровень): '+resumen.join(', '))
+}
