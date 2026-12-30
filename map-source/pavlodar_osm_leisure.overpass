@@ -1,0 +1,5 @@
+[out:json][timeout:180];
+(
+nwr["leisure"~"^(park|garden|pitch|playground|nature_reserve|dog_park)$"](52.19,76.85,52.46,77.21);
+);
+out geom;

@@ -269,3 +269,21 @@ export function risovatNutroArok(b,predios){
   }
  }
 }
+
+// Коридор проезда: сам проём и подходы по его оси. Стоящая машина здесь
+// перекрывает вход в арку (Сатпаева 253, восточный выезд 1190766161).
+const PROEZDY=[]
+for(const b of ARCOS)for(const q of b.p){
+ const [A,B]=q.eje,L=Math.hypot(B[0]-A[0],B[1]-A[1])||1
+ PROEZDY.push({ax:A[0],az:A[1],ux:(B[0]-A[0])/L,uz:(B[1]-A[1])/L,L,pol:(q.ancho||8)/2})
+}
+export function vProezdeArki(x,z,vperedi=12,sboku=2.4){
+ for(const c of PROEZDY){
+  const dx=x-c.ax,dz=z-c.az
+  const vdol=dx*c.ux+dz*c.uz
+  if(vdol<-vperedi||vdol>c.L+vperedi)continue
+  const pop=Math.abs(-dx*c.uz+dz*c.ux)
+  if(pop<c.pol+sboku)return true
+ }
+ return false
+}
