@@ -34,6 +34,26 @@ function desdeLugar(id,extra){
  return {id,...resto,nombre:l?nombreLugar(l):nombre,calle:l?direccionLugar(l):calle}
 }
 
+
+// Автодром АвтоЦОНа (/workspace/shared/autoescuela.json, autodrome.polygon): такси туда не заезжает.
+const AUTODROMO=[[40352.49,36854.04],[40349.51,36727.55],[40309.9,36728.68],[40259.61,36728.86],[40261.4,36854.81]]
+export function enAutodromo(x,z){
+ let dentro=false
+ for(let i=0,j=AUTODROMO.length-1;i<AUTODROMO.length;j=i++){
+  const [xi,zi]=AUTODROMO[i],[xj,zj]=AUTODROMO[j]
+  if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)dentro=!dentro
+ }
+ return dentro
+}
+function rutaPorAutodromo(r){
+ const pts=r?.puntos||[]
+ for(let i=1;i<pts.length;i++){
+  const [x1,z1]=pts[i-1],[x2,z2]=pts[i],n=Math.max(1,Math.ceil(hypot(x2-x1,z2-z1)/4))
+  for(let k=0;k<=n;k++)if(enAutodromo(x1+(x2-x1)*k/n,z1+(z2-z1)*k/n))return true
+ }
+ return false
+}
+
 export function destinosTaxi(){
  const centro=datosCentroSeguro()
  return [
@@ -228,6 +248,7 @@ export function taxiNpc({
    pedir:()=>Promise.resolve(false),
    cancelar(){},
    bajarTemprano(){return false},
+   abordar(){return false},
    actualizar(){},
    mini(){},
    puntos:()=>[],
@@ -406,6 +427,11 @@ let grafoLocal=null,cargandoGrafo=null
   if(enOcupado()){say(tr('Termina primero tu turno o misión para pedir un taxi.'));return false}
   if(enPolicia()){say(tr('Con la policía detrás el taxi no puede recogerte.'));return false}
   if(p.seat&&p.seat!==auto){say(tr('Bájate del vehículo para pedir un taxi.'));return false}
+  // Точка на автодроме: высаживаем у здания АвтоЦОНа, на улице Космонавтов.
+  if(enAutodromo(dest.x,dest.z)){
+   const ac=DESTINOS_FIJOS.find(d=>d.id==='autoczon')
+   dest={...dest,id:'autoczon',nombre:destinosTaxi().find(d=>d.id==='autoczon')?.nombre||ac.nombre,x:ac.x,z:ac.z,a:ac.a,bajada:ac.bajada}
+  }
   if(hypot(dest.x-p.x,dest.z-p.z)<25){say(tr('Ya estás en el destino.'));cerrar();return false}
 
   const yaEnTaxi=fase==='viajando'&&auto&&p.seat===auto
@@ -413,6 +439,7 @@ let grafoLocal=null,cargandoGrafo=null
    origen:{x:p.x,z:p.z},
    destino:{x:dest.x,z:dest.z,nombre:dest.nombre||tr('el punto del mapa')},
   })
+  if(res.ok&&rutaPorAutodromo(res.rutaViaje)){say(tr('No hay ruta vial hasta ese destino.'));return false}
   if(!res.ok){
    say(tr(res.motivo==='sin_grafo'?'El mapa vial aún se está cargando. Intenta en un momento.':'No hay ruta vial hasta ese destino.'))
    return false
@@ -454,8 +481,7 @@ let grafoLocal=null,cargandoGrafo=null
    say(tr('Taxi en camino · {d}',{d:tr(destino.nombre)}))
   }else{
    fase='esperando';espera=0;control=null
-   if(hypot(auto.x-p.x,auto.z-p.z)<=18)subirAlTaxi()
-   else say(tr('El taxi te espera cerca. Acércate para subir.'))
+   say(tr('El taxi te espera cerca. Acércate para subir.'))
   }
   pintarHud()
   return true
@@ -465,6 +491,14 @@ let grafoLocal=null,cargandoGrafo=null
   if(!fase)return
   if(fase==='viajando')return bajarTemprano()
   limpiar(tr('Viaje en taxi cancelado'),{soltarYa:true,bajar:false})
+ }
+
+ // Посадка по клавише F: такси ждёт рядом, игрок сам садится.
+ function abordar(){
+  if(fase!=='esperando'||!auto||p.seat)return false
+  if(hypot(auto.x-p.x,auto.z-p.z)>9)return false
+  subirAlTaxi()
+  return true
  }
 
  function bajarTemprano(){
@@ -506,10 +540,10 @@ let grafoLocal=null,cargandoGrafo=null
   btnLlamar.hidden=ver||!!p.seat
   if(!ver){ultimoHtml='';return}
   const estadoTxt=fase==='llegando'?tr('Taxi en camino…')
-   :fase==='esperando'?tr('El taxi llegó · acércate para subir')
+   :fase==='esperando'?(hypot(auto.x-p.x,auto.z-p.z)<=9?tr('El taxi llegó · F para subir'):tr('El taxi llegó · acércate para subir'))
    :tr('En camino a {d}',{d:tr(destino?.nombre||'')})
   const dTxt=restDist!=null?distancia(restDist):''
-  const btnTxt=fase==='viajando'?tr('Bajar (E)'):tr('Cancelar')
+  const btnTxt=fase==='viajando'?tr('Bajar (F)'):tr('Cancelar')
   const html='<b>🚕 '+tr('Taxi')+'</b><div class="obj">'+estadoTxt+'</div><div class="meta"><span>'+dTxt+'</span><button type="button">'+btnTxt+'</button></div>'
   if(html!==ultimoHtml){
    panelHud.innerHTML=html
@@ -557,7 +591,6 @@ let grafoLocal=null,cargandoGrafo=null
    const dJugador=hypot(auto.x-p.x,auto.z-p.z)
    if(res.llegado||dJugador<=14||res.atasco==='completar'){
     auto.v=0
-    if(dJugador<=18){subirAlTaxi();return}
     fase='esperando';espera=0;control=null
     say(tr('El taxi llegó · acércate para subir'))
    }
@@ -568,7 +601,6 @@ let grafoLocal=null,cargandoGrafo=null
   if(fase==='esperando'){
    espera+=dt
    const dJugador=hypot(auto.x-p.x,auto.z-p.z)
-   if(dJugador<=9){subirAlTaxi();return}
    if(espera>45||dJugador>120){
     limpiar(tr('El taxi se fue porque no subiste'),{soltarYa:true,bajar:false})
     return
@@ -621,6 +653,8 @@ let grafoLocal=null,cargandoGrafo=null
   pedir,
   cancelar,
   bajarTemprano,
+  abordar,
+  get esperaAbordar(){return fase==='esperando'&&!!auto&&!p.seat&&hypot(auto.x-p.x,auto.z-p.z)<=9},
   abrir,
   cerrar,
   actualizar,

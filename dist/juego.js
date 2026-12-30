@@ -764,7 +764,7 @@ const navegacion=mapa(p,estado=>{
  paused=estado;stop()
  sincronizarAudio()
 },(x,z,a,pitch,nombre,reinicio,tablero)=>{
- if(esPavlodar&&!modoPrueba)return taxiNpc.pedir({x,z,a,nombre})
+ if(esPavlodar&&(!modoPrueba||opciones.get('taxi')==='1'))return taxiNpc.pedir({x,z,a,nombre})
  uso.viaje(x,z);return viajar(x,z,a,pitch,nombre,reinicio,tablero,true)
 },esPavlodar?PARADAS:paradasCiudad,()=>enEncargo()?[...(mision.activa?mision.puntos():[]),...camello.puntos(),...escuela.puntos(),...(taxiNpc?taxiNpc.puntos():[]),...red.puntos()]:[...mision.puntos(),...tienda.puntos(),...mecanica.puntos(),...vestuario.puntos(),...hogar.puntos(),...centro.puntos(),...camello.puntos(),...escuela.puntos(),...(taxiNpc?taxiNpc.puntos():[]),...red.puntos()],()=>[prediosChico,...ciudad.vecinas(p.x,p.z,600)],enEncargo)
 taxiNpc=crearTaxiNpc({
@@ -1052,6 +1052,7 @@ function use(){
  // Adentro de la casa E solo sirve para lo de la casa.
  if(hogar.usar()){uiTime=-1e4;return}
  if(taxiNpc?.enViaje){taxiNpc.bajarTemprano();return}
+ if(taxiNpc?.abordar()){uiTime=-1e4;return}
  const cabina=p.seat?.avion?null:elevador()
  if(cabina){cabina.usar();ruidos.gesto(5);uiTime=-1e4;return}
  if(!p.seat?.avion&&!piso.enBus&&gente.hablar()){uiTime=-1e4;return}
@@ -1132,6 +1133,7 @@ function updateUI(){
   :on?punta('RT',tr('Acelerar'))+punta('LT',tr('Frenar'))+punta('RB',tr('Freno de mano'))+punta('L3',botonPito.textContent,true)+punta('Y',tr('Bajar'))
   :punta('L',tr('Mover'))+punta('A',tr('Correr'))+punta('X',tr('Saltar'))+punta('RT',tr('Atacar'))+punta('LB',tr('Arma'),true)
  $('#hint').innerHTML=doble(teclas,botones)
+ $('#hint').hidden=!!p.seat?.pasajeroNpc
  $('#action span').textContent=tr(on?'Bajar':'Subir al carro')
  document.body.classList.toggle('driving',on);$('#speed').hidden=!on;$('#pedals').hidden=!on||!!p.seat?.pasajeroNpc
 }

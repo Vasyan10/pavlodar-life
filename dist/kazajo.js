@@ -1,5 +1,7 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "El taxi llegó · F para subir": "Таксиге отыру (F)",
+ "Bajar (F)": "Түсу (F)",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Жүргізуші емтиханы",
  "Llegaste al АвтоЦОН. Habla con el examinador en la entrada para rendir el examen y obtener tu licencia de conducir.": "Сіз АвтоЦОН-ға келдіңіз. Емтихан тапсырып, жүргізуші куәлігін алу үшін кіреберістегі емтихан алушымен сөйлесіңіз.",
  "Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.": "Жүргізуші болып жұмыс істеу үшін жүргізуші куәлігі қажет. Емтиханды мына жерде тапсырыңыз: {lugar}. Маршрут картада белгіленді.",

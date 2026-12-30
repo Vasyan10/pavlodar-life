@@ -149,7 +149,10 @@ globalThis.document={head:mkEl('head'),body:mkEl('body'),createElement:mkEl}
 
  // Simular llegada, subida y bajada temprana.
  assert.equal(await tx.pedir(autoCzon),true)
- for(let i=0;i<250&&!tx.enViaje;i++)tx.actualizar(0.1,i*100)
+ for(let i=0;i<250&&tx.estado().fase!=='esperando'&&!tx.enViaje;i++)tx.actualizar(0.1,i*100)
+ assert.equal(tx.enViaje,false,'Без нажатия F пассажир не садится сам')
+ for(let i=0;i<100&&!tx.esperaAbordar;i++){p.x=tx.estado().auto.x;p.z=tx.estado().auto.z;tx.actualizar(0.1,i*100)}
+ assert.equal(tx.abordar(),true,'F рядом с ожидающим такси сажает пассажира')
  assert.equal(tx.enViaje,true,'El taxi debe llegar y subir al pasajero')
  assert.ok(p.seat&&p.seat.pasajeroNpc,'El jugador debe ir sentado como pasajero')
  tx.actualizar(0.2,26000)
@@ -169,7 +172,20 @@ globalThis.document={head:mkEl('head'),body:mkEl('body'),createElement:mkEl}
 
 // 5. Contratos en juego.js: ?prueba mantiene teletransporte, Pavlodar normal pide taxi.
 const juegoSrc=readFileSync(new URL('../dist/juego.js',import.meta.url),'utf8')
-assert.match(juegoSrc,/if\(esPavlodar&&!modoPrueba\)return taxiNpc\.pedir/,'En Pavlodar normal el mapa debe pedir taxi en lugar de teletransportar')
+assert.ok(juegoSrc.includes("if(esPavlodar&&(!modoPrueba||opciones.get('taxi')==='1'))return taxiNpc.pedir"),'En Pavlodar normal el mapa debe pedir taxi en lugar de teletransportar')
 assert.match(juegoSrc,/modoPrueba=opciones\.has\('prueba'\)/,'?prueba debe mantener el teletransporte')
 
 console.log('Taxi NPC pasajero: destinos, ruta a АвтоЦОН, despachador y ciclo verificados')
+
+// Автодром: высадка у АвтоЦОНа и маршрут не заходят на учебную площадку.
+{
+ const {enAutodromo}=await import('../dist/taxiNpc.js')
+ assert.equal(enAutodromo(40305.79,36791.59),true,'центр автодрома должен быть внутри')
+ assert.equal(enAutodromo(autoCzon.x,autoCzon.z),false,'taxiDropoff должен быть вне автодрома')
+ for(const r of [rutaAutoCzon,rutaVuelta]){
+  for(let i=1;i<r.puntos.length;i++){
+   const [x1,z1]=r.puntos[i-1],[x2,z2]=r.puntos[i],n=Math.max(1,Math.ceil(Math.hypot(x2-x1,z2-z1)/4))
+   for(let k=0;k<=n;k++)assert.equal(enAutodromo(x1+(x2-x1)*k/n,z1+(z2-z1)*k/n),false,'маршрут такси заходит на автодром')
+  }
+ }
+}
