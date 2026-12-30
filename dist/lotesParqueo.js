@@ -3,6 +3,7 @@
 // talanquera van en cerramientos.js; el robo, la gente y los que entran y salen, en parqueaderos.js.
 import {celdasParqueo} from './lotesParqueoIndice.js'
 import {cupo,registrarLote} from './cupos.js'
+import {sinParqueoAutodromo} from './zonaAutodromo.js'
 import {tools} from './parquesSalitre.js'
 import {explanada} from './predioPolicia.js'
 import {instanciarAutos} from './autosQuietos.js'
@@ -26,7 +27,7 @@ export function prepararCelda(id){
    // Cada modelo es otro dibujo por cuadra: un lote con surtido corto escoge de unos pocos (de tres en tres, hasta siete).
    const primero=floor(azar(...id.split('_'),8)*modelos.length),modelo=t=>l.surtido?modelos[(primero+3*floor(t*l.surtido))%modelos.length]:modelos[floor(t*modelos.length)]
    const cupos=l.cajones.map(([x,z,a])=>cupo(x,z,a,{ocupado:azar(x,z,1)<l.lleno,
-    modelo:modelo(azar(x,z,2)),color:colores[floor(azar(x,z,3)*colores.length)]}))
+    modelo:modelo(azar(x,z,2)),color:colores[floor(azar(x,z,3)*colores.length)]})).filter(c=>!sinParqueoAutodromo(c.x,c.z))
    cuposDe.set(l.id,cupos);registrarLote({id:'lote.'+l.id,suelo:PISO,peatonal:[l.paso[0],l.paso[1]],cupos})
   }
  }).catch(e=>{pedidas.delete(id);console.warn(e)}))
