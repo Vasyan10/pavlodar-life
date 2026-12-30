@@ -122,7 +122,7 @@ export function autoescuelaLugar({activo=true}={}){
   for(const lado of [1,-1]){
    const texto=lado===1?lineas:atras
    if(!texto)continue
-   const mat=new T.MeshBasicMaterial({map:textura(texto,op)})
+   const mat=new T.MeshBasicMaterial({map:textura(texto,op),fog:false})
    const geo=new T.PlaneGeometry(w,h)
    if(lado<0)geo.rotateY(Math.PI)
    geo.applyMatrix4(F.m(0,ly,lado*.091))
@@ -192,8 +192,10 @@ export function autoescuelaLugar({activo=true}={}){
   caja(F,0,.54,.25,2.6,1.08,.65,0x238b83)
   caja(F,0,1.12,.25,2.8,.1,.82,BLANCO)
   solido(F,0,0,2.9,1.6)
-  const P=marco(...F.p(0,.55),E)
-  panel(P,3.55,4.5,1.2,['Экзаменатор · Права'],['Экзаменатор · Права'],{fondo:'#096b5d'})
+  // Подвесной указатель над экзаменатором, между опорами портала.
+  const P=marco(40327.78,ENTRADA_AUTOCZON.z,E)
+  for(const side of [-1,1])caja(P,side*2.0,4.22,-.12,.08,.14,.2,GRIS)
+  panel(P,3.72,5.6,.92,['Экзаменатор · Права'],['Экзаменатор · Права'],{fondo:'#096b5d'})
   anillo(ENTRADA_AUTOCZON.x,ENTRADA_AUTOCZON.z,1.45,1.72,AMARILLO,.34)
   anillo(ENTRADA_AUTOCZON.x,ENTRADA_AUTOCZON.z,1.0,1.12,0x35c9bc,.34)
  }
