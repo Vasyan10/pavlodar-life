@@ -1459,17 +1459,22 @@ function* equipar(b,[vias,predios,zonas,arboles,bordes,nodos,,pasos=[]],nivel,ed
    }
   }
  }
- // Павлодар: 2.4 на уступающих подъездах и 5.5 в начале односторонних участков.
+ // Павлодар: 2.4 на уступающих подъездах, 5.5 в начале и 3.1 в конце односторонних участков.
  // Место считается от края проезжей части, справа от подъезжающего водителя.
  if(esPavlodar){
   b.senalesKz=[]
   for(const q of rasstanovkaKz(vias,predios,zonas,id)){
    yield
    for(const [X,Z] of q.mesta){
+    const zapret=q.tip==='zapret'
+    // 3.1 не ближе 2,5 м к любому уже установленному столбику, в том числе
+    // если предыдущий знак занял запасное место.
+    if(zapret&&puestos.some(p=>(p[0]-X)**2+(p[1]-Z)**2<2.5**2))continue
     const y=yield* sobreAnden(X,Z,q.ux,q.uz,.22)
     if(!y)continue
     const ceder=q.tip==='ceder'
-    senalVial(b,X,y,Z,q.fx,q.fz,ceder?tableroVia.ceder:tableroVia.unaVia,ceder?dorsosKz.triangulo:dorsosKz.cuadrado,nivel)
+    senalVial(b,X,y,Z,q.fx,q.fz,ceder?tableroVia.ceder:zapret?tableroVia.noEntrar:tableroVia.unaVia,
+     ceder?dorsosKz.triangulo:zapret?dorsosKz.circulo:dorsosKz.cuadrado,nivel)
     puestos.push([X,Z])
     b.senalesKz.push({tip:q.tip,x:X,z:Z,fx:q.fx,fz:q.fz,ux:q.ux,uz:q.uz,nudo:q.nudo})
     break

@@ -2,10 +2,10 @@
 // Номера по ПДД РК (приказ, опубликованный на adilet.zan.kz, V2300033003):
 // 2.4 «Уступите дорогу», 2.5 «Движение без остановки запрещено» (STOP),
 // 3.24 «Ограничение максимальной скорости», 3.28 «Стоянка запрещена»,
-// 5.5 «Дорога с односторонним движением», 5.16.1 «Пешеходный переход».
+// 3.1 «Въезд запрещён», 5.5 «Дорога с односторонним движением», 5.16.1 «Пешеходный переход».
 // В России переход — 5.19, в Казахстане 5.19 — тупик.
-// 2.4, 5.5 и 5.16.1 подготовлены, но в этой части нигде не ставятся.
-export const ANCHO_KZ=1024, ALTO_KZ=1536
+// Ставятся 2.4, 3.1 и 5.5 (rasstanovkaKz.js).
+export const ANCHO_KZ=1024, ALTO_KZ=2048
 const uv=(x,y,w,h)=>{
  const a=x/ANCHO_KZ,d=(x+w)/ANCHO_KZ,e=1-y/ALTO_KZ,f=1-(y+h)/ALTO_KZ
  return [a,f,d,f,d,e,a,e]
@@ -15,9 +15,11 @@ const celda=(i,j)=>[256*i,256*j,256,256]
 export const CELDAS_KZ={
  stop:celda(0,0), noParquear:celda(1,0), v30:celda(2,0), v50:celda(3,0),
  ceder:celda(0,1), dorsoOcho:celda(1,1), dorsoCirculo:celda(2,1), dorsoTriangulo:celda(3,1),
+ noEntrar:[0,1536,256,256],
  unaVia:celda(0,2), paso:celda(1,2), dorsoCuadrado:celda(2,2), fondoPlaca:[790,534,212,212],
 }
 export const tableroKz={pare:uv(...CELDAS_KZ.stop),parquear:uv(...CELDAS_KZ.noParquear),v30:uv(...CELDAS_KZ.v30),v50:uv(...CELDAS_KZ.v50),
+ noEntrar:uv(...CELDAS_KZ.noEntrar),
  ceder:uv(...CELDAS_KZ.ceder),unaVia:uv(...CELDAS_KZ.unaVia),paso:uv(...CELDAS_KZ.paso)}
 export const dorsosKz={ocho:uv(...CELDAS_KZ.dorsoOcho),circulo:uv(...CELDAS_KZ.dorsoCirculo),triangulo:uv(...CELDAS_KZ.dorsoTriangulo),cuadrado:uv(...CELDAS_KZ.dorsoCuadrado)}
 const fondoPlaca=uv(...CELDAS_KZ.fondoPlaca)
@@ -128,6 +130,12 @@ export function pintarAtlasKz(lienzo){
  {const [x,y]=centro(2,1);disco(x,y,126,zinc)}
  {const [x,y]=centro(3,1);poli(triangulo(x,y,128));g.fillStyle=zinc;g.fill()}
  {const [x,y]=centro(2,2);cuadrado(x,y,124,zinc,10)}
+ // 3.1: красный круг с белой горизонтальной полосой.
+ {
+  const [X,Y,W,H]=CELDAS_KZ.noEntrar,x=X+W/2,y=Y+H/2
+  disco(x,y,126,blanco);disco(x,y,120,rojo)
+  g.fillStyle=blanco;g.fillRect(x-88,y-23,176,46)
+ }
  // 5.5: синий квадрат с белой стрелкой вверх.
  {
   const [x,y]=centro(0,2)
