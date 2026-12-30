@@ -283,7 +283,7 @@ export function step(dt,f,s,brake,run,piso,marcha){
  inercia(dt,p,piso)
  if(c){
   if(c.ride)c.nivel=piso?.offset||0
-  if(c.salud===0){f=0;brake=true}
+  if(c.salud===0||c.sinCombustible){f=0;brake=true}
   if(p.vehiculoPrevio!==c){soltar(p);p.vehiculoPrevio=c}
   // Новое управление — только у легковых машин игрока в Павлодаре.
   const manejo=esPavlodar&&esAuto(c)

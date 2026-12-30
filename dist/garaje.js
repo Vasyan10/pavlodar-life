@@ -45,6 +45,8 @@ function guardarEstadoGaraje(estado){
   autos:(estado.autos||[]).filter(a=>a&&a.id!==AUTO_DUENO.id),
   tokenDueno:typeof estado.tokenDueno==='string'?estado.tokenDueno:''
  }
+ // Пробег и бензин личных машин лежат в том же сохранении и не должны пропадать при записи гаража.
+ try{const o=JSON.parse(prev);if(o&&o.pribory&&typeof o.pribory==='object')limpio.pribory=o.pribory}catch{}
  return guardarPartida(CLAVE_GARAJE,JSON.stringify(limpio))
 }
 

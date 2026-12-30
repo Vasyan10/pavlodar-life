@@ -62,3 +62,25 @@
  #place{top:calc(var(--top) + 92px + 84px + 2px)!important}
  #llamarTaxi{top:calc(var(--top) + 210px)!important}
 }
+
+/* Часть 2: круглый спидометр справа снизу и тёмная панель приборов рядом. */
+#speed.kruglyy{width:132px;height:132px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ background:radial-gradient(circle at 50% 42%,#2a2d33 0%,#14161a 62%,#0b0c0e 100%);
+ border:3px solid #d7dbe2;box-shadow:0 6px 18px #0008, inset 0 0 0 6px #ffffff14;
+ font-size:42px!important;letter-spacing:-.04em!important;line-height:1;text-shadow:none}
+#speed.kruglyy[hidden]{display:none!important}
+#speed.kruglyy #km{font-variant-numeric:tabular-nums}
+#speed.kruglyy small{font-size:11px!important;letter-spacing:.16em!important;margin:2px 0 0!important;opacity:.8}
+#speed.kruglyy #estadoAuto{display:none!important}
+#speed.kruglyy #peredacha{margin-top:4px;font-size:16px;font-weight:750;letter-spacing:.08em;color:#ffd56a}
+#pribory{position:absolute;right:calc(var(--mx) + 144px);bottom:var(--bot);min-width:148px;
+ background:#12141acc;color:#f4f6f8;border-radius:10px;padding:8px 10px;pointer-events:none;
+ font:600 13px/1.35 system-ui,sans-serif;box-shadow:0 4px 14px #0007}
+#pribory[hidden]{display:none!important}
+#pribory div{display:flex;justify-content:space-between;gap:12px}
+#pribory span{opacity:.72;font-weight:550}
+#pribory b{font-variant-numeric:tabular-nums}
+@media(pointer:coarse),(max-width:730px){
+ #speed.kruglyy{width:92px;height:92px;font-size:28px!important;bottom:calc(var(--bot) + 104px)}
+ #pribory{right:calc(var(--mx) + 102px);bottom:calc(var(--bot) + 104px);min-width:118px;font-size:11px;padding:6px 8px}
+}
