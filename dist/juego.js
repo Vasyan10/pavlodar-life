@@ -66,6 +66,7 @@ import {inicioHabilitado} from './inicio.js'
 import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
 import {trabajos} from './trabajos.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
+import {taxiNpc as crearTaxiNpc} from './taxiNpc.js'
 import {COMIDAS,taller} from './economia.js'
 import {arsenal,pesos} from './arsenal.js'
 import {personajes,puntoMini} from './personajes.js'
@@ -91,7 +92,7 @@ if(esPavlodar){
  const marca=document.querySelector('#itinerario .micro');if(marca)marca.textContent='Pavlodar Life'
  const fuentes=document.querySelector('#fuentes');if(fuentes)fuentes.innerHTML='© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Geofabrik · Павлодар'
 }
-const larga=opciones.get('prueba')==='fluidez',probar=larga||opciones.get('prueba')==='15'
+const modoPrueba=opciones.has('prueba'),larga=opciones.get('prueba')==='fluidez',probar=larga||opciones.get('prueba')==='15'
 const ruta=opciones.get('prueba'),paseo=['costado','giro','angulo'].includes(ruta)
 const vista=probar||paseo?null:opciones.get('vista')
 // Vuelo desde Guaymaral: ?avioneta=1. Con ?avioneta=medir, sobrevuelo de medición
@@ -678,7 +679,7 @@ const hogar=casas({parqueo,hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),p
   puede:()=>viajando||jugadorSalud.muerto?tr('Espera a llegar'):ley.estrellas?tr('Con la policía detrás no te dejan subir'):null}})
 async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false){
  if(viajando)return
- hogar.cancelar()
+ hogar.cancelar();taxiNpc?.cancelar()
  soltarVista();viajando=true;stop();sincronizarAudio()
  $('#status').textContent=tr('Preparando {nombre}…',{nombre:tr(nombre)});$('#loading').hidden=false
  try{
@@ -740,10 +741,25 @@ async function aCabecera(){
  finally{avioneta.reponer();avioneta.c.subir();hood=false;uiTime=-1e4;updateUI();viajando=false;$('#loading').hidden=true;stop();sincronizarAudio()}
 }
 const prediosChico=[null,data[0]]
+let taxiNpc=null
 const navegacion=mapa(p,estado=>{
  paused=estado;stop()
  sincronizarAudio()
-},(x,z,a,pitch,nombre,reinicio,tablero)=>{uso.viaje(x,z);return viajar(x,z,a,pitch,nombre,reinicio,tablero,true)},esPavlodar?PARADAS:paradasCiudad,()=>enEncargo()?[...(mision.activa?mision.puntos():[]),...camello.puntos(),...red.puntos()]:[...mision.puntos(),...tienda.puntos(),...mecanica.puntos(),...vestuario.puntos(),...hogar.puntos(),...centro.puntos(),...camello.puntos(),...red.puntos()],()=>[prediosChico,...ciudad.vecinas(p.x,p.z,600)],enEncargo)
+},(x,z,a,pitch,nombre,reinicio,tablero)=>{
+ if(esPavlodar&&!modoPrueba)return taxiNpc.pedir({x,z,a,nombre})
+ uso.viaje(x,z);return viajar(x,z,a,pitch,nombre,reinicio,tablero,true)
+},esPavlodar?PARADAS:paradasCiudad,()=>enEncargo()?[...(mision.activa?mision.puntos():[]),...camello.puntos(),...red.puntos()]:[...mision.puntos(),...tienda.puntos(),...mecanica.puntos(),...vestuario.puntos(),...hogar.puntos(),...centro.puntos(),...camello.puntos(),...(taxiNpc?taxiNpc.puntos():[]),...red.puntos()],()=>[prediosChico,...ciudad.vecinas(p.x,p.z,600)],enEncargo)
+taxiNpc=crearTaxiNpc({
+ hud:$('#hud'),p,say,gente,liberar:()=>raton?.soltar(),parqueo,ubicarAuto,puntoMini,
+ obtenerGrafo:()=>navegacion.atlas?.grafo||null,ciudad,piso,blocked,traffic,
+ enOcupado:()=>mision.activa||camello.activo||hogar.ocupado,
+ enPolicia:()=>ley.estrellas>0,
+ enMuerto:()=>jugadorSalud.muerto,
+ alSubir:q=>{ruidos.puerta(q,true);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()},
+ alBajar:q=>{ruidos.puerta(q,false);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()},
+ abrirMapa:()=>$('#mini').click(),
+ activo:esPavlodar,
+})
 // De desarrollo: sólo con ?pruebas=1 salen en el menú y responden las teclas I, L y T.
 const pruebas=opciones.get('pruebas')==='1'
 const herramienta=()=>{const b=document.createElement('button');b.className='wide';if(pruebas)$('#graficos').append(b);return b}
@@ -1017,6 +1033,7 @@ function use(){
  if(paused||viajando||jugador.marcha.enVuelo||jugador.salto>.025)return
  // Adentro de la casa E solo sirve para lo de la casa.
  if(hogar.usar()){uiTime=-1e4;return}
+ if(taxiNpc?.enViaje){taxiNpc.bajarTemprano();return}
  const cabina=p.seat?.avion?null:elevador()
  if(cabina){cabina.usar();ruidos.gesto(5);uiTime=-1e4;return}
  if(!p.seat?.avion&&!piso.enBus&&gente.hablar()){uiTime=-1e4;return}
@@ -1086,7 +1103,7 @@ function apagarSirena(){callarSirena();if(autoSirena)autoSirena.sirena=false;aut
 if(tactil)$('#tools').append(botonPito)
 function updateUI(){
  let on=!!p.seat
- botonPito.hidden=!on||!!p.seat.avion
+ botonPito.hidden=!on||!!p.seat.avion||!!p.seat.pasajeroNpc
  botonPito.textContent=p.seat?.tipo==='bike'||p.seat?.tipo==='ebike'?tr('Timbre'):p.seat?.real==='ambulancia'?tr('Sirena'):tr('Pito')
  const espacio=tr('Espacio'),camara=tr('Cámara')
  const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span><kbd>${espacio}</kbd><span>${tr('Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
@@ -1098,7 +1115,7 @@ function updateUI(){
   :punta('L',tr('Mover'))+punta('A',tr('Correr'))+punta('X',tr('Saltar'))+punta('RT',tr('Atacar'))+punta('LB',tr('Arma'),true)
  $('#hint').innerHTML=doble(teclas,botones)
  $('#action span').textContent=tr(on?'Bajar':'Subir al carro')
- document.body.classList.toggle('driving',on);$('#speed').hidden=$('#pedals').hidden=!on
+ document.body.classList.toggle('driving',on);$('#speed').hidden=!on;$('#pedals').hidden=!on||!!p.seat?.pasajeroNpc
 }
 updateUI()
 function panorama(){soltarVista();say(cambiarAngular()?tr('Vista panorámica'):tr('Vista normal'))}
@@ -1234,6 +1251,7 @@ const nombreVia=()=>{const [d,via]=calleCercana(p.x,p.z);return nombreTroncal(p.
  }
 let revisionMini=-1,zoomMini=0,mapX,mapZ,miniX,miniZ,conJugadores=false,ultimaVersionRuta=-1
 function objetivoRutaActual(){
+ const viajeTaxi=taxiNpc?.rutaActiva();if(viajeTaxi)return viajeTaxi
  const trabajo=camello.puntos()[0]
  if(trabajo)return {x:trabajo.x,z:trabajo.z,nombre:trabajo.nombre,color:'#1da51d',fuente:'camello'}
  if(mision.activa){
@@ -1297,7 +1315,7 @@ function mini(){
  if(!encargo){navegacion.dibujarPoisMini(map,scale,rumboMini);tienda.mini(map,p,scale);mecanica.mini(map,p,scale);vestuario.mini(map,p,scale);hogar.mini(map,p,scale);centro.mini(map,p,scale)}
  if(!encargo||mision.activa)mision.mini(map,scale)
  else mision.sucio=false
- camello.mini(map,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
+ camello.mini(map,scale);taxiNpc?.mini(map,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
  if(marca)navegacion.indicar(map,scale)
 }
 // Nivel de los ojos a pie: sigue el piso con un retardo de 70 ms para que
@@ -1413,7 +1431,7 @@ function tick(now){
   // La segunda llamada sólo procesa cambios de sectores durante este cuadro.
   lucesCruce(p)
   for(let i=0;i<it;i++){
-   if(step(dt/it,f,side,freno,keys.ShiftLeft||keys.ShiftRight||joy.correr||(!p.seat&&hypot(fwd,right)>.91),piso,jugador.marcha)===2){
+   if(!taxiNpc?.enViaje&&step(dt/it,f,side,freno,keys.ShiftLeft||keys.ShiftRight||joy.correr||(!p.seat&&hypot(fwd,right)>.91),piso,jugador.marcha)===2){
      if(diagnostico&&interiorMapa(p.x,p.z,9))diagnostico.espera()
      if(now-lastMsg>3300){
       say(interiorMapa(p.x,p.z,9)?tr('Cargando la siguiente cuadra…'):segun(tr('Límite del mapa · G para viajar'),tr('Límite del mapa · Cruceta ↑ para viajar')));lastMsg=now
@@ -1494,7 +1512,7 @@ function tick(now){
    scene.userData.vidaZonaG?.(dt)
    gente.actualizar(dt,now)
   }
-  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
+  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);taxiNpc?.actualizar(dt,now);jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
   fachadas.actualizar({x:p.x,z:p.z,vx:p.v*sin(p.a),vz:-p.v*cos(p.a),dx:sin(p.a+p.aim),dz:-cos(p.a+p.aim)})
   if(now-uiTime>90){
    const volando=p.seat?.avion
