@@ -390,9 +390,9 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             nom_via=(t.get('name:ru') or t.get('name') or '').strip()
             for tramo in partes(linea,'LineString'):
                 if e['id']==58096371 and tramo.bounds[3]>39938.9 and tramo.bounds[1]<40412.1:
-                    # Проезжая часть участка Кривенко–Естая шире: полуширина 7,95 м.
+                    # Проезжая часть участка Кривенко–Естая шире: полуширина 9,68 м.
                     x0,za,x1,zb=tramo.bounds;caja=box(x0-50,39938.96,x1+50,40412.01)
-                    for t in partes(tramo.intersection(caja),'LineString'):superficies.append(t.buffer(7.95,cap_style=2,join_style=2))
+                    for t in partes(tramo.intersection(caja),'LineString'):superficies.append(t.buffer(9.68,cap_style=2,join_style=2))
                     for t in partes(tramo.difference(caja),'LineString'):superficies.append(t.buffer(mitad,cap_style=2,join_style=2))
                 else:superficies.append(tramo.buffer(mitad,cap_style=2,join_style=2))
                 ejes.append(tramo)
@@ -560,10 +560,10 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 margen=mitad+3
                 cajas=[(f'{i}_{j}',i*256-128-margen,j*256-243-margen,i*256+128+margen,j*256+13+margen) for i,j,_ in casillas(tramo,margen)]
                 for clave,camino in cortar_via(list(tramo.coords),cajas):
-                    # Сатпаева от Кривенко до Естая (z 39939–40412): 6 полос при полуширине 7,95 м.
-                    # Шире нельзя: точки служб стоят в 8,64 м от оси с обеих сторон.
+                    # Сатпаева от Кривенко до Естая (z 39939–40412): 6 полос при полуширине 9,68 м.
+                    # Точки служб рядом отодвинуты на тротуар до 11,28 м от оси.
                     if e['id']==58096371 and camino and all(39938.9<=q[1]<=40412.1 for q in camino):
-                        celdas[clave][0].append([795,tipo,nombre_via,camino,int(unica),None,0,6]);continue
+                        celdas[clave][0].append([968,tipo,nombre_via,camino,int(unica),None,0,6]);continue
                     celdas[clave][0].append([round(mitad*100),tipo,nombre_via,camino,int(unica),None,0,carriles])
         elif via in ('footway','pedestrian','path','cycleway'):
             zona(LineString(puntos).buffer(1.2,cap_style=2),5)

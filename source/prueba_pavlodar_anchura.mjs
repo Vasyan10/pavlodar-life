@@ -54,11 +54,11 @@ console.log('Anchura Pavlodar: '+anchas+' tramos más anchos, ninguno más estre
  }
  for(const id of ['156_156','156_158'])assert.equal((leerCelda(id)[7]||[]).length,0,'лишний переход в '+id)
 }
-// Сатпаева от Кривенко до Естая: полуширина 7,95 м и 6 полос.
+// Сатпаева от Кривенко до Естая: полуширина 9,68 м и 6 полос.
 {
  const leerCelda=id=>JSON.parse(gunzipSync(readFileSync(new URL('../dist/pavlodar/'+id+'.bin',import.meta.url))))
  let n=0
- for(const id of ['156_157','156_158'])for(const v of leerCelda(id)[0])if(v[2]&&v[2].includes('Сатпаева')&&v[0]===795){assert.equal(v[7],6,'Сатпаева: ожидается 6 полос');n++}
+ for(const id of ['156_157','156_158'])for(const v of leerCelda(id)[0])if(v[2]&&v[2].includes('Сатпаева')&&v[0]===968){assert.equal(v[7],6,'Сатпаева: ожидается 6 полос');n++}
  assert.equal(n,2,'участок Сатпаева Кривенко–Естай не расширен')
- for(const id of ['156_156','156_158'])for(const v of leerCelda(id)[0])if(v[2]&&v[2].includes('Сатпаева')&&v[0]!==795)assert.equal(v[7],4,'соседний участок Сатпаева изменился')
+ for(const id of ['156_156','156_158'])for(const v of leerCelda(id)[0])if(v[2]&&v[2].includes('Сатпаева')&&v[0]!==968)assert.equal(v[7],4,'соседний участок Сатпаева изменился')
 }
