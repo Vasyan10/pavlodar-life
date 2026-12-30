@@ -89,7 +89,7 @@ assert.match(casasSrc,/!c\.deTrabajo/,'casas.js debe excluir vehículos de traba
 const trabajosSrc=readFileSync(new URL('../dist/trabajos.js',import.meta.url),'utf8')
 assert.match(trabajosSrc,/soloCentro\?\.has\(tipo\)/,'trabajos.js debe bloquear oficios de soloCentro desde un carro cualquiera')
 assert.match(trabajosSrc,/!asignado&&p\.seat&&tipoDe\(p\.seat\)===t/,'trabajos.js no debe permitir cambiar a otro taxi cualquiera en turno asignado')
-assert.match(trabajosSrc,/if\(asignado&&confirmar<=0\)/,'trabajos.js debe pedir confirmación antes de terminar un turno del centro')
+assert.match(trabajosSrc,/if\(\(asignado\|\|esReparto\(\)\)&&confirmar<=0\)/,'trabajos.js debe pedir confirmación antes de terminar un turno del centro')
 assert.match(trabajosSrc,/if\(!origen\|\|!destino\)\{[\s\S]*?fase='pausa'/, 'trabajos.js debe reintentar la búsqueda de cliente en lugar de terminar el turno')
 const parqSrc=readFileSync(new URL('../dist/parqueados.js',import.meta.url),'utf8')
 assert.match(parqSrc,/q\.deTrabajo/,'parqueados.js debe proteger vehículos emitidos por el centro')

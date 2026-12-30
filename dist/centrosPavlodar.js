@@ -20,7 +20,8 @@ import {T,mats} from './render.js'
 export const TSUM=2033043091,NUEVO_TSUM=2003478866
 export const BATYR=2039298150,GREENWICH=2023431775,TULPAR=2069855909
 export const ARTUR=2069713818
-export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul',[BATYR]:'batyr',[GREENWICH]:'greenwich',[TULPAR]:'tulpar',[ARTUR]:'artur'}
+export const KVAZAR=2010406190
+export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul',[BATYR]:'batyr',[GREENWICH]:'greenwich',[TULPAR]:'tulpar',[ARTUR]:'artur',[KVAZAR]:'kvazar'}
 export const centroPropio=id=>Object.hasOwn(FACHADA,id)
 // Обычная коробка торгового центра: .16+3.65*4+.27 = 15.03 м, на 30 см от контура — её облицовка.
 const FUERA=.34
@@ -32,7 +33,7 @@ const BAJO=-.4
 // ---------- вывески: один атлас 1024×768 на все здания модуля ----------
 const ATLAS={
  tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72],
- batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64],tulpar:[648,84,368,112],tulparGlass:[8,520,368,112],artur:[400,520,368,112]
+ batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64],tulpar:[648,84,368,112],tulparGlass:[8,520,368,112],artur:[400,520,368,112],kvazar:[8,640,400,128]
 }
 function letreros(){
  if(mats.centrosLetreros||typeof document==='undefined')return
@@ -165,19 +166,56 @@ function letreros(){
   g.restore()
  }
 
- // ТД «Артур»: жёлтая надпись, нарисована здесь.
+ // ТД «Артур»: прямая жирная жёлтая надпись с точками по сторонам.
  {
   const [x,y,w,h]=ATLAS.artur
   g.save()
-  g.textAlign='center';g.textBaseline='middle'
-  g.font='900 94px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
-  g.fillStyle='#8a7414'
-  g.fillText('Артур',x+w/2+3,y+h/2+3)
-  g.fillStyle='#f2d43a'
-  g.fillText('Артур',x+w/2,y+h/2)
+  g.beginPath();g.rect(x,y,w,h);g.clip()
+  g.textAlign='left';g.textBaseline='alphabetic'
+  g.font='900 100px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
+  const t='ARTUR',m=g.measureText(t)
+  const asc=m.actualBoundingBoxAscent??72,desc=m.actualBoundingBoxDescent??0
+  const left=m.actualBoundingBoxLeft??0,right=m.actualBoundingBoxRight??m.width
+  const tw=left+right,cx=x+w/2,cy=y+h/2
+  const sy=(h-22)/(asc+desc),sx=Math.min(sy*.76,(w-88)/tw)
+  g.fillStyle='#ffd923'
+  g.save()
+  g.translate(cx,cy);g.scale(sx,sy)
+  g.fillText(t,-tw/2+left,(asc-desc)/2)
+  g.restore()
+  for(const dir of [-1,1]){
+   g.beginPath();g.arc(cx+dir*(tw*sx/2+23),cy,7,0,Math.PI*2);g.fill()
+  }
   g.restore()
  }
 
+ // ТЦ «Квазар»: жёлтая надпись и две звезды слева, нарисованы здесь.
+ {
+  const [x,y,w,h]=ATLAS.kvazar
+  g.save()
+  const star=(cx,cy,r)=>{
+   g.beginPath()
+   for(let k=0;k<8;k++){
+    const a=-Math.PI/2+k*Math.PI/4,rr=k%2?r*.36:r
+    const px=cx+Math.cos(a)*rr,py=cy+Math.sin(a)*rr
+    if(k===0)g.moveTo(px,py);else g.lineTo(px,py)
+   }
+   g.fill()
+  }
+  g.fillStyle='#f0cc35'
+  star(x+w*.145,y+h*.24,h*.22)
+  star(x+w*.085,y+h*.68,h*.28)
+  g.font='900 100px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
+  g.textAlign='left';g.textBaseline='middle'
+  const tw=g.measureText('Квазар').width
+  g.save()
+  g.translate(x+w*.235,y+h*.62)
+  g.scale(w*.745/tw,h*.90/100)
+  g.fillStyle='#7a6410';g.fillText('Квазар',2,3)
+  g.fillStyle='#f0cc35';g.fillText('Квазар',0,0)
+  g.restore()
+  g.restore()
+ }
  const t=new T.CanvasTexture(c)
  t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  // Как у остальных вывесок (locales.js): освещается солнцем, ночью слегка светится.
@@ -789,18 +827,18 @@ function fachadaTulpar(b,F,H,nivel,daleko){
 }
 
 // ---------- ТЦ «Артур», Назарбаева 41 ----------
-// Фото Commons 17.11.2017: длинный светло-серый корпус в 3 этажа, тёмный стеклянный
-// вход с жёлтой надписью «Артур» и светлым козырьком на колоннах.
-// Уличная сторона — западный корпус вдоль проспекта Назарбаева.
-// z растёт с севера на юг: для смотрящего на восток слева север, справа юг.
-// Главный вход по OSM (entrance=main) на западной стене, [41822.6, 39893.3].
-// Синее стекло сотами — предположительно на северо-западном скруглённом углу (Alamy, 10.05.2022).
-// Сквозные проезды (арки OSM 169713818) вырезает arcos.js из всех граней,
-// поэтому стены рисуются целиком; окна ставятся целиком рядом с проёмами.
+// Кадры 2021 года (0:40–0:56, взгляд на северо-восток, слева север): западный фасад
+// после переделки. Высокий тёмный портал с тёмным стеклом и жёлтой надписью «ARTUR»
+// на главном входе (OSM node 5240565212), крупные белые панели по обе стороны,
+// вертикальные полосы тёмного стекла, кремовых и золотисто-коричневых вставок,
+// тёмный цоколь и большой изогнутый экран на юго-западном скруглённом углу.
+// Синие соты на северо-западном скруглённом углу сохранены.
+// z растёт с севера на юг. Сквозные проезды вырезает arcos.js из всех граней.
 const ALTO_ARTUR=11.6
-const ARTUR_GRIS=0xd8d9d3,ARTUR_VIDRIO=0x65879a,ARTUR_OSCURO=0x1d2a31,ARTUR_AZUL=0x1f4f86
+const ARTUR_GRIS=0xd8d9d3,ARTUR_AZUL=0x1f4f86
 const ARTUR_VHOD=[41822.6,39893.3]
-const ARTUR_RAMA=0xe9ebe6,ARTUR_KOZYREK=0xe4e5df
+const ARTUR_RAMA_T=0x171b1e,ARTUR_STEKLO=0x243c4e,ARTUR_BELY=0xf4f5f6,ARTUR_KREM=0xd9d2c4
+const ARTUR_ZOLOTO=0x8d6b3c,ARTUR_COKOL=0x1b2024,ARTUR_EKRAN_NIZ=0x1a1d20,ARTUR_KAMEN=0xcfc8ba
 
 function artur(b,id,ring,nivel){
  const fuera=contorno(ring,FUERA),F=fachadas(fuera),H=ALTO_ARTUR
@@ -809,29 +847,13 @@ function artur(b,id,ring,nivel){
  for(const f of F){
   const q=pincel(b,f)
   q.lamina(0,f.L,BAJO,H,0,ARTUR_GRIS,'solid')
-  q.lamina(0,f.L,BAJO,.65,.08,0xb9bcb6,'solid')
  }
  fachadaArtur(b,F,H,nivel,false)
 }
 
-// Группа высоких окон: светлая рама, голубовато-серое стекло и импосты.
-function oknoArtur(q,a,e,y0,y1,lejos){
- q.lamina(a,e,y0,y1,.10,ARTUR_RAMA,'solid')
- q.lamina(a+.12,e-.12,y0+.12,y1-.12,.16,ARTUR_VIDRIO,'solid')
- if(!lejos){
-  const n=e-a>4.8?4:3
-  for(let k=1;k<n;k++){
-   const x=a+(e-a)*k/n
-   q.lamina(x-.055,x+.055,y0+.12,y1-.12,.21,ARTUR_RAMA,'solid')
-  }
- }
-}
-
 function fachadaArtur(b,F,H,nivel,daleko){
  const detalle=nivel===2&&!daleko,lejos=daleko||nivel===0
- // Западная стена уличного корпуса: смотрит на проспект.
  const ulica=F.filter(f=>f.nx<-.8&&f.L>3&&f.p(f.L/2,0)[0]<41836&&f.p(f.L/2,0)[2]>39816&&f.p(f.L/2,0)[2]<39986)
- // z как общая координата слева направо, с севера на юг.
  const tramo=(a,e,fn)=>{
   for(const f of ulica){
    const za=f.p(0,0)[2],ze=f.p(f.L,0)[2]
@@ -839,111 +861,174 @@ function fachadaArtur(b,F,H,nivel,daleko){
    if(hi-lo<.01)continue
    const s0=Math.max(0,Math.min(f.L,(lo-za)/(ze-za)*f.L))
    const s1=Math.max(0,Math.min(f.L,(hi-za)/(ze-za)*f.L))
-   fn(pincel(b,f),Math.min(s0,s1),Math.max(s0,s1))
+   fn(pincel(b,f),Math.min(s0,s1),Math.max(s0,s1),f)
   }
  }
  const vhod=ARTUR_VHOD[1]
- const a=vhod-16,e=vhod+18 // тёмный блок 34 м; дверь внутри него
- const ryady=[[1.15,3.25],[4.4,6.5],[7.65,9.75]]
- // Окна не режутся проёмами арок и не заходят на тёмный блок.
- const zakryto=[[a-1.2,e+1.2],[39823.2,39834.4],[39955.1,39966.9]]
- for(const f of ulica){
-  const q=pincel(b,f),za=f.p(0,0)[2],ze=f.p(f.L,0)[2]
-  let svobodno=[[Math.min(za,ze)+.7,Math.max(za,ze)-.7]]
-  for(const [u0,u1] of zakryto){
-   const next=[]
-   for(const [v0,v1] of svobodno){
-    if(u1<=v0||u0>=v1){next.push([v0,v1]);continue}
-    if(u0>v0)next.push([v0,u0])
-    if(u1<v1)next.push([u1,v1])
-   }
-   svobodno=next
-  }
-  for(const [v0,v1] of svobodno){
-   const L=v1-v0
-   if(L<3.2)continue
-   const n=Math.max(1,Math.round(L/7.6)),paso=L/n
-   const w=Math.min(5.2,L<4.5?L-.2:paso-1.8)
-   for(let k=0;k<n;k++){
-    const c=v0+(k+.5)*paso
-    const s0=(c-w/2-za)/(ze-za)*f.L,s1=(c+w/2-za)/(ze-za)*f.L
-    for(const [y0,y1] of ryady)oknoArtur(q,Math.min(s0,s1),Math.max(s0,s1),y0,y1,lejos)
-   }
+ // Портал около 15 м, белая панель севернее уже, южнее шире. Размеры по кадрам 0:50 и 0:56.
+ const p0=vhod-7.6,p1=vhod+7.6
+ const wN0=p0-8.4,wS1=p1+15.2
+ const cokol=1.55
+
+ // Тёмный цоколь по всей западной стене.
+ tramo(39819.2,39981.6,(q,s0,s1)=>q.lamina(s0,s1,BAJO,cokol,.09,ARTUR_COKOL,'solid'))
+
+ // Полосы: [начало, конец, вид] вид: k крем, g золотисто-коричневая вставка, d тёмное стекло, v белая панель, s второй тёмный проём.
+ const polosy=[
+  // севернее портала
+  [39819.6,39823.4,'k'],[39823.4,39826.2,'d'],[39826.2,39829.6,'k'],[39829.6,39832.6,'g'],
+  [39832.6,39836.0,'k'],[39836.0,39838.6,'d'],[39838.6,39842.2,'k'],[39842.2,39845.4,'d'],
+  [39845.4,39848.6,'k'],[39848.6,39851.8,'g'],[39851.8,39855.2,'k'],[39855.2,39858.0,'d'],
+  [39858.0,39861.6,'k'],[39861.6,39864.8,'d'],[39864.8,39868.2,'k'],[39868.2,39871.4,'g'],
+  [39871.4,39874.6,'k'],[39874.6,wN0,'d'],
+  [wN0,p0,'v'],
+  // южнее портала
+  [p1,wS1,'v'],
+  [39916.6,39920.0,'k'],[39920.0,39923.8,'g'],[39923.8,39925.6,'d'],[39925.6,39928.8,'k'],
+  [39928.8,39932.2,'d'],[39932.2,39935.0,'k'],[39935.0,39938.6,'g'],[39938.6,39941.6,'k'],
+  [39941.6,39943.4,'d'],[39943.4,39946.8,'k'],[39946.8,39951.0,'d'],[39951.0,39954.6,'g'],
+  [39954.6,39963.4,'s'],[39963.4,39966.8,'g'],[39966.8,39971.2,'v'],[39971.2,39974.6,'g'],
+  [39974.6,39978.4,'k']
+ ]
+ for(const [a,e,vid] of polosy){
+  if(vid==='v'){
+   tramo(a,e,(q,s0,s1)=>q.lamina(s0,s1,cokol,H,.12,ARTUR_BELY,'solid'))
+  }else if(vid==='s'){
+   tramo(a,e,(q,s0,s1)=>{
+    q.lamina(s0,s1,cokol,H,.12,ARTUR_RAMA_T,'solid')
+    q.lamina(s0+.7,s1-.7,cokol+.15,H-.7,.18,ARTUR_STEKLO,'solid')
+   })
+  }else{
+   const c=vid==='k'?ARTUR_KREM:vid==='g'?ARTUR_ZOLOTO:ARTUR_STEKLO
+   tramo(a,e,(q,s0,s1)=>{
+    q.lamina(s0,s1,cokol,H,.11,c,'solid')
+    if(vid==='g'&&detalle){
+     // Перфорация золотистой вставки: редкие тёмные точки.
+     for(let y=cokol+.6;y<H-.5;y+=1.15)q.lamina(s0+.25,s1-.25,y,y+.12,.15,0x6a4e28,'solid')
+    }
+    if(vid==='d'&&!lejos){
+     q.lamina(s0,s0+.08,cokol,H,.15,0x0e1418,'solid')
+     q.lamina(s1-.08,s1,cokol,H,.15,0x0e1418,'solid')
+    }
+   })
   }
  }
- if(ulica.length){
-  // Тёмный стеклянный блок входа.
-  tramo(a,e,(q,s0,s1)=>{
-   q.lamina(s0,s1,BAJO,H-.12,.10,ARTUR_OSCURO,'solid')
-   if(!lejos){
-    for(const y of [3.6,7.2])q.lamina(s0,s1,y,y+.07,.15,0x3a474d,'solid')
-    if(detalle){
-     const n=Math.max(1,Math.round((s1-s0)/3.2))
-     for(let k=1;k<n;k++){const x=s0+(s1-s0)*k/n;q.lamina(x-.035,x+.035,.1,H-.2,.15,0x3a474d,'solid')}
-    }
-   }
-  })
-  // Дверь главного входа: OSM node 5240565212, entrance=main, на контуре здания.
-  tramo(vhod-2.3,vhod+2.3,(q,s0,s1)=>{
-   q.lamina(s0,s1,.04,3.35,.20,0xd5d8d2)
-   q.lamina(s0+.12,s1-.12,.12,3.18,.26,0x4d6a78)
-  })
-  if(!lejos){
-   tramo(vhod-.06,vhod+.06,(q,s0,s1)=>q.lamina(s0,s1,.12,3.18,.30,0xd5d8d2))
-   if(detalle)for(const g of [vhod-.28,vhod+.28])tramo(g-.035,g+.035,(q,s0,s1)=>q.lamina(s0,s1,1.15,1.85,.34,0xe6e8e4))
-  }
 
-  // Плоскость вдоль улицы: s на юг, d на запад, к проспекту.
+ // Прямоугольный плоский портал поверх скруглённого контура главного входа.
+ const verh=H+1.45
+ {
   const ux=.0492,uz=Math.sqrt(1-ux*ux),nx=-uz,nz=ux
-  const local=(x,z)=>[(x-ARTUR_VHOD[0])*ux+(z-ARTUR_VHOD[1])*uz,(x-ARTUR_VHOD[0])*nx+(z-ARTUR_VHOD[1])*nz]
-  const ploskost={p:(s,y,d=0)=>[ARTUR_VHOD[0]+ux*s+nx*d,y,ARTUR_VHOD[1]+uz*s+nz*d]}
+  const plano={p:(s,yy,d=0)=>[ARTUR_VHOD[0]+ux*s+nx*d,yy,ARTUR_VHOD[1]+uz*s+nz*d]}
+  const q=pincel(b,plano)
+  const pol=(p1-p0)/2,bok=2.7,g0=-pol+bok,g1=pol-bok
+  const niz=0.05,verhSteklo=verh-1.45
+  const zad=-2.8,pered=1.6,steklo=.70
+  // Толстые боковины и верхняя балка уходят назад до стены.
+  q.pieza(-pol,g0,BAJO,verh,zad,pered,ARTUR_RAMA_T,'solid',true)
+  q.pieza(g1,pol,BAJO,verh,zad,pered,ARTUR_RAMA_T,'solid',true)
+  q.pieza(g0,g1,verhSteklo,verh,zad,pered,ARTUR_RAMA_T,'solid',true)
+
+  // Утопленное сине-серое отражающее стекло и единая сетка переплётов.
+  q.lamina(g0,g1,niz,verhSteklo,steklo,0x6c8799,'glass')
+  // Двери главного входа.
+  q.lamina(-1.7,1.7,.08,3.15,.75,0x243844,'solid')
+  if(!lejos){
+   q.lamina(-1.7,-.04,.16,3.03,.79,0x527080,'glass')
+   q.lamina(.04,1.7,.16,3.03,.79,0x527080,'glass')
+  }
+  const pereplet=0x293a45
+  const cols=lejos?3:6
+  for(let k=1;k<cols;k++){
+   const x=g0+(g1-g0)*k/cols
+   q.lamina(x-.055,x+.055,niz,verhSteklo,.84,pereplet,'solid')
+  }
+  for(const y of [3.15,5.95,8.25])
+   q.lamina(g0,g1,y-.055,y+.055,.84,pereplet,'solid')
+  // Одна плоская вывеска в верхней трети стекла.
+  const sw=7.4,sh=sw*ATLAS.artur[3]/ATLAS.artur[2],cy=9.65
+  q.letrero(-sw/2,sw/2,cy-sh/2,cy+sh/2,.96,ATLAS.artur)
+ }
+
+ // Лестница перед порталом. Выступ около 3,2 м, до дороги далеко.
+ {
+  const ux=.0492,uz=Math.sqrt(1-ux*ux),nx=-uz,nz=ux
+  const ploskost={p:(s,yy,d=0)=>[ARTUR_VHOD[0]+ux*s+nx*d,yy,ARTUR_VHOD[1]+uz*s+nz*d]}
   const q=pincel(b,ploskost)
-  const profil=(z0,z1)=>{
-   const vals=[]
-   for(const f of ulica){
-    const p0=f.p(0,0),p1=f.p(f.L,0)
-    for(const z of [p0[2],p1[2],z0,z1]){
-     if(z<Math.min(z0,z1)-.001||z>Math.max(z0,z1)+.001)continue
-     if(z<Math.min(p0[2],p1[2])-.001||z>Math.max(p0[2],p1[2])+.001)continue
-     const x=p0[0]+(p1[0]-p0[0])*(z-p0[2])/(p1[2]-p0[2])
-     vals.push(local(x,z)[1])
-    }
-   }
-   return [Math.min(...vals),Math.max(...vals)]
-  }
+  const local=(xx,zz)=>[(xx-ARTUR_VHOD[0])*ux+(zz-ARTUR_VHOD[1])*uz,(xx-ARTUR_VHOD[0])*nx+(zz-ARTUR_VHOD[1])*nz]
   const sZ=z=>local(ARTUR_VHOD[0]+(z-ARTUR_VHOD[1])*ux/uz,z)[0]
-
-  // Надпись в верхней правой части тёмного блока, южнее двери.
-  // Непрерывная текстура лежит на стене и не отрывается от неё на изломах.
-  const n0=e-12.0,n1=e-1.0
-  const [x,y,w,h]=ATLAS.artur
-  for(const f of ulica){
-   const za=f.p(0,0)[2],ze=f.p(f.L,0)[2]
-   const lo=Math.max(n0,Math.min(za,ze)),hi=Math.min(n1,Math.max(za,ze))
-   if(hi-lo<.01)continue
-   const s0=(lo-za)/(ze-za)*f.L,s1=(hi-za)/(ze-za)*f.L
-   pincel(b,f).letrero(Math.min(s0,s1),Math.max(s0,s1),8.05,11.05,.22,
-    [x+w*(lo-n0)/(n1-n0),y,w*(hi-lo)/(n1-n0),h])
+  const s0=sZ(vhod-4.3),s1=sZ(vhod+4.3)
+  const stupeni=lejos?2:4
+  for(let k=0;k<stupeni;k++){
+   const y1=.38*(k+1)
+   const d1=3.3-k*(2.4/stupeni)
+   q.pieza(s0,s1,BAJO,y1,.7,d1,0x6d7074,'solid',false,k>0)
   }
-
-  // Цельный светлый козырёк слева (севернее) двери; колонны не закрывают дверь.
-  const k0=a-1.6,k1=39886.3 // ровная стена севернее выступа входа
-  const [kMin,kMax]=profil(k0,k1)
-  const s0=sZ(k0),s1=sZ(k1),pered=kMax+3.5
-  q.pieza(s0,s1,3.8,4.4,kMin-.25,pered,ARTUR_KOZYREK,'solid',true)
-  // Немного более светлая верхняя кромка лобовой панели.
-  if(!lejos)q.lamina(s0,s1,4.28,4.4,pered+.015,0xf0f0e9,'solid')
-  for(const s of [s0+.65,(s0+s1)/2,s1-.65]){
-   q.pieza(s-.18,s+.18,BAJO,3.8,pered-.75,pered-.39,0xdcded8,'solid',true)
+  if(!lejos){
+   for(const s of [s0+.15,s1-.15])q.pieza(s-.05,s+.05,.9,1.85,1.1,3.15,0x2a2e31,'solid')
   }
  }
- // Северо-западный скруглённый угол: предполагаемое место синего стекла сотами.
+
+ // Юго-западный скруглённый угол: большой изогнутый экран.
+ const ekran=F.filter(f=>{
+  const p=f.p(f.L/2,0)
+  const zapad=f.nx<-.75&&p[0]<41836&&p[2]>39968&&p[2]<39983
+  const ugol=p[2]>39980&&p[0]<41846&&p[2]<39988&&(f.nx<-.15||f.nz>.5)
+  const yug=f.nz>.85&&p[2]>39980&&p[0]>41838&&p[0]<41863
+  return zapad||ugol||yug
+ })
+ const granEkran=f=>{
+  let sA=0,sB=f.L
+  const za=f.p(0,0)[2],ze=f.p(f.L,0)[2]
+  if(f.nx<-.75&&Math.min(za,ze)<39972){
+   const s=(39972-za)/(ze-za)*f.L
+   if(za<ze)sA=Math.max(0,s); else sB=Math.min(f.L,s)
+  }
+  return [sA,sB]
+ }
+ const smesh=new Map()
+ let dlinaEkrana=0
+ for(const f of ekran){
+  const [sA,sB]=granEkran(f)
+  smesh.set(f,dlinaEkrana)
+  dlinaEkrana+=Math.max(0,sB-sA)
+ }
+ // Общий градиент по всей длине экрана: соседние сегменты стыкуются без швов.
+ const palitra=[0x6d4c7d,0x9473ad,0xc79ac0,0xa995cb,0x6f8fc4,0x9c83bd]
+ const cvetEkrana=(u,v)=>{
+  const t=Math.max(0,Math.min(1,.72*u+.28*v))
+  const k=t*(palitra.length-1),i=Math.min(palitra.length-2,Math.floor(k))
+  const f=k-i,f1=f*f*(3-2*f)
+  const A=palitra[i],B=palitra[i+1]
+  const ch=sh=>{const a=A>>sh&255,b=B>>sh&255;return Math.round(a+(b-a)*f1)<<sh}
+  return ch(16)|ch(8)|ch(0)
+ }
+ for(const f of ekran){
+  let q=pincel(b,f)
+  const [sA,sB]=granEkran(f)
+  const L=sB
+  q.lamina(sA,sB,BAJO,3.15,.10,ARTUR_KAMEN,'solid')
+  q.lamina(sA,L,3.15,5.15,.14,ARTUR_EKRAN_NIZ,'solid')
+  // Спокойная абстрактная картинка: без рекламы и логотипов.
+  const cols=Math.max(1,Math.ceil((sB-sA)/(detalle?5:lejos?22:11)))
+  const rows=detalle?3:lejos?1:2
+  const nizE=5.2,verhE=H+.35
+  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+   const a=sA+(sB-sA)*i/cols,e=sA+(sB-sA)*(i+1)/cols
+   const y0=nizE+(verhE-nizE)*j/rows,y1=nizE+(verhE-nizE)*(j+1)/rows
+   if(e-a<.01)continue
+   const corners=[[a,y0],[e,y0],[e,y1],[a,y1]]
+   const colors=corners.map(([ss,yy])=>cvetEkrana((smesh.get(f)+ss-sA)/dlinaEkrana,(yy-nizE)/(verhE-nizE)))
+   b.face('solid',corners.map(([ss,yy])=>f.p(ss,yy,.18)),colors)
+  }
+  q.lamina(sA,L,H+.15,H+.55,.12,0x2a2428,'solid')
+ }
+
+ // Северо-западный скруглённый угол: синее стекло сотами, как раньше.
  const krug=F.filter(f=>{const p=f.p(f.L/2,0);return p[0]<41862&&p[2]<39819.8&&p[2]>39784&&(f.nx<-.05||f.nz<-.05)})
  for(const f of krug){
   const q=pincel(b,f),L=f.L
   q.lamina(0,L,BAJO,H-.1,.10,ARTUR_AZUL,'solid')
   if(!lejos&&L>1.2){
-   // Несколько смещённых шестиугольников; вдали остаётся одна синяя плоскость.
    const n=Math.max(1,Math.round(L/4.8)),peso=L/n
    const rows=detalle?2:1
    for(let r=0;r<rows;r++)for(let k=0;k<n;k++){
@@ -952,8 +1037,6 @@ function fachadaArtur(b,F,H,nivel,daleko){
     const cy=6.8+r*2.8
     const hex=[[-rx,0],[-rx/2,ry],[rx/2,ry],[rx,0],[rx/2,-ry],[-rx/2,-ry]]
     const inner=hex.map(([u,v])=>[cx+u*.78,cy+v*.78])
-    // Шестиугольник из двух четырёхугольников.
-    // Корректное разбиение: верх и низ через горизонтальную диагональ.
     const split=(pts,c,d)=>{
       const P=i=>f.p(pts[i][0],pts[i][1],d)
       b.face('solid',[P(0),P(1),P(2),P(3)].reverse(),c)
@@ -966,8 +1049,181 @@ function fachadaArtur(b,F,H,nivel,daleko){
  }
 }
 
+
+// ---------- ТЦ «Квазар», улица Естая, 81 (2010406190, OSM relation 10406190) ----------
+// Северная стена смотрит на улицу Естая. s идёт с востока на запад, то есть
+// слева направо для зрителя с улицы: слева арки и панель между ними, затем полосатый
+// козырёк, белый навес, бежевая башенка с окнами и справа вывеска «Квазар».
+const ALTO_KVAZAR=12.4,VOLNA_KVAZAR=1.7
+const KV_BEZH=0xc9b28f,KV_BEZH_T=0xb59c7a,KV_STEKLO=0x6f8286,KV_NIZ=0x4b595c,KV_ARKA=0x1d2223
+const KV_RAMA=0xd9d2c4,KV_BELY=0xe9e7df,KV_POLOSA=0xd2a24c,KV_TEMNY=0x3b332b,KV_DVER=0x6f8f9c,KV_JELS=0x2b2d2e
+const KV_VHOD=[41280.04,40354.72]
+
+function kvazar(b,id,ring,nivel){
+ const fuera=contorno(ring,FUERA),F=fachadas(fuera),H=ALTO_KVAZAR
+ letreros()
+ techo(b,fuera,H,0x8f918e)
+ for(const f of F){
+  const q=pincel(b,f)
+  q.lamina(0,f.L,BAJO,H,0,KV_BEZH,'solid')
+  q.lamina(0,f.L,BAJO,.55,.07,KV_BEZH_T,'solid')
+ }
+ fachadaKvazar(b,F,H,nivel,false)
+}
+
+function severKvazar(F){
+ return F.filter(f=>f.nz<-.9&&f.L>60)
+}
+
+function fachadaKvazar(b,F,H,nivel,daleko){
+ const detalle=nivel===2&&!daleko
+ const sever=severKvazar(F)
+ if(!sever.length)return
+ const f=sever[0],q=pincel(b,f),L=f.L,P=f.p
+ // Доли длины северной стены по кадрам 2021 года.
+ const X=t=>t*L
+ const arki=[0,X(.25)],polosa=[X(.25),X(.43)],bely=[X(.43),X(.66)],bashnya=[X(.66),X(.80)],znak=[X(.80),X(.985)]
+ const verh0=4.35
+ // Плавная волна парапета: подъём над башенкой и вывеской.
+ const coseno=t=>(1-Math.cos(Math.PI*Math.max(0,Math.min(1,t))))/2
+ const top=s=>{
+  const t=s/L
+  const v=t<=.73?coseno((t-.23)/.50):1-.78*coseno((t-.73)/.27)
+  return H+VOLNA_KVAZAR*v
+ }
+ const pasos=detalle?24:12
+ const nodos=new Set([0,L,X(.01),X(.23),X(.99),...arki,...polosa,...bely,...bashnya,...znak,bashnya[0]-.2,bashnya[1]+.2])
+ for(let k=0;k<=pasos;k++)nodos.add(X(.23+.77*k/pasos))
+ const cortes=[...nodos].sort((a,e)=>a-e)
+ const polos=(a,e)=>cortes.filter(s=>s>a+.001&&s<e-.001)
+ const tira=(a,e,y0,y1,d,c)=>{
+  const ss=[a,...polos(a,e),e]
+  for(let k=0;k<ss.length-1;k++){
+   const u=ss[k],v=ss[k+1]
+   if(v-u<.005)continue
+   const A=typeof y0==='function'?y0(u):y0,B=typeof y0==='function'?y0(v):y0
+   const C=typeof y1==='function'?y1(v):y1,D=typeof y1==='function'?y1(u):y1
+   b.face('solid',[P(u,A,d),P(v,B,d),P(v,C,d),P(u,D,d)],c)
+  }
+ }
+ const nizParapeta=s=>top(s)-1.0
+ // Верхний ярус: серо-голубое стекло с двумя мягкими тонами отражения.
+ const steklo=(a,e)=>{
+  if(e-a<1)return
+  const medio=s=>verh0+(nizParapeta(s)-verh0)*.48
+  tira(a,e,verh0,medio,.09,KV_STEKLO)
+  tira(a,e,medio,s=>verh0+(nizParapeta(s)-verh0)*.70,.09,KV_STEKLO)
+  // Светлая верхняя полоса остаётся одинаковой на всех уровнях.
+  tira(a,e,s=>verh0+(nizParapeta(s)-verh0)*.70,nizParapeta,.115,0x819397)
+  if(detalle){
+   const n=Math.max(1,Math.round((e-a)/3.2))
+   for(let k=1;k<n;k++){const s=a+(e-a)*k/n;q.lamina(s-.045,s+.045,verh0,nizParapeta(s),.15,0x92968b,'solid')}
+   q.lamina(a,e,8.15,8.24,.15,0x92968b,'solid')
+  }
+ }
+ steklo(polosa[0],bashnya[0]-.2)
+ steklo(bashnya[1]+.2,X(.99))
+
+ // Левая часть: бежевая облицовка и небольшие окна над арками.
+ tira(0,polosa[0],0,nizParapeta,.10,KV_BEZH)
+ const aw=arki[1]-arki[0],A=t=>arki[0]+aw*t
+ const okno=(c,w,y0,y1)=>{
+  if(!daleko)q.lamina(c-w/2-.10,c+w/2+.10,y0-.10,y1+.10,.16,KV_BEZH_T,'solid')
+  q.lamina(c-w/2,c+w/2,y0,y1,.22,KV_STEKLO,'solid')
+ }
+ okno(A(.165),aw*.15,5.65,8.35)
+ okno(A(.815),aw*.15,5.65,8.35)
+ // Пилястры и две гладкие многоугольные арки.
+ const arka=(a,e)=>{
+  const w=e-a,c=(a+e)/2,spring=3.05,rise=1.95
+  const n=detalle?14:daleko?8:10
+  for(let k=0;k<n;k++){
+   const t0=Math.PI-Math.PI*k/n,t1=Math.PI-Math.PI*(k+1)/n
+   const u=k===0?a:c+w/2*Math.cos(t0),v=k===n-1?e:c+w/2*Math.cos(t1)
+   const yu=spring+rise*Math.sin(t0),yv=spring+rise*Math.sin(t1)
+   b.face('solid',[P(u,0,.18),P(v,0,.18),P(v,yv,.18),P(u,yu,.18)],KV_ARKA)
+  }
+ }
+ arka(A(.04),A(.29))
+ arka(A(.69),A(.94))
+ q.lamina(A(.405),A(.575),0,8.35,.18,KV_JELS,'solid')
+ for(const [a,e] of [[A(.005),A(.04)],[A(.29),A(.405)],[A(.575),A(.69)],[A(.94),A(.995)]]){
+  if(daleko)q.lamina(a,e,0,5.25,.16,KV_BEZH_T,'solid')
+  else q.pieza(a,e,0,5.25,.10,.38,KV_BEZH,'solid')
+ }
+
+ // Башенка: бежевая, два ряда по три узких окна.
+ tira(bashnya[0],bashnya[1],verh0-.1,nizParapeta,.06,KV_BEZH)
+ {
+  const w=bashnya[1]-bashnya[0],cols=3,ow=w*.15
+  for(let k=0;k<cols;k++){
+   const c=bashnya[0]+w*(k+.5)/cols
+   for(const [y0,y1] of [[5.55,7.65],[8.65,10.85]]){
+    q.lamina(c-ow/2-.08,c+ow/2+.08,y0-.08,y1+.08,.11,KV_RAMA,'solid')
+    q.lamina(c-ow/2,c+ow/2,y0,y1,.16,KV_STEKLO,'solid')
+   }
+  }
+ }
+
+ // Волнистый парапет объёмом: лицо, верх, задняя сторона и торцы.
+ tira(0,L,nizParapeta,top,.26,0xd2bd9c)
+ for(let k=0;k<cortes.length-1;k++){
+  const u=cortes[k],v=cortes[k+1]
+  if(v-u<.005)continue
+  b.face('solid',[P(u,top(u),.26),P(v,top(v),.26),P(v,top(v),-.35),P(u,top(u),-.35)],KV_BEZH_T)
+  b.face('solid',[P(v,H,-.35),P(u,H,-.35),P(u,top(u),-.35),P(v,top(v),-.35)],KV_BEZH)
+ }
+ b.face('solid',[P(0,H,-.35),P(0,H,.26),P(0,top(0),.26),P(0,top(0),-.35)],KV_BEZH_T)
+ b.face('solid',[P(L,H,.26),P(L,H,-.35),P(L,top(L),-.35),P(L,top(L),.26)],KV_BEZH_T)
+
+ // Вход напротив точки доступа: светлая рама и стеклянные створки.
+ const sv=Math.max(0,Math.min(L,f.s(KV_VHOD[0],KV_VHOD[1])))
+ const d0=sv-1.7,d1=sv+1.7
+ // Нижний ярус: витрины, разделённые входом.
+ for(const [a,e] of [[polosa[0],d0-.18],[d1+.18,X(.99)]]){
+  q.lamina(a,e,.55,4.05,.08,KV_NIZ,'solid')
+  if(detalle){
+   const n=Math.max(1,Math.round((e-a)/3.0))
+   for(let k=1;k<n;k++){const s=a+(e-a)*k/n;q.lamina(s-.04,s+.04,.55,4.05,.12,0x778380,'solid')}
+  }
+ }
+ q.lamina(d0-.18,d1+.18,.0,3.55,.16,KV_RAMA,'solid')
+ q.lamina(d0,d1,.05,3.35,.22,KV_DVER,'solid')
+ q.lamina(sv-.06,sv+.06,.05,3.35,.27,KV_RAMA,'solid')
+
+ // Полосатый козырёк над витриной: толстый цельный объём с полосами.
+ {
+  const [a,e]=polosa,dep=3.0,y0=3.55,y1=5.15
+  q.pieza(a,e,y0,y1,.05,dep,KV_POLOSA,'solid',true)
+  const n=Math.max(2,Math.round((e-a)/1.9))
+  for(let k=0;k<n;k+=2){
+   const s0=a+(e-a)*k/n,s1=a+(e-a)*(k+1)/n
+   q.lamina(s0,s1,y0+.16,y1-.16,dep+.045,KV_TEMNY,'solid')
+   b.face('solid',[P(s0,y1+.025,dep),P(s1,y1+.025,dep),P(s1,y1+.025,.05),P(s0,y1+.025,.05)],KV_TEMNY)
+  }
+  if(!daleko)for(const s of [a+.3,e-.3])q.pieza(s-.19,s+.19,.0,y0+.05,dep-.48,dep-.10,0x6b4933,'solid')
+ }
+ // Белый навес над входом.
+ {
+  const [a,e]=bely,dep=2.6
+  q.pieza(a,e,3.45,4.05,.05,dep,KV_BELY,'solid',true)
+  q.lamina(a,e,3.25,3.45,dep-.06,0xd5d3cb,'solid')
+  if(detalle)for(const s of [a+.4,d0-.8,d1+.8,e-.4])q.pieza(s-.08,s+.08,.0,3.5,dep-.4,dep-.24,0x8d8a82,'solid')
+ }
+ // Небольшой козырёк справа от вывески.
+ q.pieza(znak[1]-5.3,znak[1]-.3,3.6,4.55,.05,1.8,0x7a5236,'solid',true)
+
+ // Вывеска «Квазар» со звёздами, на стекле справа.
+ {
+  const [a,e]=znak
+  const w=e-a-1.0,h=w*ATLAS.kvazar[3]/ATLAS.kvazar[2]
+  const c=(a+e)/2
+  q.letrero(c-w/2,c+w/2,5.25,5.25+h,.23,ATLAS.kvazar)
+ }
+}
+
 export function dibujarCentro(b,id,ring,nivel){
- const modelo={azul,bronce,batyr,greenwich,tulpar,artur}[FACHADA[id]]
+ const modelo={azul,bronce,batyr,greenwich,tulpar,artur,kvazar}[FACHADA[id]]
  if(!modelo||ring.length<3)return false
  modelo(b,id,ring,nivel)
  return true
@@ -976,7 +1232,7 @@ export function dibujarCentro(b,id,ring,nivel){
 // Средний и дальний вид: стены цвета главного фасада, крыша и одна вывеска.
 export function dibujarCentroLejos(b,id,ring,nivel){
  if(!centroPropio(id)||ring.length<3||nivel>=2)return false
- if(id===BATYR||id===GREENWICH||id===TULPAR||id===ARTUR)return lejosMall(b,id,ring)
+ if(id===BATYR||id===GREENWICH||id===TULPAR||id===ARTUR||id===KVAZAR)return lejosMall(b,id,ring)
  const bronce=id===TSUM,H=bronce?18.4:16.4,color=bronce?0x5e4636:0x27509a
  const cont=contorno(ring,FUERA),F=fachadas(cont)
  techo(b,cont,H,bronce?0x7d8083:0x85898c)
@@ -994,13 +1250,14 @@ export function dibujarCentroLejos(b,id,ring,nivel){
 
 // Батыр молл и Greenwich вдали: стены цвета фасада и крупные надписи на западной стороне (к пруду).
 function lejosMall(b,id,ring){
- const batyr=id===BATYR,H=batyr?ALTO_BATYR:id===TULPAR?ALTO_TULPAR:id===ARTUR?ALTO_ARTUR:ALTO_GREEN
+ const batyr=id===BATYR,H=batyr?ALTO_BATYR:id===TULPAR?ALTO_TULPAR:id===ARTUR?ALTO_ARTUR:id===KVAZAR?ALTO_KVAZAR:ALTO_GREEN
  const cont=contorno(ring,FUERA),F=fachadas(cont)
  letreros()
  techo(b,cont,H,0x8d9094)
- for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,batyr?ROJO:id===TULPAR?TULPAR_GRIS:id===ARTUR?ARTUR_GRIS:VERDE,'solid')
+ for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,batyr?ROJO:id===TULPAR?TULPAR_GRIS:id===ARTUR?ARTUR_GRIS:id===KVAZAR?KV_BEZH:VERDE,'solid')
  if(batyr)zapadBatyr(b,F,H,0,true)
  else if(id===ARTUR)fachadaArtur(b,F,H,0,true)
+ else if(id===KVAZAR)fachadaKvazar(b,F,H,0,true)
  else if(id===GREENWICH){
   const oeste=hacia(F,-1,0)
   if(oeste)fachadaGreenwich(b,oeste,H,0,true)
