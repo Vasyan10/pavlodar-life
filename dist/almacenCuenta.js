@@ -162,6 +162,28 @@ export function guardarPartida(clave,valor,almacen=almacenDefecto()){
  return r
 }
 
+// Marcas independientes por cuenta para el saldo inicial y el primer encargo.
+const TIPOS_INICIO=['saldo','respaldo','mision']
+const claveInicio=(tipo,id)=>'pavlodar.inicio.'+tipo+'.v1.'+encodeURIComponent(id)
+export function leerInicioCuenta(tipo,conPermiso=false,almacen=almacenDefecto()){
+ if(!TIPOS_INICIO.includes(tipo)||congelado||modo!=='cuenta'||!cuentaActivaId||!almacen)return {bloqueado:true,valor:null,puede:false}
+ try{
+  return {bloqueado:false,valor:almacen.getItem(claveInicio(tipo,cuentaActivaId)),puede:conPermiso?(!controlEscritura||controlEscritura()):true}
+ }catch{return {bloqueado:true,valor:null,puede:false}}
+}
+export function guardarInicioCuenta(tipo,valor,almacen=almacenDefecto()){
+ if(!TIPOS_INICIO.includes(tipo)||congelado||modo!=='cuenta'||!cuentaActivaId||!almacen)return {ok:false,codigo:'bloqueado'}
+ if(controlEscritura&&!controlEscritura())return {ok:false,codigo:'otra_pestana'}
+ try{
+  almacen.setItem(claveInicio(tipo,cuentaActivaId),String(valor))
+  return {ok:true}
+ }catch(e){
+  const codigo=clasificarErrorAlmacen(e)
+  notificarErrorAlmacen(codigo)
+  return {ok:false,codigo}
+ }
+}
+
 export function detectarLegado(almacen=almacenDefecto()){
  if(!almacen)return {hay:false,claves:[]}
  try{
