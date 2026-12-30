@@ -15,6 +15,7 @@
 import {Economia} from './economia.js'
 import {Empresas} from './empresas.js'
 import {Admin} from './admin.js'
+import {golosAkim} from './adminAkim.js'
 import {capacidadVehiculo} from './asientos.js'
 import {crearAutosPropios,limpiarAps,limpiarAs} from './autosPropios.js'
 export {capacidadVehiculo}
@@ -362,6 +363,10 @@ export class Mesa{
   if(!j.nombre)return true
   if(m.t==='dueno'){this.encolarDueno(j,m);return true}
   if(m.t==='admin')return this.admin.recibir(j,m,todos)
+  if(m.t==='akim'){
+   this.encolarAsync(async()=>{this.mandar(j,JSON.stringify(await golosAkim(this,j,m,todos)))})
+   return true
+  }
   if(this.economia.esMensaje(m.t)){this.encolarAsync(async()=>{await this.economia.manejar(j,m,(d,txt)=>this.mandar(d,txt));if(!j.expulsado)this.guardar(j)});return true}
   if(this.empresas.esMensaje(m.t)){this.encolarAsync(()=>this.empresas.manejar(j,m,todos,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w)));return true}
   if(m.t==='voz')return this.voz(j,m,todos)

@@ -3,6 +3,7 @@
 import {idioma} from './idioma.js'
 import {registrarSeccionAdmin,seccionAdmin,alRegistrarSeccion} from './adminApi.js'
 import './adminSecciones.js'
+import {akimVoto} from './akimVoto.js'
 import {prinyatAjustes,primenitUvedomleniya} from './adminAjustes.js'
 import {iconoAdmin} from './adminIconos.js'
 
@@ -28,6 +29,7 @@ function el(tag,cls,texto){
 function dinero(n){return new Intl.NumberFormat(idioma==='en'?'en-US':'ru-RU').format(n)+' ₸'}
 
 export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCuenta}){
+ try{akimVoto(red)}catch{}
  let expulsado=null
  const estilo=document.createElement('style')
  estilo.textContent=`

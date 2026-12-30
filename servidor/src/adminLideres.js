@@ -174,3 +174,11 @@ export async function manejarLideres(admin,j,m,todos){
 }
 
 export const OPS_LIDERES=new Set(['lideres_estado','lideres_aprobacion','lideres_aprobar','lideres_nombrar','lideres_quitar'])
+
+import {registrarAccionAdmin} from './adminRegistro.js'
+for(const op of OPS_LIDERES){
+ registrarAccionAdmin(op, async ctx=>{
+  const r=await manejarLideres(ctx.admin,ctx.j,ctx.m,ctx.todos)
+  return r||{ok:false,codigo:'accion_invalida'}
+ })
+}
