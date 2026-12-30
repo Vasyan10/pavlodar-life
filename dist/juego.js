@@ -62,6 +62,8 @@ import {createRides,updateRides,pilotos,pintarPilotos,pose as posePiloto} from '
 import {crearRestos} from './restosChoque.js'
 import {actor as p,vehiculoAccion,ocupado,step,reset,blocked,enter} from './control.js'
 import {misiones} from './misiones.js'
+import {inicioHabilitado} from './inicio.js'
+import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
 import {trabajos} from './trabajos.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {COMIDAS,taller} from './economia.js'
@@ -630,7 +632,12 @@ const malos=enemigos({T,scene,p,altura,salud:jugadorSalud,despejado,objetivoY,
 p.movilidad.armados=malos.lista
 const ley=policia({T,scene,p,altura,say,hud:$('#hud'),salud:jugadorSalud,enemigos:malos,ruidos,
  despejado,accesible,alCapturar:()=>{mision.fallar(tr('Te capturaron'));camello.fallar();volver()},armado:()=>jugador.estado.arma>0})
-const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id)})
+const inicioActivo=inicioHabilitado({pavlodar:esPavlodar,prueba:opciones.has('prueba'),modo:estadoCuentaInicial().modo})
+if(inicioActivo){
+ const saldoInicial=arsenal.darSaldoInicial()
+ if(saldoInicial.ok&&saldoInicial.cambiado)addEventListener('juego-listo',()=>say(tr('Saldo inicial: {plata}',{plata:pesos(saldoInicial.plata)})),{once:true})
+}
+const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id),inicio:inicioActivo})
 let centro=null
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa,buscado:()=>ley.estrellas,
  soloCentro:esPavlodar?SOLO_CENTRO:null,alTerminar:()=>centro?.liberarAuto()})
@@ -1233,6 +1240,7 @@ function objetivoRutaActual(){
   const clave=mision.puntos().find(q=>q.clave)
   if(clave)return {x:clave.x,z:clave.z,nombre:clave.nombre,color:'#7c3aed',fuente:'mision'}
  }
+ if(!navegacion?.marca){const rutaInicial=mision.rutaInicial?.();if(rutaInicial)return rutaInicial}
  return null
 }
 
