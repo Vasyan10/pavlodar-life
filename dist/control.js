@@ -141,6 +141,8 @@ export function enter(piso,alTomar){
  if(piso?.enBus&&!piso.enCabina)return 'Baja en la próxima estación, o ve hasta la cabina para manejar'
  c=vehiculoAccion(piso)
  if(!c)return 'Acércate a un vehículo'
+ // NPC-такси: посадка только пассажиром, без требования водительских прав.
+ if(c.taxiNpc&&globalThis.__taxiNpc?.abordar?.())return ''
  const restriccion=restriccionVehiculo(c)
  if(restriccion)return restriccion
  if(c.avion){c.subir();return ''}

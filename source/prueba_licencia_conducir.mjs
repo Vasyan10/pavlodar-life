@@ -33,7 +33,8 @@ const ctx=vm.createContext({
  actor,cars,traffic,rides,...{cos:Math.cos,sin:Math.sin,abs:Math.abs,hypot:Math.hypot,min:Math.min,max:Math.max},
  clip:(x,a,b)=>Math.min(b,Math.max(a,x)),blocked:()=>false,ubicarAuto(){},poseRide(){},detenerGolpe(){},soltar(){},
 })
-new vm.Script(fuente+'\nthis.api={enter,configurarAccesoVehiculo};').runInContext(ctx)
+ctx.enlaceTaxi=globalThis;
+new vm.Script("Object.defineProperty(globalThis,'__taxiNpc',{get(){return enlaceTaxi.__taxiNpc}});"+String.fromCharCode(10)+fuente+'\nthis.api={enter,configurarAccesoVehiculo};').runInContext(ctx)
 const {enter,configurarAccesoVehiculo}=ctx.api
 
 let licencia=false,robos=0
@@ -49,6 +50,7 @@ const configurar=({pavlodar=true,prueba=false,modo='cuenta'}={})=>{
  const inicioActivo=inicioHabilitado({pavlodar,prueba,modo})
  configurarAccesoVehiculo(inicioActivo?crearAccesoVehiculo({tieneLicencia:()=>licencia||tieneLicencia({requerida:inicioActivo}),p:actor}):null)
 }
+globalThis.__taxiNpc={}
 configurar()
 
 // Обычная машина, мотоцикл, маршрутный транспорт и угон из потока.
@@ -84,6 +86,25 @@ for(const [nombre,lista,extra] of [
  assert.equal(enter(null,tomar),'',nombre+' выход')
  assert.equal(actor.seat,null,nombre)
 }
+
+// Пока NPC-такси нет в игре, показываем подсказку о велосипеде.
+limpiar();delete globalThis.__taxiNpc;mundo(cars)
+const sinTaxi=enter({},tomar)
+assert.ok(sinTaxi.includes('Sin licencia puedes repartir en bicicleta: '),sinTaxi)
+assert.ok(!sinTaxi.includes('Puedes llegar en taxi'),sinTaxi)
+assert.ok(esAvisoConducir(sinTaxi))
+assert.equal(actor.seat,null)
+
+// Пассажир NPC-такси садится без прав; обычный вход за руль этого такси закрыт.
+limpiar()
+const taxiEspera=mundo(cars,{deTrabajo:'taxiNpc',taxiNpc:true,pasajeroNpc:false,taxi:true})
+assert.ok(enter({},tomar).includes('Para conducir necesitas licencia'))
+assert.equal(actor.seat,null)
+globalThis.__taxiNpc={abordar(){taxiEspera.pasajeroNpc=true;actor.seat=taxiEspera;return true}}
+assert.equal(enter({},tomar),'')
+assert.equal(actor.seat,taxiEspera)
+assert.equal(robos,0)
+assert.equal(crearAccesoVehiculo({tieneLicencia:()=>false,p:actor})(taxiEspera),'')
 
 // Без прав доступны велосипеды, включая велосипед из потока, и учебная машина.
 for(const [nombre,lista,extra] of [
@@ -134,7 +155,7 @@ assert.ok([
 " if(e.code==='KeyF'&&!e.isComposing){\n  const t=e.composedPath?.()[0]||e.target\n  const campo=t?.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(t?.tagName)||t?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=\"false\"]),[role=\"textbox\"]')\n  if(!campo)use()",
 ].some(forma=>juego.includes(forma)),'Клавиша взаимодействия должна вызывать use()')
 assert.ok(juego.includes('usar:use,'))
-assert.ok(juego.includes('if(inicioActivo)configurarAccesoVehiculo(crearAccesoVehiculo({tieneLicencia:()=>escuela.tieneLicencia()}))'))
+assert.ok(juego.includes('if(inicioActivo)configurarAccesoVehiculo(crearAccesoVehiculo({tieneLicencia:()=>escuela.tieneLicencia(),p}))'))
 
 for(const f of ['ruso','kazajo','ingles']){
  const d=(await import('../dist/'+f+'.js')).default

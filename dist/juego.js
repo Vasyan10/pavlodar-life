@@ -661,7 +661,7 @@ escuela=autoescuela({T,scene,p,altura,say,hud:$('#hud'),gente,liberar:()=>raton?
   if(destino){p.x=destino.x;p.z=destino.z;p.a=1.5708}
   jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
  }})
-if(inicioActivo)configurarAccesoVehiculo(crearAccesoVehiculo({tieneLicencia:()=>escuela.tieneLicencia()}))
+if(inicioActivo)configurarAccesoVehiculo(crearAccesoVehiculo({tieneLicencia:()=>escuela.tieneLicencia(),p}))
 centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parqueo,camello,ubicarAuto,puntoMini,activo:esPavlodar,tieneLicencia:()=>escuela.tieneLicencia(),soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
  if(p.seat===q){
