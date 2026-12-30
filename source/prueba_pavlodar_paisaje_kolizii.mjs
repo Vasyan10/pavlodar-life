@@ -153,6 +153,11 @@ console.log('OK kolizii: поворот коллизий совпадает с �
     count.memorial++
    }
   }
+  for(const {id,datos} of groups){
+   for(const a of datos.gorsadAttrakciony||[])assert.ok(a.type==='carousel'?hit(a.x,a.z,.01):hit(a.x+5.2,a.z+3.5,.01),id+': нет коллизии аттракциона')
+   for(const f of datos.gorsadOgrada||[])assert.ok(hit(f.x,f.z,.01),id+': нет коллизии ограды Горсада')
+   for(const [x,z] of datos.konstKlumby||[])assert.ok(hit(x,z,.01),id+': нет коллизии клумбы Сквера Конституции')
+  }
   // Отдельное дерево может стоять внутри клумбы; подавляющее большинство стволов и фонарей обходятся вплотную.
   for(const kind of ['tree','lamp']){
    const [free,total]=freeCounts[kind]
@@ -164,7 +169,7 @@ console.log('OK kolizii: поворот коллизий совпадает с �
 
   // Центры пешеходных дорожек парков должны оставаться проходимыми.
   let pathTotal=0,pathBlocked=0
-  for(const file of ['osm-centralnyy-skver.geojson','osm-park-pobedy.geojson']){
+  for(const file of ['osm-centralnyy-skver.geojson','osm-park-pobedy.geojson','osm-gorsad.geojson','osm-konst.geojson']){
    const geo=JSON.parse(readFileSync(new URL('../map-source/'+file,import.meta.url),'utf8'))
    const man=leer('pavlodar/manifest.json'),P=man.projection
    const xz=([lon,lat])=>[P.offset_x+(lon-P.origin_lon)*P.meters_per_degree_lon,P.offset_z-(lat-P.origin_lat)*P.meters_per_degree_lat]
@@ -175,6 +180,17 @@ console.log('OK kolizii: поворот коллизий совпадает с �
      const a=pts[i-1],b=pts[i],l=Math.hypot(b[0]-a[0],b[1]-a[1])
      for(let t=0;t<=l;t+=1){
       const k=l?t/l:0,x=a[0]+(b[0]-a[0])*k,z=a[1]+(b[1]-a[1])*k
+      // Для новых парков проверяем дорожки внутри их границ.
+      const pid={'osm-gorsad.geojson':57944007,'osm-konst.geojson':58109006}[file]
+      if(pid){
+       const poly=geo.features.find(q=>q.properties.osm_type==='way'&&q.properties.osm_id===pid).geometry.coordinates[0].map(xz)
+       let inside=false
+       for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+        const [xi,zi]=poly[i],[xj,zj]=poly[j]
+        if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside
+       }
+       if(!inside)continue
+      }
       pathTotal++
       if(hit(x,z,.28))pathBlocked++
      }

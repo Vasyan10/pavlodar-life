@@ -528,6 +528,13 @@ function construirEnGrupo(datos,d,n,g){
   q.esPobeda=true
   parki.push(q)
  }
+ for(const prefix of ['gorsad','konst']){
+  if(!Object.keys(datos).some(k=>k.startsWith(prefix)&&datos[k]?.length))continue
+  const q={skverPokrov:[]}
+  for(const k of ['Pokrov','Derevya','Fonari','Skameyki'])if(datos[prefix+k])q['skver'+k]=datos[prefix+k]
+  q.esPobeda=true;q.nuevoPark=prefix
+  parki.push(q)
+ }
  for(const park of parki){
   const pokrov=park.skverPokrov
   let ax=Infinity,az=Infinity,bx=-Infinity,bz=-Infinity
@@ -636,7 +643,7 @@ function construirEnGrupo(datos,d,n,g){
    mesh.position.set(ox,0,oz)
    mesh.receiveShadow=n>0
    mesh.matrixAutoUpdate=false;mesh.updateMatrix()
-   mesh.name=park.esPobeda?(kind?'pobeda-ploshchad':'pobeda-gazon'):(kind?'skver-ploshchad':'skver-gazon')
+   mesh.name=park.nuevoPark?park.nuevoPark+'-gazon':park.esPobeda?(kind?'pobeda-ploshchad':'pobeda-gazon'):(kind?'skver-ploshchad':'skver-gazon')
    mesh.userData.esPaisaje=true
    g.add(mesh)
   })
@@ -660,6 +667,17 @@ function construirEnGrupo(datos,d,n,g){
    }else if(tipo===1){
     bTronco.push(mat4(x,y+h*.25,z,.40,h*.50,.40))
     bAlamo.push(mat4(x,y+h*.60,z,h*.30,h*.80,h*.30,x+z))
+   }else if(park.nuevoPark&&tipo===4){
+    bTronco.push(mat4(x,y+h*.25,z,.38,h*.50,.38))
+    bPobelka.push(mat4(x,y+.55,z,.43,1.1,.43))
+    const rad=h*.56
+    bCopa0.push(mat4(x,y+h*.62,z,rad,rad*.76,rad,x*.5))
+   }else if(park.nuevoPark&&tipo===5){
+    bTronco.push(mat4(x,y+h*.15,z,.34,h*.30,.34))
+    bPobelka.push(mat4(x,y+.55,z,.40,1.1,.40))
+    bHvoya.push(mat4(x,y+h*.36,z,h*.38,h*.42,h*.38))
+    bHvoya.push(mat4(x,y+h*.62,z,h*.29,h*.40,h*.29))
+    bHvoya.push(mat4(x,y+h*.86,z,h*.18,h*.34,h*.18))
    }else if(park.esPobeda&&tipo===3){
     bPobelka.push(mat4(x,y+h*.30,z,.34,h*.60,.34))
     krugloe(x,z,.17)
@@ -902,6 +920,78 @@ function construirEnGrupo(datos,d,n,g){
   }
  }
 
+ // 12. Горсад: колесо обозрения, карусель и ограды; Сквер Конституции: вытянутые клумбы.
+ {
+  const grupos=new Map()
+  const colores={pink:0xe5a6b4,blue:0x65b8d8,green:0x267b65,steel:0x315c9e,yellow:0xe4c34e,red:0xb94c45,cream:0xe9dfc5,dark:0x34383b}
+  const usar=(color,forma,m)=>{const key=color+'|'+forma;if(!grupos.has(key))grupos.set(key,[]);grupos.get(key).push(m)}
+  const lado=(datos.gorsadAttrakciony||datos.gorsadOgrada||datos.konstKlumby)?trotuaryPobedy(d):[]
+  const ok=(x,z)=>libre(x,z,.4,.4)&&!naDorozhkeIgry(x,z,zony)&&!lado.some(q=>enPoligono(x,z,q))
+  const balk=(color,A,B,w=.16)=>{
+   const a=new T.Vector3(...A),b=new T.Vector3(...B),v=b.clone().sub(a),len=v.length()
+   if(len<.001)return
+   const q=new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.normalize())
+   usar(color,'box',new T.Matrix4().compose(a.clone().add(b).multiplyScalar(.5),q,new T.Vector3(w,len,w)))
+  }
+  for(const a of datos.gorsadAttrakciony||[]){
+   let valid=ok(a.x,a.z)
+   for(let k=0;k<12;k++){const t=k*Math.PI/6;if(!ok(a.x+Math.cos(t)*(a.rad-1),a.z+Math.sin(t)*(a.rad-1)))valid=false}
+   if(!valid)continue
+   const {x,z}=a,y=altura(x,z)
+   if(a.type==='wheel'){
+    const cy=y+10.5,rad=8.7,N=16
+    const ring=(k,side)=>[x+Math.cos(k*2*Math.PI/N)*rad,cy+Math.sin(k*2*Math.PI/N)*rad,z+side*1.3]
+    for(let k=0;k<N;k++){
+     for(const side of [-1,1]){balk('yellow',ring(k,side),ring(k+1,side),.18);balk('green',[x,cy,z+side*1.3],ring(k,side),.12)}
+     const p=ring(k,0)
+     usar(k%3===0?'green':k%3===1?'yellow':'red','box',mat4(p[0],p[1]-.85,p[2],1.05,1.15,1.1))
+    }
+    for(const side of [-1,1])for(const dir of [-1,1]){
+     const base=[x+dir*5.2,y,z+side*3.5]
+     balk('steel',[x,cy,z+side*1.5],base,.48)
+     krugloe(base[0],base[2],.38)
+    }
+    balk('dark',[x,cy,z-1.8],[x,cy,z+1.8],.8)
+    usar('cream','cyl',mat4(x,y+.2,z,8,.4,5))
+   }else if(a.type==='carousel'){
+    usar('cream','cyl',mat4(x,y+.25,z,6.4,.5,6.4))
+    usar('green','cyl',mat4(x,y+1.8,z,.65,3.4,.65))
+    usar('yellow','cyl',mat4(x,y+3.5,z,6.8,.3,6.8))
+    for(let k=0;k<8;k++){
+     const t=k*Math.PI/4,px=x+Math.cos(t)*2.6,pz=z+Math.sin(t)*2.6
+     balk('green',[x,y+3.4,z],[px,y+3.4,pz],.14)
+     usar(k%2?'blue':'red','box',mat4(px,y+1.4,pz,.65,.7,.75,-t))
+     balk('pink',[x+Math.cos(t)*3.2,y+3.6,z+Math.sin(t)*3.2],[x,y+4.4,z],.65)
+    }
+    krugloe(x,z,3.1)
+   }
+  }
+  for(const f of datos.gorsadOgrada||[]){
+   if(!ok(f.x1,f.z1)||!ok(f.x,f.z)||!ok(f.x2,f.z2))continue
+   const y1=altura(f.x1,f.z1),y2=altura(f.x2,f.z2)
+   balk(f.color,[f.x1,y1,f.z1],[f.x1,y1+1.25,f.z1],.10)
+   balk(f.color,[f.x1,y1+1.05,f.z1],[f.x2,y2+1.05,f.z2],.07)
+   balk(f.color,[f.x1,y1+.18,f.z1],[f.x2,y2+.18,f.z2],.06)
+   for(const t of [.25,.5,.75]){const x=f.x1+(f.x2-f.x1)*t,z=f.z1+(f.z2-f.z1)*t,y=y1+(y2-y1)*t;balk(f.color,[x,y+.15,z],[x,y+1.05+Math.sin(t*Math.PI)*.18,z],.045)}
+   const dx=f.x2-f.x1,dz=f.z2-f.z1,ry=Math.atan2(dx,dz)
+   const dlina=Math.hypot(dx,dz);tverdoe(f.x,f.z,.12,dlina,ry)
+  }
+  for(const [x,z,ang] of datos.konstKlumby||[]){
+   const c=Math.cos(ang),s=Math.sin(ang)
+   if(![-1.5,0,1.5].every(u=>[-.5,.5].every(v=>ok(x+c*u+s*v,z-s*u+c*v)))||cercaArbol(x,z,1.2,arbolesBase))continue
+   const y=altura(x,z)
+   usar('cream','box',mat4(x,y+.12,z,3.2,.24,1.3,ang))
+   bTierra.push(mat4(x,y+.25,z,3.0,.04,1.1,ang))
+   for(const u of [-1,0,1])bFlor[u===0?1:2].push(mat4(x+c*u,y+.35,z-s*u,.65,.27,.65,ang))
+   tverdoe(x,z,3.2,1.3,ang)
+  }
+  for(const [key,list] of grupos){
+   const [color,forma]=key.split('|'),mk='gorsad_'+color
+   R.mat[mk]??=new T.MeshLambertMaterial({color:colores[color]})
+   crearInst(R.geo[forma],R.mat[mk],list,fino,n>0,g)
+   g.children[g.children.length-1].name='gorsad-'+color
+  }
+ }
  crearInst(R.geo.cyl,R.mat.hierro,bStolb,false,n>0,g)
  crearInst(R.geo.esfera,R.mat.shar,bShar,false,false,g)
  crearInst(R.geo.box,R.mat.hierro,bArka,false,n>0,g)

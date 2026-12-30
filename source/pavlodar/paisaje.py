@@ -1104,6 +1104,339 @@ def stroit_park_pobedy(proj: dict, map_source: Path) -> dict[str, dict]:
     return celdas
 
 
+def stroit_yuzhnye_parki(proj: dict, map_source: Path, prefix: str, pid: int) -> dict[str, dict]:
+    """Горсад и Сквер Конституции. Дорожки рисует игра; расстановка деревьев приблизительная."""
+    from collections import defaultdict
+
+    def to_xz(c):
+        return (proj["offset_x"] + (c[0] - proj["origin_lon"]) * proj["meters_per_degree_lon"],
+                proj["offset_z"] - (c[1] - proj["origin_lat"]) * proj["meters_per_degree_lat"])
+
+    geo = json.loads((map_source / f"osm-{prefix}.geojson").read_text(encoding="utf-8"))
+
+    def coords(f):
+        g = f["geometry"]
+        if g["type"] == "Point":
+            return [to_xz(g["coordinates"])]
+        return [to_xz(c) for c in (g["coordinates"][0] if g["type"] == "Polygon" else g["coordinates"])]
+
+    feats = geo["features"]
+    park = coords(next(f for f in feats if f["properties"]["osm_id"] == pid and f["properties"]["osm_type"] == "way"))
+    xs, zs = [p[0] for p in park], [p[1] for p in park]
+    xmin, xmax, zmin, zmax = min(xs), max(xs), min(zs), max(zs)
+
+    # Индекс препятствий: сегменты с полушириной и замкнутые многоугольники.
+    SH = 16.0
+    buckets = defaultdict(list)
+
+    def add_obs(pts, width=None):
+        if len(pts) < 2:
+            return
+        m = (width or 0) + 1.0
+        ax, bx = min(p[0] for p in pts) - m, max(p[0] for p in pts) + m
+        az, bz = min(p[1] for p in pts) - m, max(p[1] for p in pts) + m
+        if bx < xmin - 20 or ax > xmax + 20 or bz < zmin - 20 or az > zmax + 20:
+            return
+        ob = (pts, width, ax, az, bx, bz)
+        for i in range(math.floor(ax / SH), math.floor(bx / SH) + 1):
+            for j in range(math.floor(az / SH), math.floor(bz / SH) + 1):
+                buckets[i, j].append(ob)
+
+    def add_line(pts, width):
+        for a, b in zip(pts, pts[1:]):
+            add_obs([a, b], width)
+
+    def add_poly(pts):
+        if len(pts) >= 3:
+            add_obs(pts, None)
+            ring = list(pts) if pts[0] == pts[-1] else list(pts) + [pts[0]]
+            add_line(ring, 0.0)
+
+    def blocked(x, z, m=0.0):
+        # Запросы с большим радиусом разбиваются на несколько точек в caller.
+        seen = set()
+        for i in range(math.floor((x-m) / SH), math.floor((x+m) / SH) + 1):
+            for j in range(math.floor((z-m) / SH), math.floor((z+m) / SH) + 1):
+                for ob in buckets.get((i, j), ()):
+                    k = id(ob)
+                    if k in seen:
+                        continue
+                    seen.add(k)
+                    pts, w, ax, az, bx, bz = ob
+                    if x < ax-m or x > bx+m or z < az-m or z > bz+m:
+                        continue
+                    if w is None:
+                        if en_poligono(x, z, pts):
+                            return True
+                    elif dist_seg(x, z, pts[0][0], pts[0][1], pts[1][0], pts[1][1]) < w + m or (
+                            m == 0 and w == 0 and dist_seg(x, z, pts[0][0], pts[0][1], pts[1][0], pts[1][1]) < .01):
+                        return True
+        return False
+
+    foot = []
+    reserved = []
+    for f in feats:
+        pr = f["properties"]
+        if pr["osm_id"] == pid and pr["osm_type"] == "way":
+            continue
+        pts = coords(f)
+        typ = f["geometry"]["type"]
+        if typ == "Point":
+            if any(k in pr for k in ("attraction", "historic", "playground")):
+                reserved.append((pts[0][0], pts[0][1], 7.0 if pr.get("attraction") else 4.0, pr))
+            continue
+        if pr.get("exclude") or pr.get("building") or pr.get("amenity") in ("parking", "fountain") or \
+                pr.get("landuse") == "construction" or pr.get("leisure") in ("pitch", "playground", "fitness_station"):
+            if typ == "Polygon":
+                add_poly(pts)
+        h = pr.get("highway")
+        if h:
+            pedestrian = h in ("footway", "path", "pedestrian", "steps", "cycleway")
+            w = 2.0 if pedestrian else 7.0
+            if prefix == "konst" and pedestrian and pr.get("surface") in ("paving_stones", "sett"):
+                w = 3.5
+            if h == "raceway":
+                w = 3.0
+            if typ == "Polygon":
+                add_poly(pts)
+            else:
+                add_line(pts, w)
+            if pedestrian:
+                foot.append((pr["osm_id"], pts, w))
+
+    game_trees = []
+    for ci in range(math.floor((xmin-30)/256+.5), math.floor((xmax+30)/256+.5)+1):
+        for cj in range(math.floor((zmin-30+115)/256+.5), math.floor((zmax+30+115)/256+.5)+1):
+            pth = RAIZ / "dist" / "pavlodar" / f"{ci}_{cj}.bin"
+            if not pth.exists():
+                continue
+            with gzip.open(pth, "rb") as fh:
+                dd = json.loads(fh.read())
+            for v in dd[0]:
+                if len(v[3]) >= 2:
+                    add_line(v[3], v[0]/100 + .35)
+            for b in dd[1]:
+                add_poly([tuple(p) for p in b[3]])
+            for zn in dd[2]:
+                if zn[0] >= 3:
+                    add_poly([tuple(p) for p in zn[1]])
+            for line in dd[4] or []:
+                for a, b in zip(line, line[1:]):
+                    dx, dz = b[0]-a[0], b[1]-a[1]
+                    le = math.hypot(dx, dz)
+                    if le < .02:
+                        continue
+                    nx, nz = -dz/le, dx/le
+                    add_poly([[a[0]-nx*.1, a[1]-nz*.1], [b[0]-nx*.1, b[1]-nz*.1],
+                              [b[0]+nx*2.7, b[1]+nz*2.7], [a[0]+nx*2.7, a[1]+nz*2.7]])
+            game_trees.extend((t[0], t[1]) for t in dd[3])
+
+    sender = RAIZ / "dist" / "senderosPavlodar.js"
+    if sender.exists():
+        raw = sender.read_text(encoding="utf-8")
+        data = json.loads(raw[raw.index("={")+1:].strip().rstrip(";"))
+        for lines in data.values():
+            for line in lines:
+                pts = line.get("pts", [])
+                if any(xmin-30 <= p[0] <= xmax+30 and zmin-30 <= p[1] <= zmax+30 for p in pts):
+                    w = float(line.get("w") or 4.0)/2
+                    add_line(pts, w)
+                    foot.append((0, pts, w))
+
+    def free(x, z, r=0.0):
+        if not en_poligono(x, z, park) or dist_borde_poligono(x, z, park) < max(.4, r):
+            return False
+        if r <= 2.5:
+            if blocked(x, z, r):
+                return False
+            return True
+        # Большие объекты: проверяем весь круг.
+        n = max(1, math.ceil(r/1.5))
+        for a in range(-n, n+1):
+            for b in range(-n, n+1):
+                dx, dz = a*r/n, b*r/n
+                if dx*dx + dz*dz > (r+.1)**2:
+                    continue
+                px, pz = x+dx, z+dz
+                if not en_poligono(px, pz, park) or blocked(px, pz, .8):
+                    return False
+        return True
+
+    celdas = {}
+
+    def add(k, x, z, v=None, extra=None):
+        x, z = r1(x), r1(z)
+        cid = f"{math.floor(x/256+.5)}_{math.floor((z+115)/256+.5)}"
+        val = v if isinstance(v, dict) else [x, z] + list(extra or [])
+        celdas.setdefault(cid, {}).setdefault(prefix+k, []).append(val)
+
+    occupied = []
+
+    def available(x, z, r):
+        return all(math.hypot(x-a, z-b) >= r+q for a, b, q in occupied)
+
+    def no_game_tree(x, z, r):
+        return all((x-a)**2 + (z-b)**2 >= r*r for a, b in game_trees)
+
+    rng = random.Random(pid)
+
+    # Главные аттракционы Горсада по точкам OSM; ближайшая свободная площадка, если точка занята.
+    if prefix == "gorsad":
+        for f in feats:
+            pr = f["properties"]
+            kind = {"big_wheel": "wheel", "carousel": "carousel"}.get(pr.get("attraction"))
+            if f["properties"]["osm_id"] == 7857166102:
+                kind = None
+            if not kind:
+                continue
+            ox, oz = coords(f)[0]
+            rad = 9.0 if kind == "wheel" else 4.5
+            choices = [(0.0, ox, oz)]
+            for rr in range(1, 19):
+                for k in range(16):
+                    a = k*math.pi/8
+                    choices.append((rr, ox+rr*math.cos(a), oz+rr*math.sin(a)))
+            placed = None
+            for _, x, z in choices:
+                if free(x, z, rad) and no_game_tree(x, z, rad) and available(x, z, rad):
+                    placed = (x, z)
+                    break
+            if placed is None:
+                print(f"{prefix}: нет места для {kind}, пропуск")
+                continue
+            x, z = placed
+            add("Attrakciony", x, z, {"x": r1(x), "z": r1(z), "type": kind, "osm": pr["osm_id"], "rad": rad})
+            occupied.append((x, z, rad+.5))
+            # Ограда с проходом с южной стороны.
+            color = "pink" if kind == "wheel" else "blue"
+            fr = rad
+            N = 24 if kind == "wheel" else 14
+            for k in range(N):
+                a0 = 2*math.pi*k/N
+                a1 = 2*math.pi*(k+1)/N
+                mid = (a0+a1)/2
+                if abs(mid-math.pi/2) < .32:
+                    continue
+                p0 = [x+fr*math.cos(a0), z+fr*math.sin(a0)]
+                p1 = [x+fr*math.cos(a1), z+fr*math.sin(a1)]
+                mx, mz = (p0[0]+p1[0])/2, (p0[1]+p1[1])/2
+                seg = [{"x": r1(mx), "z": r1(mz), "x1": r1(p0[0]), "z1": r1(p0[1]),
+                        "x2": r1(p1[0]), "z2": r1(p1[1]), "color": color}][0]
+                add("Ograda", mx, mz, seg)
+        for x, z, r, pr in reserved:
+            if pr.get("attraction") not in ("big_wheel", "carousel"):
+                occupied.append((x, z, r))
+
+    def samples(line, step, start):
+        dist = start
+        total = 0.0
+        for a, b in zip(line, line[1:]):
+            le = math.hypot(b[0]-a[0], b[1]-a[1])
+            if le < .01:
+                continue
+            while dist <= total+le:
+                t = (dist-total)/le
+                yield a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, (b[0]-a[0])/le, (b[1]-a[1])/le
+                dist += step
+            total += le
+
+    def length(line):
+        return sum(math.hypot(b[0]-a[0], b[1]-a[1]) for a, b in zip(line, line[1:]))
+
+    # Главная аллея Сквера Конституции — самые длинные дорожки, идущие преимущественно с запада на восток.
+    main_paths = set()
+    if prefix == "konst":
+        candidates = []
+        for idx, (_, pts, _) in enumerate(foot):
+            if len(pts) < 2:
+                continue
+            dx, dz = abs(pts[-1][0]-pts[0][0]), abs(pts[-1][1]-pts[0][1])
+            if dx > dz*1.5:
+                candidates.append((length(pts), idx))
+        main_paths = {idx for _, idx in sorted(candidates, reverse=True)[:3]}
+
+    seen_spots = []
+    for idx, (_, pts, w) in enumerate(foot):
+        for j, (x, z, dx, dz) in enumerate(samples(pts, 27.0, 6.0)):
+            for side in ((1, -1) if (idx+j) % 2 else (-1, 1)):
+                off = w + 1.65
+                bx, bz = x-dz*side*off, z+dx*side*off
+                if free(bx, bz, 1.1) and available(bx, bz, 1.3) and no_game_tree(bx, bz, 1.8):
+                    nx, nz = x-bx, z-bz
+                    le = math.hypot(nx, nz)
+                    add("Skameyki", bx, bz, extra=[round(math.atan2(nx/le, nz/le), 4)])
+                    occupied.append((bx, bz, 1.2))
+                    break
+        for j, (x, z, dx, dz) in enumerate(samples(pts, 32.0, 18.0)):
+            for side in ((-1, 1) if (idx+j) % 2 else (1, -1)):
+                off = w + 1.0
+                fx, fz = x-dz*side*off, z+dx*side*off
+                if free(fx, fz, .5) and available(fx, fz, .6) and no_game_tree(fx, fz, 1.5):
+                    add("Fonari", fx, fz)
+                    occupied.append((fx, fz, .4))
+                    break
+        if idx in main_paths:
+            for x, z, dx, dz in samples(pts, 12.0, 4.0):
+                for side in (-1, 1):
+                    off = w + 2.1
+                    fx, fz = x-dz*side*off, z+dx*side*off
+                    if free(fx, fz, 1.8) and available(fx, fz, 1.8) and no_game_tree(fx, fz, 2.5):
+                        add("Klumby", fx, fz, extra=[round(math.atan2(-dz, dx), 4)])
+                        occupied.append((fx, fz, 1.8))
+                        break
+
+    # Исправляем направление скамеек ниже, после проверки: общий рендер ожидает поворот к дорожке.
+    step = 10.0 if prefix == "gorsad" else 9.0
+    gx = xmin+3
+    while gx < xmax-2:
+        gz = zmin+3
+        while gz < zmax-2:
+            x, z = gx+rng.uniform(-2, 2), gz+rng.uniform(-2, 2)
+            v = rng.random()
+            if prefix == "gorsad":
+                tipo = 1 if v < .25 else 0
+                h = rng.uniform(12, 17)
+            else:
+                tipo = 2 if v < .28 else 5 if v < .48 else 4 if v < .70 else 0
+                h = rng.uniform(11, 16) if tipo in (2, 5) else rng.uniform(8.5, 13)
+            if free(x, z, 2.0) and available(x, z, 3.2) and no_game_tree(x, z, 6.0):
+                add("Derevya", x, z, extra=[r1(h), tipo])
+                occupied.append((x, z, 3.0))
+            gz += step
+        gx += step
+
+    # Газоны: прямоугольники до 8 м, без перекрытия дорожек, парковок и исключённой зоны.
+    unit = 2
+    grid = {}
+    for ix in range(math.floor(xmin/unit)*unit, math.ceil(xmax), unit):
+        for iz in range(math.floor(zmin/unit)*unit, math.ceil(zmax), unit):
+            x, z = ix+unit/2, iz+unit/2
+            if free(x, z, 1.45):
+                grid[ix, iz] = True
+    used = set()
+    for ix, iz in sorted(grid, key=lambda p: (p[1], p[0])):
+        if (ix, iz) in used:
+            continue
+        cid = f"{math.floor((ix+1)/256+.5)}_{math.floor((iz+1+115)/256+.5)}"
+
+        def same(a, b):
+            c = f"{math.floor((a+1)/256+.5)}_{math.floor((b+1+115)/256+.5)}"
+            return (a, b) in grid and (a, b) not in used and c == cid
+
+        w = 1
+        while w < 4 and same(ix+w*unit, iz):
+            w += 1
+        l = 1
+        while l < 4 and all(same(ix+a*unit, iz+l*unit) for a in range(w)):
+            l += 1
+        for a in range(w):
+            for b in range(l):
+                used.add((ix+a*unit, iz+b*unit))
+        x, z = ix+w*unit/2, iz+l*unit/2
+        add("Pokrov", x, z, extra=[w*unit, l*unit, 0])
+    return celdas
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dist", type=Path, default=RAIZ / "dist")
@@ -1130,6 +1463,11 @@ def main() -> None:
         cel = celdas.setdefault(cid, {})
         for k, v in dannye.items():
             cel.setdefault(k, []).extend(v)
+    for prefix, pid in (("gorsad", 57944007), ("konst", 58109006)):
+        for cid, dannye in stroit_yuzhnye_parki(man["projection"], args.map_source, prefix, pid).items():
+            cel = celdas.setdefault(cid, {})
+            for k, v in dannye.items():
+                cel.setdefault(k, []).extend(v)
     indice = {}
     resumen = {}
     for cid in sorted(celdas):
