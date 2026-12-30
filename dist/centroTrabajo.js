@@ -206,9 +206,9 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
     :enCurso
      ?'<button class="renunciar" data-renunciar="'+o.id+'">'+tr('Renunciar')+'</button>'
      :'<button data-contratar="'+o.id+'">'+tr('Trabajar')+'</button>'
-   return '<div class="fila'+(o.disponible?'':' inactivo')+'"><div><b>'+tr(o.nombre)+'</b>'+(enCurso?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr(o.descripcion)+'</small></div>'+accion+'</div>'
+   return '<div class="fila'+(o.disponible?'':' inactivo')+'"><div><b>'+tr(o.nombre)+'</b>'+(enCurso?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr(o.descripcion)+'</small>'+(o.id==='taxi'&&camello.infoPago?camello.infoPago('taxi'):'')+'</div>'+accion+'</div>'
   }).join('')
-  const filaPropio='<div class="fila"><div><b>'+tr('Taxi en tu propio auto')+'</b>'+(est.propio?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr('Trabaja de taxista en tu propio auto, sin auto de servicio ni alquiler.')+'</small></div>'+(est.propio?'<button class="renunciar" data-renunciar-propio="1">'+tr('Renunciar')+'</button>':'<button data-propio="1">'+tr('Trabajar en tu auto')+'</button>')+'</div>'
+  const filaPropio='<div class="fila"><div><b>'+tr('Taxi en tu propio auto')+'</b>'+(est.propio?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr('Trabaja de taxista en tu propio auto, sin auto de servicio ni alquiler.')+'</small>'+(camello.tarifaTexto?'<small>'+camello.tarifaTexto('taxi')+'</small>':'')+'</div>'+(est.propio?'<button class="renunciar" data-renunciar-propio="1">'+tr('Renunciar')+'</button>':'<button data-propio="1">'+tr('Trabajar en tu auto')+'</button>')+'</div>'
   const sinLic=!tieneLicencia()
   const avisoLic=sinLic?'<div class="avisoLic"><span>'+tr('Se requiere licencia de conducir: {lugar}',{lugar:etiquetaLugar('autoczon')})+'</span><button class="salir" data-ruta-autoczon="1">'+tr('Ruta')+'</button></div>':''
   caja.innerHTML='<header><h3>'+nombreLugar(lugarJuego('centroTrabajo'))+'</h3><button class="salir">'+doble(tr('Salir (F)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
