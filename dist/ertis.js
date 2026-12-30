@@ -53,7 +53,8 @@ for(const [idCatalogo,m] of Object.entries(AVTOPARK_MODELOS||{})){
   nombre:m.nombre||idCatalogo,
   clase:m.clase||'',
   url:m.archivo,
-  urlTrafico:m.archivoTrafico||m.archivo,
+  // Без traffic.glb машина продаётся, но в трафик не идёт: тяжёлую car.glb туда не подставляем.
+  urlTrafico:typeof m.archivoTrafico==='string'&&m.archivoTrafico&&m.archivoTrafico!==m.archivo?m.archivoTrafico:null,
   radioRueda:Number(m.radioRueda)>0?Number(m.radioRueda):0.34,
   largo:Number(m.largo)>0?Number(m.largo):4.6,
   ancho:Number(m.ancho)>0?Number(m.ancho):1.9,
@@ -75,10 +76,23 @@ export function modelosAvtopark(){
  return [...MODELOS_AVTOPARK.keys()]
 }
 
+// Машины автопарка, у которых есть traffic.glb: только их можно ставить в трафик.
+export function modelosAvtoparkTrafico(){
+ return [...MODELOS_AVTOPARK.values()].filter(m=>m.urlTrafico).map(m=>m.id)
+}
+
+export function hayTraficoAvtopark(id){
+ const m=MODELOS_AVTOPARK.get(id)
+ return !!(m&&m.urlTrafico)
+}
+
 export function urlModeloErtis(id,{trafico=false}={}){
  const spec=obtenerSpecErtis(id)
  if(!spec)return ''
- if(spec.url)return trafico&&spec.urlTrafico?spec.urlTrafico:spec.url
+ if(spec.url){
+  if(trafico&&MODELOS_AVTOPARK.has(id)&&!spec.urlTrafico)return ''
+  return trafico&&spec.urlTrafico?spec.urlTrafico:spec.url
+ }
  return BASE_URL+(trafico?spec.archivoTrafico:spec.archivo)
 }
 

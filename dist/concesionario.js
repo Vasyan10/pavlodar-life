@@ -210,8 +210,9 @@ export function concesionario({
   const klassOf=a=>a.clase||({dealer_used_nexia_15:'bich',dealer_cobalt_15:'norm',dealer_sonata_20:'komfort',dealer_k5_25:'komfort',dealer_camry_25:'biznes',dealer_camry_35:'biznes',dealer_ertis_16_aqsu:'bich',dealer_ertis_02_saryarqa:'norm',dealer_ertis_03_alatau:'komfort',dealer_ertis_17_sunkar:'biznes'}[a.id])||''
   const clasesVidnye=CLASES_AVTOPARK.filter(c=>AUTOS_SALON.some(a=>klassOf(a)===c.id))
   if(vkladka!=='vse'&&!clasesVidnye.some(c=>c.id===vkladka))vkladka='vse'
-  const orden=[...AUTOS_SALON].filter(a=>vkladka==='vse'||klassOf(a)===vkladka).sort((a,b)=>a.precio-b.precio)
-  const vkladki=clasesVidnye.length?'<div class="vkladki" role="tablist"><button type="button" class="vkladka'+(vkladka==='vse'?' activo':'')+'" data-vkladka="vse">'+esc(tr('Все'))+'</button>'+clasesVidnye.map(c=>'<button type="button" class="vkladka'+(vkladka===c.id?' activo':'')+'" data-vkladka="'+esc(c.id)+'">'+esc(c.nombre)+'</button>').join('')+'</div>':''
+  const poryadokKlassa=k=>{const i=['biznes','komfort','norm','bich','sport'].indexOf(k);return i<0?9:i}
+  const orden=[...AUTOS_SALON].filter(a=>vkladka==='vse'||klassOf(a)===vkladka).sort((a,b)=>(vkladka==='vse'?poryadokKlassa(klassOf(a))-poryadokKlassa(klassOf(b)):0)||a.precio-b.precio)
+  const vkladki=clasesVidnye.length?'<div class="vkladki" role="tablist"><button type="button" class="vkladka'+(vkladka==='vse'?' activo':'')+'" data-vkladka="vse">'+esc(tr('Все'))+'</button>'+[...clasesVidnye].sort((a,b)=>poryadokKlassa(a.id)-poryadokKlassa(b.id)).map(c=>'<button type="button" class="vkladka'+(vkladka===c.id?' activo':'')+'" data-vkladka="'+esc(c.id)+'">'+esc(c.nombre)+'</button>').join('')+'</div>':''
   const avisoLic=!conLic
    ?`<div class="aviso">${esc(tr('Para comprar y conducir un vehículo necesitas licencia de conducir (АвтоЦОН, ул. Космонавтов, 2)'))}</div>`
    :''

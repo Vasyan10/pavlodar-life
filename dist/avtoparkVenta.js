@@ -86,20 +86,22 @@ const PUESTOS_ZAPAD=[
 ]
 const PUESTOS_PLOSHCHADKI=[...PUESTOS_ZAPAD,...PUESTOS_NOVYH]
 
+const ORDEN_POKAZA=['biznes','komfort','norm','bich','sport']
 // Выставочные новые: сначала по одной из разных готовых классов (дешёвые классы видны), затем добор по цене.
 export function vystavkaNovyh(){
  const listos=[...avtoparkListos()].sort((a,b)=>a.precio-b.precio)
  const elegidos=[]
- for(const c of CLASES_AVTOPARK){
+ for(const c of [...CLASES_AVTOPARK].sort((a,b)=>ORDEN_POKAZA.indexOf(a.id)-ORDEN_POKAZA.indexOf(b.id))){
   const enClase=listos.filter(f=>f.clase===c.id)
   if(enClase.length)elegidos.push(enClase[0])
   if(elegidos.length===PUESTOS_PLOSHCHADKI.length)break
  }
- for(const f of listos){
+ const dobor=[...listos].sort((a,b)=>(ORDEN_POKAZA.indexOf(a.clase)-ORDEN_POKAZA.indexOf(b.clase))||a.precio-b.precio)
+ for(const f of dobor){
   if(elegidos.length===PUESTOS_PLOSHCHADKI.length)break
   if(!elegidos.includes(f))elegidos.push(f)
  }
- elegidos.sort((a,b)=>a.precio-b.precio)
+ elegidos.sort((a,b)=>(ORDEN_POKAZA.indexOf(a.clase)-ORDEN_POKAZA.indexOf(b.clase))||a.precio-b.precio)
  return elegidos.map((f,i)=>({...f,puesto:PUESTOS_PLOSHCHADKI[i]}))
 }
 

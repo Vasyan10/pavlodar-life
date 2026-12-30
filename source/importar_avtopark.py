@@ -94,7 +94,7 @@ def main():
             'modelo': modelo,
             'n': n,
             'archivo': './modelos/avtopark/%s/car.glb' % modelo,
-            'archivoTrafico': './modelos/avtopark/%s/traffic.glb' % modelo if os.path.isfile(traffic) else './modelos/avtopark/%s/car.glb' % modelo,
+            'archivoTrafico': './modelos/avtopark/%s/traffic.glb' % modelo if os.path.isfile(traffic) else None,
             'gta': True,
         }
         nombre = text(spec, 'nombre', 'name', 'displayName')
@@ -121,10 +121,28 @@ def main():
         if not args.dry_run:
             os.makedirs(dest_dir, exist_ok=True)
             shutil.copy2(car, os.path.join(dest_dir, 'car.glb'))
+            dest_traffic = os.path.join(dest_dir, 'traffic.glb')
             if os.path.isfile(traffic):
-                shutil.copy2(traffic, os.path.join(dest_dir, 'traffic.glb'))
+                shutil.copy2(traffic, dest_traffic)
+            elif os.path.isfile(dest_traffic):
+                # Сломанный traffic.glb убран из источника: удаляем ранее импортированный.
+                os.remove(dest_traffic)
         existing[idc] = entry
         imported.append((idc, nombre or name, os.path.getsize(car), os.path.getsize(traffic) if os.path.isfile(traffic) else 0))
+
+    present = set()
+    if os.path.isdir(args.src):
+        for name in os.listdir(args.src):
+            mm = re.match(r'^(\d+)', name)
+            folder = os.path.join(args.src, name)
+            if mm and os.path.isdir(folder) and os.path.isfile(os.path.join(folder, 'car.glb')) and os.path.isfile(os.path.join(folder, 'spec.json')):
+                present.add('avto-%02d' % int(mm.group(1)))
+    for idc in list(existing):
+        if idc not in present:
+            existing.pop(idc)
+            print('убрано из реестра (нет готовой папки в источнике): %s' % idc)
+            if not args.dry_run:
+                shutil.rmtree(os.path.join(args.repo, 'dist', 'modelos', 'avtopark', 'avto' + idc[5:]), ignore_errors=True)
 
     if not args.dry_run:
         lines = [
