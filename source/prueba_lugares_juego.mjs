@@ -42,7 +42,7 @@ try{
   assert.ok(ids(q).includes('centroTrabajo'),q)
  const d=L.destinoLugar(centro)
  assert.equal(d,antes)
- assert.deepEqual(d.slice(0,4),['Таксопарк Region','ул. Естая, 150/1',42515,39741])
+ assert.deepEqual(d.slice(0,4),['Таксопарк Region','ул. Естая, 150/1',marcaCentro.x,marcaCentro.z])
 }finally{
  for(const k of Object.keys(C))if(!(k in original))delete C[k]
  Object.assign(C,original)
