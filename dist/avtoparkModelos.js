@@ -632,5 +632,21 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "alto": 1.6094,
   "autor": "marklimenok",
   "fuente": "https://www.gta5-mods.com/vehicles/lada-vesta-2015"
+ },
+ "avto-15": {
+  "modelo": "avto15",
+  "n": 15,
+  "archivo": "./modelos/avtopark/avto15/car.glb",
+  "archivoTrafico": "./modelos/avtopark/avto15/traffic.glb",
+  "gta": true,
+  "nombre": "Skoda Rapid",
+  "anio": 2019,
+  "clase": "norm",
+  "radioRueda": 0.32332,
+  "largo": 4.483,
+  "ancho": 2.0452,
+  "alto": 1.4991,
+  "autor": "TRG",
+  "fuente": "https://www.gta5-mods.com/vehicles/skoda-rapid-2019-add-on-drl-hq-model-interior"
  }
 })
