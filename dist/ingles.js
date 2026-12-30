@@ -24,7 +24,7 @@ export default {
  "Lleva la caja: {lugar}": "Carry the box: {lugar}",
  "Toma la siguiente caja en el punto de carga": "Pick up the next box at the loading point",
  "Caja entregada": "Box delivered",
- "La caja está en su sitio. El pago llegará al cumplirse el tiempo mínimo.": "The box is in place. Payment comes after the minimum carry time.",
+ "La caja quedó en su sitio: tras un desplazamiento brusco no se paga.": "You moved too quickly. The box was left behind and is not paid.",
  "Sin licencia también puedes trabajar de cargador en un centro comercial: {lugar}.": "Without a license you can also work as a loader at a mall: {lugar}.",
  "Sin licencia también puedes trabajar de cargador en un centro comercial. Busca «грузчик» en el mapa.": "Without a license you can also work as a loader at a mall. Search the map for «грузчик».",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Driving exam",

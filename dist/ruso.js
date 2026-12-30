@@ -23,7 +23,7 @@ export default {
  "Lleva la caja: {lugar}": "Отнесите коробку: {lugar}",
  "Toma la siguiente caja en el punto de carga": "Возьмите следующую коробку у точки погрузки",
  "Caja entregada": "Коробка доставлена",
- "La caja está en su sitio. El pago llegará al cumplirse el tiempo mínimo.": "Коробка на месте. Оплата будет после минимального времени переноски.",
+ "La caja quedó en su sitio: tras un desplazamiento brusco no se paga.": "Перемещение слишком быстрое. Коробка оставлена без оплаты.",
  "Sin licencia también puedes trabajar de cargador en un centro comercial: {lugar}.": "Без прав также можно работать грузчиком в ТЦ: {lugar}.",
  "Sin licencia también puedes trabajar de cargador en un centro comercial. Busca «грузчик» en el mapa.": "Без прав также можно работать грузчиком в ТЦ. Найдите «грузчик» на карте.",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Экзамен на права",

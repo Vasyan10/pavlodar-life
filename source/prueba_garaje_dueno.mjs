@@ -201,7 +201,7 @@ assert.equal(await compararCodigoConstante('',DUMMY_CODE),false)
    blocked(x,z){return control.sinLugar||Math.hypot(x-control.centro.x,z-control.centro.z)>265},
    hogar:{cancelar:noop,llegada:()=>casa?{x:1000,z:1000,a:0,nombre:'Casa'}:null},
    jugador:{reiniciar:noop},suavizado:{invalidar:noop},
-   camello:{fallar:noop},escuela:{fallar:noop},ley:{limpiar:noop},patios:{limpiar:noop},
+   camello:{fallar:noop},escuela:{fallar:noop},gruz:{viajar:noop,lleva:false},carga:{lenta:false},ley:{limpiar:noop},patios:{limpiar:noop},
    desgasteAutos:{limpiar:noop},mision:{fallar:noop},
    limpiarTransito:noop,traerAvioneta:async()=>{},ofrecerAuto:noop,traerCupe:noop,updateUI:noop,
    reset(){p.seat=null;p.v=0},

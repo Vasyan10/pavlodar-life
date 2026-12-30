@@ -23,7 +23,7 @@ export default {
  "Lleva la caja: {lugar}": "Қорапты апарыңыз: {lugar}",
  "Toma la siguiente caja en el punto de carga": "Келесі қорапты тиеу нүктесінен алыңыз",
  "Caja entregada": "Қорап жеткізілді",
- "La caja está en su sitio. El pago llegará al cumplirse el tiempo mínimo.": "Қорап орнында. Ақы ең аз уақыт өткеннен кейін төленеді.",
+ "La caja quedó en su sitio: tras un desplazamiento brusco no se paga.": "Орын ауыстыру тым жылдам болды. Қорап тасталып, ақы төленбеді.",
  "Sin licencia también puedes trabajar de cargador en un centro comercial: {lugar}.": "Жүргізуші куәлігінсіз сауда орталығында жүк тасушы болып та жұмыс істеуге болады: {lugar}.",
  "Sin licencia también puedes trabajar de cargador en un centro comercial. Busca «грузчик» en el mapa.": "Жүргізуші куәлігінсіз сауда орталығында жүк тасушы болып та жұмыс істеуге болады. Картадан «грузчик» деп іздеңіз.",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Жүргізуші емтиханы",

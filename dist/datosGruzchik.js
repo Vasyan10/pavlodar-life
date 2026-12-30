@@ -1,16 +1,15 @@
-// Точки грузчика из /workspace/shared/obekty.json и оплата по шкале курьера.
+// Точки грузчика из /workspace/shared/obekty.json и отдельная оплата по длине пешего маршрута d.
 import {registrarLugar} from './lugaresJuego.js'
-import {PAGO_REPARTO} from './courierBici.js'
 
 export const PAGO_GRUZCHIK=Object.freeze({
- base:PAGO_REPARTO.base,
- metro:PAGO_REPARTO.metro,
- fraccion:0.2,
- redondeo:10,
- minimoCiclo:18,
+ base:300,
+ referencia:42,
+ metro:2.5,
+ minimo:300,
+ maximo:350,
+ radio:3.2,
  factorVelocidad:0.65,
  velocidadCarga:5.25*0.65,
- velocidadVuelta:5.25,
 })
 export const VELOCIDAD_CON_CAJA=1.7*PAGO_GRUZCHIK.factorVelocidad
 
@@ -44,12 +43,13 @@ for(const m of MALLS_GRUZCHIK){
 }
 
 export function pagoCaja(distancia){
- return Math.round((PAGO_GRUZCHIK.base+PAGO_GRUZCHIK.metro*distancia)*PAGO_GRUZCHIK.fraccion/PAGO_GRUZCHIK.redondeo)*PAGO_GRUZCHIK.redondeo
+ const pago=PAGO_GRUZCHIK.base+PAGO_GRUZCHIK.metro*(distancia-PAGO_GRUZCHIK.referencia)
+ return Math.min(PAGO_GRUZCHIK.maximo,Math.max(PAGO_GRUZCHIK.minimo,Math.round(pago)))
 }
+// Только путь с коробкой. Игрок берёт и сдаёт её на краях областей действия,
+// поэтому минимальное время ниже самого быстрого честного прохода по прямой.
 export function cicloMinimo(distancia){
- const ida=distancia/PAGO_GRUZCHIK.velocidadCarga
- const vuelta=distancia/PAGO_GRUZCHIK.velocidadVuelta
- return Math.max(PAGO_GRUZCHIK.minimoCiclo,ida+vuelta)
+ return Math.max(0,distancia-2*PAGO_GRUZCHIK.radio)/PAGO_GRUZCHIK.velocidadCarga*.9
 }
 export function mallGruzchikCercano(p){
  let mejor=MALLS_GRUZCHIK[0],d=Infinity

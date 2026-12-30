@@ -2,7 +2,7 @@
 // Точки взяты из /workspace/shared/obekty.json: loaderFrom и три loaderTargets.
 import {T,scene,camera} from './render.js'
 import {altura} from './relieve.js'
-import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
+import {etiquetaLugar,marcarLugar,desmarcarLugar} from './lugaresJuego.js'
 import {MALLS_GRUZCHIK,PAGO_GRUZCHIK,pagoCaja,cicloMinimo,mallGruzchikCercano} from './datosGruzchik.js'
 export {MALLS_GRUZCHIK,PAGO_GRUZCHIK,pagoCaja,cicloMinimo,mallGruzchikCercano,VELOCIDAD_CON_CAJA} from './datosGruzchik.js'
 import {arsenal,pesos} from './arsenal.js'
@@ -23,7 +23,7 @@ function cajaMalla(color=0xc48a3a){
 }
 
 export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>false}){
- if(!activo)return {usar:()=>false,actualizar(){},get lleva(){return false},estado:()=>({activo:false})}
+ if(!activo)return {usar:()=>false,actualizar(){},viajar(){},get lleva(){return false},estado:()=>({activo:false})}
 
  const tactil=!!globalThis.matchMedia?.('(pointer:coarse)').matches
  const estilo=document.createElement('style')
@@ -31,6 +31,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
   background:#1a1208e6;border:1px solid #f59e0b88;border-radius:16px;padding:10px 14px;text-align:left;box-shadow:0 3px 13px #0005;font-size:14px;line-height:1.35;color:#fff6e8}
   #gruzchik b{display:block;font-size:15px;color:#ffd089}
   #gruzchik .obj{margin-top:4px}
+  #hud:has(#gruzchik.en-turno:not([hidden])) #mision{display:none}
   #hud:has(#trabajo:not([hidden])) #gruzchik{top:calc(var(--top) + 250px)}
   @media(pointer:coarse),(max-width:730px){
    #gruzchik{right:var(--mx);top:calc(var(--top) + 196px);max-width:calc(100vw - 166px);width:min(250px,calc(100vw - 166px));font-size:12px;padding:8px 10px}}`
@@ -39,7 +40,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
  panel.id='gruzchik';panel.hidden=true
  panel.onclick=e=>{
   e.stopPropagation()
-  const tomarCaja=!turno||(!lleva&&!esperaPago&&cercaDe(mall.desde))
+  const tomarCaja=!turno||(!lleva&&cercaDe(mall.desde))
   const general=document.querySelector('#action')
   if(tomarCaja&&general)general.click()
   else tocar()
@@ -59,7 +60,8 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
  meta.visible=false
  scene.add(meta)
 
- let turno=false,lleva=false,mall=null,destino=null,inicio=0,pagado=false,confirmar=0,esperaPago=null
+ let turno=false,lleva=false,mall=null,destino=null,inicio=0,pagado=false,confirmar=0
+ let rutaPropia=null,anterior=null
  let ganancia=0,cajas=0
 
  const cercaDe=q=>!p.seat&&dist(p,q)<RADIO
@@ -77,14 +79,21 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
   if(q)meta.position.set(q.x,alto(q.x,q.z)+.7,q.z)
  }
 
- function siguienteCaja(){
+ function limpiarRuta(){
+  if(rutaPropia)desmarcarLugar(rutaPropia)
+  rutaPropia=null
+ }
+
+ function siguienteCaja(previo=''){
   const opciones=mall.destinos
   destino=opciones[Math.floor(Math.random()*opciones.length)]
   lleva=false
   pagado=false
   ponerMeta(null)
+  limpiarRuta()
   for(let i=0;i<MALLS_GRUZCHIK.length;i++)suelo[i].visible=MALLS_GRUZCHIK[i]===mall
-  say(tr('Toma la caja en el punto de carga: {lugar}.',{lugar:etiquetaLugar(mall.id)}))
+  const pista=tr('Toma la caja en el punto de carga: {lugar}.',{lugar:etiquetaLugar(mall.id)})
+  say(previo?previo+' · '+pista:pista)
  }
 
  function tomar(){
@@ -92,65 +101,80 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
   const m=mallCercano()
   if(!turno){
    if(!m)return false
-   turno=true;mall=m;ganancia=0;cajas=0;confirmar=0;esperaPago=null
+   turno=true;mall=m;ganancia=0;cajas=0;confirmar=0;panel.classList.add('en-turno')
    siguienteCaja()
   }
   if(lleva||!mall||!cercaDe(mall.desde))return turno
   lleva=true
   inicio=performance.now()
+  anterior={x:p.x,z:p.z,tiempo:inicio}
   pagado=false
   suelo[MALLS_GRUZCHIK.indexOf(mall)].visible=false
   ponerMeta(destino)
-  marcarLugar({x:destino.x,z:destino.z,nombre:mall.nombre,direccion:mall.direccion})
+  limpiarRuta()
+  const ruta={x:destino.x,z:destino.z,nombre:mall.nombre,direccion:mall.direccion}
+  if(marcarLugar(ruta))rutaPropia=ruta
   say(tr('Lleva la caja al punto marcado de este mismo centro comercial. Con la caja te mueves más despacio.'))
   return true
  }
 
  function pagar(){
-  if(!destino||pagado)return
+  if(!destino||pagado||!lleva||!turno)return
   pagado=true
-  const d=Math.hypot(destino.x-mall.desde.x,destino.z-mall.desde.z)
-  const pago=pagoCaja(d)
+  const pago=pagoCaja(destino.d)
   arsenal.sumar(pago)
   ganancia+=pago
   cajas++
   lleva=false
   enManos.visible=false
   ponerMeta(null)
-  say('+'+pesos(pago)+' · '+tr('Caja entregada'))
-  esperaPago=null
-  if(turno)siguienteCaja()
+  limpiarRuta()
+  siguienteCaja('+'+pesos(pago)+' · '+tr('Caja entregada'))
+ }
+
+ function comprobarPosicion(dt){
+  if(!lleva)return false
+  const ahora=performance.now()
+  // Между кадрами действие с клавиши тоже проверяет положение до выдачи оплаты.
+  const real=Math.max(0,(ahora-anterior.tiempo)/1000)
+  const tiempo=Number.isFinite(dt)?Math.max(0,dt):Math.min(real,.25)
+  const paso=Math.hypot(p.x-anterior.x,p.z-anterior.z)
+  anterior={x:p.x,z:p.z,tiempo:ahora}
+  if(!Number.isFinite(paso)||paso>3+5.25*tiempo){
+   soltar(tr('La caja quedó en su sitio: tras un desplazamiento brusco no se paga.'))
+   return false
+  }
+  return true
  }
 
  function entregar(){
   if(!lleva||!destino||pagado)return
+  if(!comprobarPosicion())return
   const transcurrido=(performance.now()-inicio)/1000
   const min=cicloMinimo(Math.hypot(destino.x-mall.desde.x,destino.z-mall.desde.z))
-  lleva=false
-  enManos.visible=false
-  ponerMeta(null)
   if(transcurrido+0.05<min){
-   esperaPago={hasta:inicio+min*1000}
-   say(tr('La caja está en su sitio. El pago llegará al cumplirse el tiempo mínimo.'))
+   soltar(tr('La caja quedó en su sitio: tras un desplazamiento brusco no se paga.'))
    return
   }
   pagar()
  }
 
  function soltar(motivo){
-  if(!lleva&&!esperaPago)return
+  if(!lleva)return
   lleva=false
-  esperaPago=null
   enManos.visible=false
   ponerMeta(null)
+  limpiarRuta()
   if(mall)suelo[MALLS_GRUZCHIK.indexOf(mall)].visible=true
   say(motivo||tr('Dejaste la caja. Una caja no entregada no se paga.'))
  }
 
  function terminar(){
-  if(esperaPago&&!pagado)esperaPago=null
+  if(!turno)return
+  limpiarRuta()
   const ganadoAntes=ganancia
-  turno=false;lleva=false;mall=null;destino=null;confirmar=0;pagado=false;esperaPago=null
+  turno=false;lleva=false;mall=null;destino=null;confirmar=0;pagado=false;anterior=null
+  panel.classList.remove('en-turno')
   enManos.visible=false
   ponerMeta(null)
   for(const g of suelo)g.visible=true
@@ -159,7 +183,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
 
  function tocar(){
   if(!turno){tomar();return}
-  if(!lleva&&!esperaPago&&cercaDe(mall.desde)){tomar();return}
+  if(!lleva&&cercaDe(mall.desde)){tomar();return}
   if(confirmar<=0){
    confirmar=5
    say(tr('Pulsa de nuevo para terminar el turno de carga. Una caja no entregada no se paga.'))
@@ -170,6 +194,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
 
  function usar(){
   if(p.seat)return false
+  if(lleva&&!comprobarPosicion())return true
   if(turno&&lleva&&destino&&cercaDe(destino)){entregar();return true}
   if(!lleva&&mallCercano()&&(!turno||!lleva)){
    if(!turno||cercaDe(mall.desde))return tomar()
@@ -179,12 +204,8 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
 
  function actualizar(dt){
   if(confirmar>0)confirmar=Math.max(0,confirmar-dt)
-  if(p.seat&&(lleva||esperaPago))soltar(tr('No puedes ir en un vehículo con la caja. La caja quedó en el suelo y no se paga.'))
-  if(esperaPago&&performance.now()>=esperaPago.hasta){
-   if(turno)pagar()
-   else esperaPago=null
-  }
-  if(lleva&&destino&&cercaDe(destino))entregar()
+  if(p.seat&&lleva)soltar(tr('No puedes ir en un vehículo con la caja. La caja quedó en el suelo y no se paga.'))
+  if(lleva&&comprobarPosicion(dt)&&destino&&cercaDe(destino))entregar()
 
   enManos.visible=lleva&&!p.seat
   if(enManos.visible){
@@ -201,7 +222,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
   }
   for(let i=0;i<suelo.length;i++){
    const m=MALLS_GRUZCHIK[i]
-   suelo[i].visible=!(turno&&mall===m&&(lleva||esperaPago))
+   suelo[i].visible=!(turno&&mall===m&&lleva)
    suelo[i].position.y=alto(m.desde.x,m.desde.z)
   }
 
@@ -210,7 +231,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
    const m=mallCercano()
    if(m&&!p.seat){
     ver=true
-    html='<b>📦 '+tr('Cargador')+'</b><div class="obj">'+segun(tr('{tecla}: tomar la caja',{tecla:document.querySelector('#action kbd.solo-teclas')?.textContent.trim()||'E'}),tr('Toca para tomar la caja'))+'</div>'
+    html='<b>📦 '+tr('Cargador')+'</b><div class="obj">'+segun(tr('{tecla}: tomar la caja',{tecla:document.querySelector('#action kbd.solo-teclas')?.textContent.trim()||'F'}),tr('Toca para tomar la caja'))+'</div>'
    }
   }else{
    ver=true
@@ -231,8 +252,8 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
   }
   terminar()
  }
- const api={usar,actualizar,tocar,alternar,get lleva(){return lleva},get activo(){return turno},
-  estado:()=>({turno,lleva,cajas,ganancia,mall:mall?.id||null,destino,espera:!!esperaPago,pagado})}
+ const api={usar,actualizar,tocar,alternar,viajar:()=>soltar(tr('La caja quedó en su sitio: tras un desplazamiento brusco no se paga.')),get lleva(){return lleva},get activo(){return turno},
+  estado:()=>({turno,lleva,cajas,ganancia,mall:mall?.id||null,destino,espera:false,pagado})}
  globalThis.__gruzchik=api
  return api
 }
