@@ -38,6 +38,7 @@ jobs:
           node source/prueba_cuentas.mjs
           node source/prueba_pestanas.mjs
           node source/prueba_servidor_online.mjs
+          node source/prueba_centro_trabajo.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:
     needs: verify
