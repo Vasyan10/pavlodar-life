@@ -163,7 +163,7 @@ export function guardarPartida(clave,valor,almacen=almacenDefecto()){
 }
 
 // Marcas independientes por cuenta para el saldo inicial y el primer encargo.
-const TIPOS_INICIO=['saldo','respaldo','mision','licencia','servidor','colaServidor']
+const TIPOS_INICIO=['saldo','respaldo','mision','licencia','licenciasTrabajo','servidor','colaServidor']
 const claveInicio=(tipo,id)=>'pavlodar.inicio.'+tipo+'.v1.'+encodeURIComponent(id)
 export function leerInicioCuenta(tipo,conPermiso=false,almacen=almacenDefecto()){
  if(!TIPOS_INICIO.includes(tipo)||congelado||modo!=='cuenta'||!cuentaActivaId||!almacen)return {bloqueado:true,valor:null,puede:false}

@@ -2,6 +2,8 @@
 // Sin contraseñas en el servidor: sólo se guarda el hash SHA-256 del token secreto por cuenta.
 // Todas las mutaciones son idempotentes por opId y acotadas contra ingresos falsos.
 
+import {configLicenciaTrabajo,enPuntoLicenciaTrabajo} from '../../dist/licenciasTrabajoConfig.js'
+
 export const SALDO_INICIAL=50000
 export const MAX_SALDO=1_000_000_000
 export const MAX_SALDO_MIGRACION=5_000_000
@@ -20,6 +22,7 @@ export const TIPOS_MENSAJE=new Set([
  'cuenta_estado',
  'cuenta_mov',
  'cuenta_licencia_examen',
+ 'cuenta_licencia_trabajo',
 ])
 
 export function normalizarApodo(apodo){
@@ -91,6 +94,7 @@ function resumen(c){
   licencia:!!c.licencia,
   licenciaFecha:c.licenciaFecha||null,
   migrado:!!c.migrado,
+  licenciasTrabajo:{...(c.licenciasTrabajo||{})},
  }
 }
 
@@ -253,6 +257,39 @@ export class Economia{
   return resp
  }
 
+ async comprarLicenciaTrabajo(j,m){
+  const t='cuenta_licencia_trabajo'
+  const opId=opIdValido(m?.opId)?m.opId:''
+  if(!opId)return {t,ok:false,codigo:'op_invalida'}
+  if(!j?.cuentaAuth||!j.apodoNorm)return {t,ok:false,opId,codigo:'no_autenticado'}
+  const config=configLicenciaTrabajo(m.trabajo)
+  if(!config)return {t,ok:false,opId,codigo:'trabajo_invalido'}
+  const tarifa=config.tarifas.find(x=>x.dias===m.dias)
+  if(!tarifa)return {t,ok:false,opId,codigo:'plazo_invalido'}
+  const c=await this.leerCuenta(j.apodoNorm)
+  if(!c)return {t,ok:false,opId,codigo:'no_encontrada'}
+  const ahora=this.ahora()
+  c.txRecientes=limpiarTx(c.txRecientes,ahora)
+  const previo=Object.prototype.hasOwnProperty.call(c.txRecientes,opId)?c.txRecientes[opId]:null
+  if(previo){
+   const r=previo.r
+   if(r?.t!==t||r.trabajo!==m.trabajo||r.dias!==m.dias)return {t,ok:false,opId,codigo:'op_invalida',estado:resumen(c)}
+   return {...r,estado:resumen(c)}
+  }
+  if(!enPuntoLicenciaTrabajo(m.trabajo,j.d?.[0],j.d?.[1],2))return {t,ok:false,opId,codigo:'lejos',estado:resumen(c)}
+  if(!Number.isFinite(c.saldo)||c.saldo<tarifa.precio)return {t,ok:false,opId,codigo:'sin_saldo',estado:resumen(c)}
+  const anterior=Number(c.licenciasTrabajo?.[m.trabajo])||0
+  const hasta=Math.max(ahora,anterior)+tarifa.dias*24*3600*1000
+  c.saldo-=tarifa.precio
+  c.licenciasTrabajo={...(c.licenciasTrabajo||{}),[m.trabajo]:hasta}
+  c.actualizado=new Date(ahora).toISOString()
+  const resp={t,ok:true,opId,trabajo:m.trabajo,dias:tarifa.dias,precio:tarifa.precio,hasta,estado:resumen(c)}
+  c.txRecientes[opId]={r:resp,t:ahora}
+  // Списание и выдача лицензии сохраняются одной записью аккаунта.
+  await this.guardarCuenta(c)
+  return resp
+ }
+
  async transferirLicenciaJugador({vendedorApodoNorm,compradorApodoNorm,jefeApodoNorm='',precio,comisionVendedorPct=0.10,comisionJefePct=0,opId}){
   return this.encolar(async()=>{
    if(!opIdValido(opId))return {ok:false,codigo:'op_invalida'}
@@ -308,7 +345,18 @@ export class Economia{
    else if(m.t==='cuenta_estado')resp=await this.estadoCuenta(j)
    else if(m.t==='cuenta_mov')resp=await this.movimiento(j,m)
    else if(m.t==='cuenta_licencia_examen')resp=await this.otorgarLicenciaExamen(j,m)
-   if(resp&&!j.expulsado)mandar(j,JSON.stringify(resp))
+   else if(m.t==='cuenta_licencia_trabajo'){
+    try{resp=await this.comprarLicenciaTrabajo(j,m)}
+    catch{resp={t:'cuenta_licencia_trabajo',ok:false,opId:m.opId,codigo:'error'}}
+   }
+   if(resp&&!j.expulsado){
+    // Повтор старой операции может вернуть прежний снимок: лицензии всегда берём текущие.
+    if(resp.estado&&j.cuentaAuth&&j.apodoNorm&&(m.t==='cuenta_mov'||m.t==='cuenta_licencia_examen')){
+     const actual=await this.leerCuenta(j.apodoNorm)
+     if(actual)resp={...resp,estado:{...resp.estado,licenciasTrabajo:{...(actual.licenciasTrabajo||{})}}}
+    }
+    mandar(j,JSON.stringify({...resp,ahoraServidor:this.ahora()}))
+   }
   })
  }
 }

@@ -382,7 +382,7 @@ export function personajes({T,scene,p,altura}){
      q.vida(paso,t,q.parpado,mira)
     }
    }
-   if(d<HABLAR&&!p.seat&&(!cerca||d<cerca.d))cerca=q
+   if(d<(q.radioHablar||HABLAR)&&!p.seat&&(!cerca||d<cerca.d))cerca=q
   }
   avanzarPiso()
   if(abierto&&abierto.q!==cerca){abierto.cerrar();abierto=null}
