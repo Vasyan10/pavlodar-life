@@ -65,7 +65,6 @@ function lienzoLetreros(){
  // YAYA PARK: разноцветные объёмные буквы.
  A.yaya=[16,1040,1100,250]
  {
-  g.fillStyle='#23272b';g.fillRect(16,1040,1100,250)
   // Буквы подгоняются по ширине плашки с полями, чтобы последняя K не обрезалась.
   const letras=[...'YAYA PARK'],cols=['#2f6fd6','#f2c21a','#e0342b','#3fae49','#ffffff','#f08a1e','#2f9fd6','#d63f8f','#f2c21a']
   const [yx,yy,yw,yh]=A.yaya
@@ -100,17 +99,17 @@ function lienzoLetreros(){
  // Ламели: вертикальные коричневые полосы.
  A.lamas=[1360,16,660,480]
  {
-  const [x,y,w,h]=A.lamas,cols=['#6b4a33','#8a6244','#4e3526','#9a7050','#5c3f2c','#7a563c','#3f2c20']
+  const [x,y,w,h]=A.lamas,cols=['#8a5a3c','#a66d48','#6e4630','#b07850','#7a4e34','#9a6440','#5c3c28']
   for(let i=0,xx=x;xx<x+w;i++){const ww=10+(i*7)%16;g.fillStyle=cols[i%cols.length];g.fillRect(xx,y,ww,h);xx+=ww}
  }
  // Серый камень цоколя.
  A.piedra=[1360,520,660,480]
  {
   const [x,y,w,h]=A.piedra
-  g.fillStyle='#8d8f90';g.fillRect(x,y,w,h)
-  for(let r=0;r<8;r++)for(let k=0;k<6;k++){
-   const xx=x+k*110+(r%2)*55,yy=y+r*60
-   g.fillStyle=['#9a9b9b','#848687','#939595','#7d7f80'][(r*3+k)%4];g.fillRect(xx+2,yy+2,106,56)
+  g.fillStyle='#667068';g.fillRect(x,y,w,h)
+  for(let r=0;r<4;r++)for(let k=0;k<3;k++){
+   const xx=x+k*220,yy=y+r*120
+   g.fillStyle=['#727c74','#5c665f','#6c766e','#58625c'][(r*3+k)%4];g.fillRect(xx+3,yy+3,214,114)
   }
  }
  return c
@@ -178,10 +177,21 @@ function techo(b,r,y,color){
 }
 
 // ---------- City Centre ----------
-const GRIS=0xdfe1e2,GRIS_T=0xcfd2d4,BLANCO=0xe9e9e6,VIDRIO=0x2a3a48,MARCO=0x2b2f33,PIEDRA=0x8d8f90
+const GRIS=0xc5c7c6,GRIS_T=0xb7bab8,BLANCO=0xdde1e2,VIDRIO=0x2c4254,MARCO=0x2b2f33,PIEDRA=0x667068
 
 function muroLiso(b,f,alto,color=GRIS,mat='solid'){
  panel(b,f,0,f.L,BAJO,alto,0,color,mat)
+}
+
+
+// Коробка в осях ребра: s вдоль стены, d наружу. Низ можно не рисовать.
+function bloque(b,f,s0,s1,y0,y1,d0,d1,color,mat='cement',sinNiz=true){
+ if(s1-s0<.02||y1-y0<.02||d1-d0<.02)return
+ const P=f.p
+ const v=[P(s0,y0,d1),P(s1,y0,d1),P(s1,y1,d1),P(s0,y1,d1),P(s0,y0,d0),P(s1,y0,d0),P(s1,y1,d0),P(s0,y1,d0)]
+ const caras=[[0,1,2,3],[5,4,7,6],[1,5,6,2],[4,0,3,7],[3,2,6,7]]
+ if(!sinNiz)caras.push([4,5,1,0])
+ for(const k of caras)b.face(mat,k.map(i=>v[i]),color)
 }
 
 function cityCentre(b,ring,nivel){
@@ -191,27 +201,27 @@ function cityCentre(b,ring,nivel){
  const detalle=nivel===2
  const H=13.6,HC=15.4,HR=12.8
  techo(b,ring,H,0x9a9c9e)
- // Ребро 5: северная часть восточного фасада — блок DNS и скруглённый объём YAYA PARK.
- // Ребро 3: южная часть — стеклянный фасад CITY CENTRE и стеклянный куб.
+ // Ребро 5: южная часть восточного фасада — блок DNS на южном конце и скруглённый объём YAYA PARK севернее него.
+ // Ребро 3: северная часть — стеклянный фасад CITY CENTRE и стеклянный куб на северном углу.
  const e5=F[5],e3=F[3],e4=F[4]
- // --- DNS: северный конец ребра 5 (конец ребра — север) ---
+ // --- DNS: южный конец ребра 5 ---
  {
   const f=e5,L=f.L
   const sD=L-10.5 // начало блока DNS
   muroLiso(b,f,H)
-  // тёмная вертикальная полоса остекления у северного края
-  panel(b,f,L-2.2,L-.3,BAJO,H-.6,.04,VIDRIO,'glass')
+  // тёмная вертикальная полоса остекления у южного края
+  panel(b,f,L-2.2,L-.3,BAJO,H-.6,.12,VIDRIO,'glass')
   // экран
-  panel(b,f,sD+1.2,L-3.0,4.6,11.6,.06,0x111a2e,'solid')
-  if(mats.spawnLetreros)letrero(b,f,sD+1.4,L-3.2,4.8,11.4,.09,A.pantalla,true)
+  panel(b,f,sD+1.2,L-3.0,4.6,11.6,.14,0x111a2e,'solid')
+  if(mats.spawnLetreros)letrero(b,f,sD+1.4,L-3.2,4.8,11.4,.22,A.pantalla,true)
   // FIX price
-  if(mats.spawnLetreros)letrero(b,f,sD+1.2,L-3.0,3.0,4.3,.09,A.fix)
+  if(mats.spawnLetreros)letrero(b,f,sD+1.2,L-3.0,3.0,4.3,.22,A.fix)
   // серая нижняя часть под экраном
-  panel(b,f,sD+.6,L-2.4,BAJO,2.9,.05,0xd5d7d8,'solid')
+  panel(b,f,sD+.6,L-2.4,BAJO,2.9,.12,0xd5d7d8,'solid')
   // рамка светло-серая по краям уже есть как стена; верхняя перемычка
-  panel(b,f,sD,L,11.8,H,.05,0xe6e8e9,'solid')
-  if(mats.spawnLetreros)letrero(b,f,sD+1.6,L-3.4,H-.1,H+2.3,.12,A.dns)
-  // --- YAYA PARK: южная часть ребра 5, скруглённая ---
+  panel(b,f,sD,L,11.8,H,.12,0xe6e8e9,'solid')
+  if(mats.spawnLetreros)letrero(b,f,sD+1.6,L-3.4,H-.1,H+2.3,.20,A.dns)
+  // --- YAYA PARK: северная часть ребра 5, скруглённая ---
   const N=detalle?14:6
   const s0=.2,s1=sD-.1,bulge=2.4
   const arco=t=>{const s=s0+(s1-s0)*t;return [s,bulge*Math.sin(Math.PI*t)]}
@@ -220,24 +230,22 @@ function cityCentre(b,ring,nivel){
    const P=f.p
    let q=[P(sa,y0,da+dd),P(sa,y1,da+dd),P(se,y1,de+dd),P(se,y0,de+dd)]
    b.face(mat,q,color)
-   // обратная сторона не нужна: дуга выпуклая наружу
   }
-  // закрыть стену за дугой не нужно: дуга стоит перед стеной, торцы закрываем
   for(let k=0;k<N;k++){
    const t0=k/N,t1=(k+1)/N
    curva(t0,t1,BAJO,HR,.0,GRIS,'cement')
    // два пояса окон
-   curva(t0,t1,4.3,7.3,.05,0x6d7c84,'glass')
-   curva(t0,t1,8.2,11.2,.05,0x6d7c84,'glass')
+   curva(t0,t1,4.3,7.3,.10,0x7d8986,'glass')
+   curva(t0,t1,8.2,11.2,.10,0x7d8986,'glass')
    // первый этаж: стекло между колоннами
-   curva(t0,t1,.3,3.6,.05,0x3b4a52,'glass')
+   curva(t0,t1,.3,3.6,.10,0x3b4a52,'glass')
   }
   // пояса перекрытий
   for(let k=0;k<N;k++){
    const t0=k/N,t1=(k+1)/N
-   curva(t0,t1,3.6,4.3,.12,GRIS_T,'cement')
-   curva(t0,t1,7.3,8.2,.12,BLANCO,'cement')
-   curva(t0,t1,11.2,HR,.12,GRIS,'cement')
+   curva(t0,t1,3.6,4.3,.20,GRIS_T,'cement')
+   curva(t0,t1,7.3,8.2,.20,BLANCO,'cement')
+   curva(t0,t1,11.2,HR,.20,GRIS,'cement')
   }
   // крыша дуги
   for(let k=0;k<N;k++){
@@ -256,68 +264,116 @@ function cityCentre(b,ring,nivel){
    b.face('cement',[P(sa,3.55,da+1.9),P(sa,3.75,da+1.9),P(se,3.75,de+1.9),P(se,3.55,de+1.9)],BLANCO)
   }
   if(mats.spawnLetreros){
-   // вывеска на кромке крыши, по дуге, центральная часть
+   // отдельные цветные буквы на кромке крыши, без тёмной подложки
    const t0=.2,t1=.8
    const [sa,da]=arco(t0),[se,de]=arco(t1)
-   letrero(b,f,sa,se,HR+.05,HR+2.1,Math.max(da,de)+.25,A.yaya)
+   letrero(b,f,sa,se,HR+.05,HR+2.1,Math.max(da,de)+.28,A.yaya)
   }
-
+  // низкие ступени перед скруглённым входом
+  {
+   const [sa]=arco(.22),[se]=arco(.78)
+   const pasos=[[0,.16,3.35,4.15],[0,.32,2.55,3.42]]
+   for(const [y0,y1,d0,d1] of pasos)bloque(b,f,sa,se,y0,y1,d0,d1,0xc5c7c4,'solid')
+  }
  }
- // --- ребро 4: торец выступа ---
- muroLiso(b,e4,H,GRIS_T)
+ // --- ребро 4: северный торец выступа у скруглённого объёма, тёмное стекло ---
+ {
+  const f=e4,L=f.L
+  muroLiso(b,f,H,0x243644,'glass')
+  panel(b,f,.15,L-.15,BAJO,3.25,.10,PIEDRA,'solid')
+  bloque(b,f,0,L,3.38,4.52,.08,.55,BLANCO,'cement')
+  panel(b,f,.2,L-.2,4.68,H-.35,.10,0x2a4254,'glass')
+  if(detalle){
+   for(let s=1.6;s<L-.4;s+=2.3)bloque(b,f,s-.05,s+.05,4.7,H-.4,.16,.24,0x1b2329,'solid')
+   for(const y of [7.5,7.72,7.94,10.45,10.67,10.89])bloque(b,f,.25,L-.25,y,y+.07,.16,.24,0x151c22,'solid')
+  }
+ }
  // --- ребро 3: стеклянный фасад и куб ---
  {
   const f=e3,L=f.L
-  const sC=12.5 // южнее — куб
-  muroLiso(b,f,H,0x3a4650)
-  // цоколь из серого камня
-  panel(b,f,sC,L,BAJO,3.3,.05,PIEDRA)
-  if(detalle&&mats.spawnLetreros)letrero(b,f,sC,L,BAJO,3.3,.07,A.piedra)
-  // белая горизонтальная полоса
-  panel(b,f,sC-.2,L+.0,3.3,4.6,.25,BLANCO)
-  cajaEje(b,f,(sC+L)/2,3.95,.2,L-sC+.2,1.3,.5,BLANCO,'cement')
+  const sC=12.5 // куб на северном конце, s от 0
+  muroLiso(b,f,H,0x314552)
+  // цоколь из серо-зелёного камня, один слой
+  panel(b,f,sC,L,BAJO,3.28,.10,PIEDRA,'solid')
+  if(detalle)for(let s=sC+2.4;s<L-.4;s+=2.4)bloque(b,f,s-.03,s+.03,BAJO,3.22,.16,.20,0x556058,'solid')
+  // белый выступающий пояс, один объём
+  bloque(b,f,sC-.15,L,3.38,4.52,.06,.62,BLANCO,'cement')
   // тёмное стекло
-  panel(b,f,sC,L,4.6,11.3,.06,VIDRIO,'glass')
-  if(detalle){
-   for(let s=sC+1.6;s<L-.5;s+=1.9)cajaEje(b,f,s,7.95,.1,.08,6.7,.12,0x1b2329,'solid')
-   for(const y of [6.3,8.0,9.7])cajaEje(b,f,(sC+L)/2,y,.1,L-sC,.07,.12,0x1b2329,'solid')
-  }
-  // ламели с вывеской
-  panel(b,f,sC,L,11.3,H+.3,.12,0x6b4a33)
-  if(mats.spawnLetreros)letrero(b,f,sC,L,11.3,H+.3,.15,A.lamas)
+  panel(b,f,sC,L,4.62,11.22,.10,VIDRIO,'glass')
+  // вертикальные стойки крупными секциями
+  if(detalle)for(let s=sC+3.1;s<L-.6;s+=3.1)bloque(b,f,s-.05,s+.05,4.66,11.18,.18,.26,0x1b2329,'solid')
+  // две группы горизонтальных ламелей: под бронзовым поясом и посередине
+  for(const y of [10.42,10.64,10.86,7.42,7.64,7.86])bloque(b,f,sC+.15,L-.15,y,y+.08,.18,.26,0x151c22,'solid')
+  // ламели с вывеской: без коричневой подложки, текстура непрозрачная
+  if(mats.spawnLetreros)letrero(b,f,sC,L,11.28,H+.28,.20,A.lamas)
+  else panel(b,f,sC,L,11.28,H+.28,.20,0x8a5a3c)
   if(mats.spawnLetreros){
    const c=(sC+L)/2
-   letrero(b,f,c-9,c+9,11.55,H+.05,.6,A.city,true)
+   letrero(b,f,c-9,c+9,11.5,H+.08,.55,A.city,true)
   }
-  // вход и ступени
-  panel(b,f,L-16,L-12.5,.0,3.0,.08,0x1d262c,'glass')
-  for(let k=0;k<4;k++)cajaEje(b,f,L-14.2,.12+k*.0,1.0+k*.45,6,.25+ (3-k)*.0,.45,0xa3a5a6,'cement')
-  // куб
-  panel(b,f,0,sC,BAJO,HC,.04,0x3d5568,'glass')
-  for(let y=3.4;y<HC-.4;y+=3.1)cajaEje(b,f,sC/2,y,.07,sC,.12,.1,0x0d1318,'solid')
-  for(let s=1.8;s<sC-.5;s+=2.2)cajaEje(b,f,s,HC/2,.07,.1,HC,.1,0x0d1318,'solid')
-  if(detalle)for(let y=3.2;y<HC-.5;y+=3.1)cajaEje(b,f,sC/2,y,.08,sC,.1,.12,0x11181d,'solid')
-  cajaEje(b,f,sC/2,HC+.1,.02,sC+.2,.3,.3,0x23292d,'solid')
-  // поднять крышу куба отдельной плитой
+  // центральный вход: стеклянная дверь в цоколе
+  const sDoor=L-14.25
+  panel(b,f,sDoor-2.15,sDoor+2.15,.15,3.22,.22,0x1a242c,'glass')
+  bloque(b,f,sDoor-2.3,sDoor-2.12,.15,3.28,.18,.28,0x151a1e,'solid')
+  bloque(b,f,sDoor+2.12,sDoor+2.3,.15,3.28,.18,.28,0x151a1e,'solid')
+  bloque(b,f,sDoor-2.3,sDoor+2.3,3.18,3.32,.18,.28,0x151a1e,'solid')
+
+  // Терраса: три широкие ступени вдоль центрального фасада.
+  // Верхняя площадка на 0.66 м, наружный край около 5.4 м от стены.
+  const ter=[[0,.28,3.7,5.4],[0,.56,2.15,3.78],[0,.84,.55,2.23]]
+  for(const [y0,y1,d0,d1] of ter)bloque(b,f,sC+.2,L-.15,y0,y1,d0,d1,0xd0d2ce,'solid')
+  // Марш к двери: поднимается с террасы к порогу.
+  const nEsc=8,yTer=.84,yPor=1.95,dTop=.62,dBot=3.55
+  for(let k=0;k<nEsc;k++){
+   const y1=yTer+(yPor-yTer)*(k+1)/nEsc
+   const d1=dBot-(dBot-dTop)*k/nEsc
+   const d0=dBot-(dBot-dTop)*(k+1)/nEsc
+   bloque(b,f,sDoor-4.3,sDoor+4.3,yTer-.02,y1,d0,d1+.04,0xc9cbc7,'solid')
+  }
+  // поручни по сторонам марша
+  for(const ss of [sDoor-4.15,sDoor+4.15]){
+   bloque(b,f,ss-.04,ss+.04,yPor+.85,yPor+.95,dTop,dBot,0xc5c8c6,'solid')
+   for(const d of [dTop+.15,(dTop+dBot)/2,dBot-.15]){
+    const t=(d-dTop)/(dBot-dTop)
+    const yb=yPor-(yPor-yTer)*t
+    bloque(b,f,ss-.03,ss+.03,yb,yb+.9,d-.03,d+.03,0xc5c8c6,'solid')
+   }
+  }
+
+  // куб: выступает вперёд, стеклянный вход внизу, коричневая полоса у северного края
+  const dK=.85
+  panel(b,f,.15,sC,BAJO,HC,dK,0x31485c,'glass')
+  // боковые щёки выступа
+  {
+   const P=f.p
+   b.face('glass',[P(sC,BAJO,0),P(sC,BAJO,dK),P(sC,HC,dK),P(sC,HC,0)],0x2c4254)
+   b.face('glass',[P(.0,BAJO,dK),P(.0,BAJO,0),P(.0,HC,0),P(.0,HC,dK)],0x2c4254)
+  }
+  panel(b,f,.0,.55,BAJO,HC,dK+.08,0x6e4630,'solid')
+  // вход куба
+  panel(b,f,sC*.38,sC*.72,BAJO,2.7,dK+.10,0x152028,'glass')
+  for(let s=2.0;s<sC-.4;s+=2.4)bloque(b,f,s-.05,s+.05,BAJO,HC-.15,dK+.08,dK+.16,0x1b2329,'solid')
+  for(const y of [3.5,6.6,9.7,12.6])bloque(b,f,.2,sC-.1,y,y+.08,dK+.08,dK+.16,0x151c22,'solid')
+  for(const y of [10.42,10.64,10.86,7.42,7.64,7.86])bloque(b,f,.25,sC-.15,y,y+.07,dK+.10,dK+.18,0x12181c,'solid')
+  bloque(b,f,-.05,sC+.05,HC,HC+.28,dK-.12,dK+.12,0x23292d,'solid')
+  // крыша выступа и прежняя плита над кубом
   {
    const P=f.p
    const fondo=11
-   b.face('cement',[P(0,HC,.04),P(0,HC,-fondo),P(sC,HC,-fondo),P(sC,HC,.04)],0x2a3034)
+   b.face('cement',[P(0,HC,dK),P(0,HC,-fondo),P(sC,HC,-fondo),P(sC,HC,dK)],0x2a3034)
   }
-
  }
  // остальные стороны
  for(const i of [0,1,2,6,7]){
   const f=F[i]
-  muroLiso(b,f,i===2?HC:H,i===2?0x3d5568:GRIS,i===2?'glass':'solid')
-  if(i===2)panel(b,f,0,f.L,BAJO,HC,.04,0x3d5568,'glass')
+  muroLiso(b,f,i===2?HC:H,i===2?0x31485c:GRIS,i===2?'glass':'solid')
   if((i===6||i===7)&&detalle){
-   for(let y=4.6;y<H-1;y+=3.6)panel(b,f,.6,f.L-.6,y,y+2.2,.04,0x8fa0aa,'glass')
+   for(let y=4.6;y<H-1;y+=3.6)panel(b,f,.6,f.L-.6,y,y+2.2,.12,0x8fa0aa,'glass')
   }
   if(i===6){
-   // Южный фасад: пока ровная светлая стена. Скруглённое стекло и вывеска CITY CENTRE по 07.jpg — следующая часть.
-   panel(b,f,0,f.L,BAJO,3.4,.03,0xc9cbcc,'solid')
-   panel(b,f,0,f.L,H-.9,H,.05,0xe6e8e9,'solid')
+   // Южный фасад: ровная светлая стена. Фото 07 — восточный скруглённый угол до реконструкции, не южная стена.
+   panel(b,f,0,f.L,BAJO,3.4,.10,0xc9cbcc,'solid')
+   panel(b,f,0,f.L,H-.9,H,.12,0xe6e8e9,'solid')
   }
  }
 }
