@@ -369,5 +369,10 @@ export default {
  "{n} plantas":"{n} қабат",
  "~{n} plantas (estimado)":"~{n} қабат (бағалау)",
  "Calle aproximada":"Көше шамамен",
- "Buscando dirección…":"Мекенжай ізделуде…"
+ "Buscando dirección…":"Мекенжай ізделуде…",
+ "Lugar, calle o dirección (Тульская 44)":"Орын, көше немесе мекенжай (Тульская 44)",
+ "{distancia} a pie · ~{min} min":"Жаяу {distancia} · ~{min} мин",
+ "No hay ruta a pie · {distancia} en línea recta":"Жаяу маршрут табылмады · тура {distancia}",
+ "No hay ruta en vehículo respetando el sentido de las calles · {distancia} en línea recta":"Қозғалыс бағытын сақтайтын көлік маршруты жоқ · тура {distancia}",
+ "Sin ruta":"Маршрут жоқ"
 };

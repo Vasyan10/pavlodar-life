@@ -48,6 +48,13 @@ export function crearGrafo(vias,incluir=()=>true){
  const rejilla=new Map()
  const segmentos=[]
  let tieneSentido=false
+ // Peatones: sólo se guardan los sentidos prohibidos para vehículos.
+ const peatonal=new Map()
+ function agregarPeatonal(desde,hasta,c,l){
+  let lista=peatonal.get(desde)
+  if(!lista){lista=[];peatonal.set(desde,lista)}
+  lista.push(hasta,c,l)
+ }
 
  function obtenerNodo(x,z){
   const k=Math.round(x*10)+','+Math.round(z*10)
@@ -75,7 +82,9 @@ export function crearGrafo(vias,incluir=()=>true){
    const u=obtenerNodo(x1,z1),v=obtenerNodo(x2,z2)
    if(u===v)continue
    if(sentido>=0)aristas[u].push(v,c,l)
+   else agregarPeatonal(u,v,c,l)
    if(sentido<=0)aristas[v].push(u,c,l)
+   else agregarPeatonal(v,u,c,l)
    const seg={u,v,x1,z1,dx,dz,l2,l,peso,sentido,nombre,tipo}
    const idxSeg=segmentos.length
    segmentos.push(seg)
@@ -132,7 +141,7 @@ export function crearGrafo(vias,incluir=()=>true){
  const marca=new Uint32Array(N)
  let sello=0
 
- return {N,X,Z,inicio,destino,costo,largo,comp,tieneSentido,rejilla,segmentos,gCosto,gDist,previo,marca,siguienteSello:()=>{
+ return {N,X,Z,inicio,destino,costo,largo,comp,tieneSentido,peatonal,rejilla,segmentos,gCosto,gDist,previo,marca,siguienteSello:()=>{
   sello=(sello+1)>>>0
   if(!sello){marca.fill(0);sello=1}
   return sello
@@ -174,6 +183,7 @@ function proyectarCercanos(grafo,x,z,maxDist=SNAP_MAX,compPreferida=0){
 export function calcularRuta(grafo,sx,sz,tx,tz,opts={}){
  if(!grafo||!grafo.N)return null
  const t0=typeof performance!=='undefined'?performance.now():Date.now()
+ const pie=Boolean(opts.pie)
  const maxSnap=opts.maxSnap??SNAP_MAX
  const a=proyectarCercanos(grafo,sx,sz,maxSnap)
  if(!a)return null
@@ -184,7 +194,7 @@ export function calcularRuta(grafo,sx,sz,tx,tz,opts={}){
  // Mismo segmento vial: conexión directa respetando sentido si aplica.
  if(a.seg===b.seg){
   const s=a.seg
-  if((s.sentido===0)||(s.sentido>0&&a.t<=b.t)||(s.sentido<0&&a.t>=b.t)){
+  if(pie||(s.sentido===0)||(s.sentido>0&&a.t<=b.t)||(s.sentido<0&&a.t>=b.t)){
    const dist=Math.abs(b.t-a.t)*s.l
    const ms=(typeof performance!=='undefined'?performance.now():Date.now())-t0
    return {puntos:[[a.px,a.pz],[b.px,b.pz]],distancia:dist,origen:[sx,sz],destino:[tx,tz],ms}
@@ -205,19 +215,19 @@ export function calcularRuta(grafo,sx,sz,tx,tz,opts={}){
  }
 
  // Desde el punto proyectado en el segmento de origen hacia sus extremos permitidos.
- if(a.seg.sentido>=0){
+ if(pie||a.seg.sentido>=0){
   const d=(1-a.t)*a.seg.l
   sembrar(a.seg.v,d*a.seg.peso,d)
  }
- if(a.seg.sentido<=0){
+ if(pie||a.seg.sentido<=0){
   const d=a.t*a.seg.l
   sembrar(a.seg.u,d*a.seg.peso,d)
  }
 
  // Extremos válidos del segmento destino desde donde llegar a b.
  const metas=new Map()
- if(b.seg.sentido>=0)metas.set(b.seg.u,{c:b.t*b.seg.l*b.seg.peso,d:b.t*b.seg.l})
- if(b.seg.sentido<=0)metas.set(b.seg.v,{c:(1-b.t)*b.seg.l*b.seg.peso,d:(1-b.t)*b.seg.l})
+ if(pie||b.seg.sentido>=0)metas.set(b.seg.u,{c:b.t*b.seg.l*b.seg.peso,d:b.t*b.seg.l})
+ if(pie||b.seg.sentido<=0)metas.set(b.seg.v,{c:(1-b.t)*b.seg.l*b.seg.peso,d:(1-b.t)*b.seg.l})
 
  let mejorTotal=Infinity,mejorFin=-1,iter=0
  const maxIter=opts.maxIter??60000
@@ -238,6 +248,15 @@ export function calcularRuta(grafo,sx,sz,tx,tz,opts={}){
    if(nc>=mejorTotal)continue
    if(marca[v]!==sello||nc<gCosto[v]){
     marca[v]=sello;gCosto[v]=nc;gDist[v]=gDist[u]+largo[e];previo[v]=u
+    cola.meter(v,nc+h(v))
+   }
+  }
+  const extra=pie?grafo.peatonal?.get(u):null
+  if(extra)for(let e=0;e<extra.length;e+=3){
+   const v=extra[e],nc=gu+extra[e+1]
+   if(nc>=mejorTotal)continue
+   if(marca[v]!==sello||nc<gCosto[v]){
+    marca[v]=sello;gCosto[v]=nc;gDist[v]=gDist[u]+extra[e+2];previo[v]=u
     cola.meter(v,nc+h(v))
    }
   }

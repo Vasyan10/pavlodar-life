@@ -994,5 +994,10 @@ export default {
  "{n} plantas":"{n} эт.",
  "~{n} plantas (estimado)":"~{n} эт. (оценка)",
  "Calle aproximada":"Улица ориентировочно",
- "Buscando dirección…":"Поиск адреса…"
+ "Buscando dirección…":"Поиск адреса…",
+ "Lugar, calle o dirección (Тульская 44)":"Место, улица или адрес (Тульская 44)",
+ "{distancia} a pie · ~{min} min":"{distancia} пешком · ~{min} мин",
+ "No hay ruta a pie · {distancia} en línea recta":"Пешеходный маршрут не найден · {distancia} по прямой",
+ "No hay ruta en vehículo respetando el sentido de las calles · {distancia} en línea recta":"Нет автомобильного маршрута с учётом направления движения · {distancia} по прямой",
+ "Sin ruta":"Нет маршрута"
 };

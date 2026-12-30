@@ -452,6 +452,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
  busqueda.after(ficha)
  const verMarca=crear('button','','verMarca')
  verMarca.hidden=true;barraMapa.before(verMarca)
+ let modoPreview=false
  let elegido=null,marca=null,pulsables=[],ventana=[],celdasVista=[],ultimoMetro=-1,rutaActiva=null,rutaPreview=null,objetivoRuta=null,ultimoRecalc=0,versionRuta=0,sinRutaActiva=false
  const hitosPorId=new Map((HITOS||[]).map(h=>[h.id,h]))
  const hitosPorNombre=new Map((HITOS||[]).map(h=>[normalizar(h.nombre),h]))
@@ -569,12 +570,60 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   const distTexto=rutaActiva&&objetivoRuta?.fuente==='marca'?distancia(rutaActiva.distancia):distancia(Math.hypot(marca[2]-p.x,marca[3]-p.z))
   verMarca.textContent='↗  '+nombreDe(marca)+' · '+distTexto
  }
+ // A pie no rigen los sentidos únicos. Taxi y domicilios siempre guían al vehículo.
+ const aPie=fuente=>esPavlodar&&!p.seat&&fuente!=='camello'
  function calcularRutaHacia(x,z,fuente,color='#1da51d',nombre=''){
   if(!atlas?.grafo)return null
-  const r=calcularRuta(atlas.grafo,p.x,p.z,x,z)
+  const pie=aPie(fuente)
+  const r=calcularRuta(atlas.grafo,p.x,p.z,x,z,{pie})
   if(!r)return null
-  r.fuente=fuente;r.color=color;r.nombre=nombre
+  r.fuente=fuente;r.color=color;r.nombre=nombre;r.pie=pie
   return r
+ }
+ const avisoSinRuta=crear('div',null,'viaAtlas')
+ avisoSinRuta.id='avisoSinRuta';avisoSinRuta.setAttribute('role','status');avisoSinRuta.hidden=true
+ Object.assign(avisoSinRuta.style,{top:'12px',left:'50%',transform:'translateX(-50%)',right:'auto',width:'max-content',maxWidth:'calc(100% - 24px)',whiteSpace:'normal',boxSizing:'border-box',textAlign:'center'})
+ foto.append(avisoSinRuta)
+ const avisoMini=crear('div','','avisoSinRutaMini')
+ avisoMini.id='avisoSinRutaMini';avisoMini.setAttribute('role','status');avisoMini.hidden=true
+ Object.assign(avisoMini.style,{position:'fixed',zIndex:'20',pointerEvents:'none',background:'#0d1a1ff0',color:'#fff',borderRadius:'8px',padding:'7px 10px',fontSize:'13px',lineHeight:'1.35',width:'max-content',maxWidth:'min(300px, calc(100vw - 24px))',boxSizing:'border-box'})
+ document.body.append(avisoMini)
+ function textoSinRuta(fuente,x,z){
+  const d=distancia(Math.hypot(x-p.x,z-p.z))
+  if(!esPavlodar)return tr('Sin ruta vial · {distancia} en línea recta',{distancia:d})
+  return aPie(fuente)?tr('No hay ruta a pie · {distancia} en línea recta',{distancia:d}):
+   tr('No hay ruta en vehículo respetando el sentido de las calles · {distancia} en línea recta',{distancia:d})
+ }
+ function actualizarAvisosRuta(){
+  let aviso=''
+  if(atlas?.grafo&&!local()){
+   if(elegido&&!rutaPreview)aviso=textoSinRuta('preview',elegido[2],elegido[3])
+   else if(!elegido&&sinRutaActiva&&objetivoRuta)aviso=textoSinRuta(objetivoRuta.fuente,objetivoRuta.x,objetivoRuta.z)
+  }
+  if(avisoSinRuta.textContent!==aviso)avisoSinRuta.textContent=aviso
+  avisoSinRuta.hidden=!aviso
+  const oculto=!esPavlodar||!sinRutaActiva||!objetivoRuta||!modal.hidden||!atlas?.grafo
+  if(!oculto){
+   const t=textoSinRuta(objetivoRuta.fuente,objetivoRuta.x,objetivoRuta.z)
+   if(avisoMini.textContent!==t)avisoMini.textContent=t
+   const mini=$('#mini'),rect=mini.getBoundingClientRect()
+   avisoMini.hidden=!rect.width
+   if(rect.width){
+    const w=avisoMini.offsetWidth,h=avisoMini.offsetHeight
+    let left=rect.left+rect.width/2<innerWidth/2?rect.left:rect.right-w
+    let top=rect.bottom+8
+    if(top+h>innerHeight-12){
+     // En escritorio la minimapa está abajo: colocar el aviso a su lado.
+     if(rect.right+12+w<=innerWidth-12&&rect.left<innerWidth/2){
+      left=rect.right+12;top=rect.top
+     }else if(rect.left-12-w>=12){
+      left=rect.left-12-w;top=rect.top
+     }else top=rect.top-h-8
+    }
+    avisoMini.style.left=Math.max(12,Math.min(innerWidth-w-12,left))+'px'
+    avisoMini.style.top=Math.max(12,Math.min(innerHeight-h-12,top))+'px'
+   }
+  }else avisoMini.hidden=true
  }
  function seleccionarPunto(d,centrar=false){
   preguntar(false)
@@ -591,14 +640,16 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
    if(atlas?.grafo&&!local()){
     rutaPreview=calcularRutaHacia(d[2],d[3],'preview','#1da51d',nombreDe(d))
    }
+   modoPreview=aPie('preview')
    if(rutaPreview){
-    const mins=Math.max(1,Math.round(rutaPreview.distancia/580))
-    dist.textContent=tr('{distancia} por carretera · ~{min} min',{distancia:distancia(rutaPreview.distancia),min:mins})
+    const mins=Math.max(1,Math.round(rutaPreview.distancia/(rutaPreview.pie?75:580)))
+    dist.textContent=tr(rutaPreview.pie?'{distancia} a pie · ~{min} min':'{distancia} por carretera · ~{min} min',{distancia:distancia(rutaPreview.distancia),min:mins})
    }else if(atlas?.grafo&&!local()){
-    dist.textContent=tr('Sin ruta vial · {distancia} en línea recta',{distancia:distancia(linea)})
+    dist.textContent=textoSinRuta('preview',d[2],d[3])
    }else{
     dist.textContent=tr('{distancia} en línea recta',{distancia:distancia(linea)})
    }
+   dist.style.whiteSpace=atlas?.grafo&&!local()&&!rutaPreview?'normal':''
    marcar.innerHTML=glifo('X')+' '+(d===marca?tr('Quitar ruta'):tr('Ruta'));viajarYa.innerHTML=glifo('Y')+' '+tr('Viajar')
    if(centrar&&!local()){cx=d[2];cz=d[3];zoom=Math.max(zoom,d[1]==='Edificio'?115:36);centrarVista()}
    if(panel.scrollHeight>panel.clientHeight)ficha.scrollIntoView({block:'nearest'})
@@ -612,7 +663,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
    if(objetivoRuta?.fuente==='marca'){rutaActiva=null;objetivoRuta=null;sinRutaActiva=false;versionRuta++}
    miniTexto.innerHTML=rotuloMini
   }else{
-   objetivoRuta={x:d[2],z:d[3],nombre:nombreDe(d),color:'#1da51d',fuente:'marca'}
+   objetivoRuta={x:d[2],z:d[3],nombre:nombreDe(d),color:'#1da51d',fuente:'marca',pie:aPie('marca'),desde:[p.x,p.z]}
    rutaActiva=calcularRutaHacia(d[2],d[3],'marca','#1da51d',nombreDe(d))
    sinRutaActiva=!rutaActiva&&!!atlas?.grafo
    ultimoRecalc=performance.now();versionRuta++
@@ -629,21 +680,32 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   }
   if(!atlas&&!cargando&&!fallo){cargar();return}
   if(!atlas?.grafo)return
-  const cambio=!objetivoRuta||objetivoRuta.fuente!==meta.fuente||Math.hypot(objetivoRuta.x-meta.x,objetivoRuta.z-meta.z)>12
+  const pie=aPie(meta.fuente)
+  const cambio=!objetivoRuta||objetivoRuta.fuente!==meta.fuente||Math.hypot(objetivoRuta.x-meta.x,objetivoRuta.z-meta.z)>12||Boolean(objetivoRuta.pie)!==pie
   const ahora=performance.now()
   let fueraDeRuta=false
   if(!cambio&&rutaActiva){
    const prog=progresoRuta(rutaActiva,p.x,p.z)
    if(prog&&prog.distRuta>45&&ahora-ultimoRecalc>1500)fueraDeRuta=true
   }
-  if(cambio||fueraDeRuta||(!rutaActiva&&!sinRutaActiva&&ahora-ultimoRecalc>1500)){
-   objetivoRuta={...meta}
+  // Si no había ruta, volver a buscar al desplazarse a otra calle.
+  const reintentar=!cambio&&!rutaActiva&&sinRutaActiva&&ahora-ultimoRecalc>2000&&
+   (!objetivoRuta.desde||Math.hypot(objetivoRuta.desde[0]-p.x,objetivoRuta.desde[1]-p.z)>25)
+  if(cambio||fueraDeRuta||reintentar||(!rutaActiva&&!sinRutaActiva&&ahora-ultimoRecalc>1500)){
+   objetivoRuta={...meta,pie,desde:[p.x,p.z]}
    rutaActiva=calcularRutaHacia(meta.x,meta.z,meta.fuente,meta.color||'#1da51d',meta.nombre||'')
    sinRutaActiva=!rutaActiva
+   if(!rutaActiva&&esPavlodar){miniTexto.textContent=tr('Sin ruta');ultimoMetro=-1}
    ultimoRecalc=ahora;versionRuta++
    if(meta.fuente==='marca')actualizarResumenMarca()
   }
  }
+ function dibujarAvisos(){
+  if(elegido&&atlas?.grafo&&modoPreview!==aPie('preview'))seleccionarPunto(elegido)
+  actualizarAvisosRuta()
+ }
+ setInterval(actualizarAvisosRuta,400)
+
  function dibujarRutaMini(ctx,s){
   if(!rutaActiva?.puntos||rutaActiva.puntos.length<2)return
   const prog=progresoRuta(rutaActiva,p.x,p.z)
@@ -717,7 +779,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   if(d<7){fijar(null);return}
   if(!rutaActiva&&ultimoMetro!==Math.round(d)){
    ultimoMetro=Math.round(d)
-   miniTexto.textContent='◆ '+distancia(d)
+   miniTexto.textContent=(esPavlodar&&sinRutaActiva?tr('Sin ruta'):'◆ '+distancia(d))
   }
   const a=Math.atan2(z,x),r=Math.min(176,d*s)
   ctx.save();ctx.translate(220,220);ctx.rotate(a);ctx.translate(r,0)
@@ -728,6 +790,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
  function dibujar(){
   pendiente=0
   if(modal.hidden)return
+  dibujarAvisos()
   const w=foto.clientWidth,h=foto.clientHeight
   if(!w||!h)return
   const dpr=Math.min(devicePixelRatio||1,2)
@@ -1021,7 +1084,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   foto.style.backgroundImage=local()?'url(ortofoto.webp)':''
   guia.innerHTML=local()?tr('Selecciona una parada'):doble(tr('Arrastra o toca una vía'),tr('Elige una vía o una parada'))
   controles.hidden=escala.hidden=flecha.hidden=local()
-  busqueda.value='';busqueda.placeholder=local()?tr('Buscar parada'):tr('Lugar, vía o cruce (11 con 82)')
+  busqueda.value='';busqueda.placeholder=local()?tr('Buscar parada'):esPavlodar?tr('Lugar, calle o dirección (Тульская 44)'):tr('Lugar, vía o cruce (11 con 82)')
   pie.innerHTML=esPavlodar?'© OpenStreetMap · Geofabrik · Павлодар':local()?tr('Foto aérea: SDP / IDECA'):'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Catastro Bogotá'
   mensaje(local()||atlas?'':tr('Cargando vías…'))
   if(!local()&&!atlas)cargar()
