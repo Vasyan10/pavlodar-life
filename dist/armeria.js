@@ -1,3 +1,4 @@
+import {duplicarServicio} from './npcRayony.js'
 import {reubicarLocales} from './pavlodarJugable.js'
 // Armería: un vendedor en la puerta del local. Con F se abre la tienda para
 // comprar las armas del catálogo y paquetes de munición con la plata de las misiones.
@@ -19,6 +20,7 @@ const LOCALES=[
  {nombre:'El Boyaco',modelo:0,persona:'obrero01',x:-8774.2,z:4944.5}           // Fontibón
 ]
 reubicarLocales(LOCALES,'armerias')
+LOCALES.push(...duplicarServicio(LOCALES,'armerias').slice(LOCALES.length))
 const NARANJA=0xff6a2b
 
 export function armeria({hud,say,gente,liberar,alComprar}){

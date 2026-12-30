@@ -1,3 +1,5 @@
+import {esPavlodar} from './pavlodarMundo.js'
+import {RAYONES,PUNTOS_RAYONES} from './npcRayony.js'
 // Tiendas de ropa: un vendedor en el andén de cada almacén. Con F se abre el
 // catálogo; "Probar" deja ver la pinta puesta en el personaje sin comprarla.
 // Lo comprado queda en el ropero de las casas (casas.js) para siempre.
@@ -34,7 +36,16 @@ export function ropa({hud,say,gente,liberar,vestir,alComprar}){
  hud.appendChild(caja)
 
  let actual=null,probada=null
- const vendedores=TIENDAS.map(t=>gente.crear({...t.vendedor,tienda:t,color:ROSA,etiqueta:tr('Entrar a {lugar}',{lugar:t.nombre}),alHablar(){abrir(this)}}))
+ // Оставляем продавца с самым большим ассортиментом одежды.
+ const assortiment=t=>PINTAS.filter(q=>q.tienda===t.id).length
+ const principal=TIENDAS.reduce((a,b)=>assortiment(b)>assortiment(a)?b:a,TIENDAS[0])
+ const indice=TIENDAS.indexOf(principal)
+ const puntosRopa=PUNTOS_RAYONES.ropa.filter(s=>s.index===0).map(s=>({...s,index:indice}))
+ const tiendasRayones=[...(esPavlodar?TIENDAS.filter(t=>t===principal||Math.hypot(t.vendedor.x-39999,t.vendedor.z-39987)>300):TIENDAS),...(esPavlodar?puntosRopa:[]).map(s=>{
+  const t=TIENDAS[s.index],nombre=t.nombre+' · '+RAYONES[s.rayon].nombre
+  return {...t,nombre,lugar:s.calle,vendedor:{...t.vendedor,x:s.x,z:s.z,a:s.a,calle:s.calle,via:s.via,rayon:s.rayon,porDistancia:true}}
+ })]
+ const vendedores=tiendasRayones.map(t=>gente.crear({...t.vendedor,tienda:t,color:ROSA,etiqueta:tr('Entrar a {lugar}',{lugar:t.nombre}),alHablar(){abrir(this)}}))
  const panel={get q(){return actual},e:cerrar,raton:true,cerrar(){
   caja.hidden=true;actual=null
   // Al salir sin comprar se vuelve a la pinta propia
@@ -46,7 +57,7 @@ export function ropa({hud,say,gente,liberar,vestir,alComprar}){
   if(!actual)return
   const t=actual.tienda,plata=arsenal.plata,vista=probada||ropero.puesta
   let grupo='',filas=''
-  for(const q of PINTAS.filter(q=>q.tienda===t.id)){
+  for(const q of PINTAS.filter(q=>esPavlodar?!!q.tienda:q.tienda===t.id)){
    if(q.grupo!==grupo){grupo=q.grupo;filas+=`<h4>${tr(grupo)}</h4>`}
    const tiene=ropero.tiene(q.id),puesta=ropero.puesta===q.id
    filas+=`<div class="fila${vista===q.id?' vista':''}"><div><b>${tr(q.nombre)}</b><small>${tiene?(puesta?tr('La llevas puesta'):tr('En tu ropero')):pesos(q.precio)}</small></div>
