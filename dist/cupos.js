@@ -15,6 +15,8 @@
 //   escaso           patio muy lleno: sólo unos pocos de estos se relevan a la vez (parqueados.js).
 //   lejano           con modelo pero sin carro quieto dibujado: el de verdad se pone desde lejos, como en la calle.
 // lote.quieto: nadie entra ni sale por su cuenta (parqueaderos.js no lo recorre).
+import {sinParqueoAutodromo} from './zonaAutodromo.js'
+
 export const lotes=new Map()
 export const paso=48
 const rejilla=new Map(),clave=(i,j)=>i*4096+j
@@ -31,6 +33,9 @@ export function cupo(x,z,a,{ocupado=true,modelo=null,color=0xc8cacb,taxi=false,r
 export function registrarLote(lote){
  const antes=lotes.get(lote.id)
  if(antes)return antes
+ // Общий реестр стоянок: убрать места на автодроме до отрисовки и появления машин.
+ if(lote.cupos.some(c=>sinParqueoAutodromo(c.x,c.z)))
+  lote={...lote,cupos:lote.cupos.filter(c=>!sinParqueoAutodromo(c.x,c.z))}
  // Un predio enorme se atiende por partes: su plano sólo se arma con el suelo de
  // alrededor ya cargado.
  const X=lote.cupos.map(c=>c.x),Z=lote.cupos.map(c=>c.z),tramo=190
