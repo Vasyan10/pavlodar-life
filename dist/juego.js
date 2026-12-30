@@ -959,7 +959,8 @@ horaControl.oninput=()=>{
 }
 horaControl.onchange=aplicarHora
 function pause(){
- if(paused){aplicarHora();if(horaAutomatica)indicarHora(horaLocal);$('#sinMando').hidden=true}
+ // При автоматических часах Павлодара ползунок округлён до получаса: не применять его при закрытии паузы, иначе время сбивается и авточасы выключаются.
+ if(paused){if(!horaAutomatica)aplicarHora();else indicarHora(horaLocal);$('#sinMando').hidden=true}
  else{
   // Lo que con mando sólo vive en la interfaz, repetido en la pausa.
   $('#salaMando').hidden=!$('#abrirSala');$('#chatMando').hidden=$('#chat .abrir')?.hidden!==false
