@@ -1,5 +1,3 @@
-import {PUNTOS_RAYONES} from './npcRayony.js'
-import {esPavlodar as esPavlodarRayones} from './pavlodarMundo.js'
 import {adaptarCasas} from './pavlodarJugable.js'
 // Casas del jugador. Cada una tiene un portero en la entrada (F para entrar),
 // un ropero con la ropa comprada (ropero.js) y un garaje en la calle del frente.
@@ -123,13 +121,6 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
   Object.defineProperty(q,'etiqueta',{get:()=>propia(c)?tr('Entrar a tu casa'):tr('Ver el {casa}',{casa:enFrase(c)})})
   return q
  })
- for(const s of esPavlodarRayones?PUNTOS_RAYONES.casas:[]){
-  const c=CASAS[s.index]
-  const q=gente.crear({...c.portero,x:s.x,z:s.z,a:s.a,calle:s.calle,via:s.via,rayon:s.rayon,porDistancia:true,casa:c,color:AZUL,
-   alHablar(){propia(c)&&c.interior&&mundo?entrar(this):abrir(this)}})
-  Object.defineProperty(q,'etiqueta',{get:()=>propia(c)?tr('Entrar a tu casa'):tr('Ver el {casa}',{casa:enFrase(c)})})
-  porteros.push(q)
- }
  const panel={get q(){return actual},e:cerrar,raton:true,cerrar(){caja.hidden=true;actual=null}}
  function abrir(q){
   actual=q
@@ -142,7 +133,7 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
  // ---- Interior ----
  // sistema: casaInterior.js, cargado con la primera entrada. dentro: la casa recorrida.
  // modo: panel abierto adentro ('ropero' frente al clóset o 'llaves' junto a la puerta).
- let sistema=null,dentro=null,modo=null,cambiando=false,salidaRayon=null
+ let sistema=null,dentro=null,modo=null,cambiando=false
  // Un viaje puede empezar mientras se descarga el piso o durante el fundido.
  // Solo la transición vigente puede mover al jugador o cambiar la pantalla.
  let turno=0
@@ -176,7 +167,6 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
    if(impedimento){say(impedimento);return}
    sistema.entrar(interior)
    dentro=c
-   salidaRayon=q.rayon?{x:q.x+Math.sin(q.a)*1.2,z:q.z+Math.cos(q.a)*1.2,a:q.via[2]}:null
    if(!visita&&estado.ultima!==c.id){estado.ultima=c.id;guardar()}
    say(tr(c.corto)+' · '+tr(sistema.adentro.piso)+(propia(c)?'':' · '+tr('Visita')))
   }catch(e){
@@ -187,7 +177,7 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
  }
  async function salirCasa(){
   if(cambiando||!dentro)return
-  const t=++turno,c=dentro,P=salidaRayon||puertaDe(c)
+  const t=++turno,c=dentro,P=puertaDe(c)
   cambiando=true;cerrarAdentro()
   try{
    await fundir(1)
