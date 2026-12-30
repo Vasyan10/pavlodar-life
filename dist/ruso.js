@@ -1093,6 +1093,7 @@ export default {
  "En turno":"На смене",
  "Próximamente":"Скоро",
  "Para trabajar de taxista, postúlate en el Centro de empleo.":"Чтобы работать таксистом, устройтесь в Центре занятости.",
+  "Pulsa de nuevo para terminar el turno": "Нажмите ещё раз, чтобы завершить смену",
  "Cambiaste de turno":"Смена изменена",
  "Renunciaste al turno":"Вы завершили смену",
  "No hay vehículos disponibles ahora mismo. Intenta en un momento.":"Сейчас нет свободных служебных машин. Попробуйте чуть позже.",

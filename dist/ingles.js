@@ -929,6 +929,7 @@ export default {
  "En turno":"On shift",
  "Próximamente":"Coming soon",
  "Para trabajar de taxista, postúlate en el Centro de empleo.":"To work as a taxi driver, apply at the Job Center.",
+  "Pulsa de nuevo para terminar el turno": "Press again to end the shift",
  "Cambiaste de turno":"You switched shifts",
  "Renunciaste al turno":"You quit the shift",
  "No hay vehículos disponibles ahora mismo. Intenta en un momento.":"No work vehicles are available right now. Try again in a moment.",
