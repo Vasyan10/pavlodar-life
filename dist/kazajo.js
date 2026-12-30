@@ -1013,4 +1013,5 @@ export default {
  "Entrega: {lugar}. Detente y pulsa F":"Жеткізу: {lugar}. Тоқтап, F басыңыз",
  "viajes: {n}":"рейс: {n}",
  "El camión se averió, terminó el turno":"Жүк көлігі бұзылды, ауысым аяқталды",
+ "Pedido: {km} km por carretera · {plata} después del alquiler":"Тапсырыс: жолмен {km} км · жалдау ақысынан кейін {plata}",
 };

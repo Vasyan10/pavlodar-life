@@ -1352,4 +1352,5 @@ export default {
  "Entrega: {lugar}. Detente y pulsa F":"Доставка: {lugar}. Остановитесь и нажмите F",
  "viajes: {n}":"рейсов: {n}",
  "El camión se averió, terminó el turno":"Грузовик сломан, смена закончена",
+ "Pedido: {km} km por carretera · {plata} después del alquiler":"Заказ: {km} км по дороге · {plata} после вычета аренды",
 };

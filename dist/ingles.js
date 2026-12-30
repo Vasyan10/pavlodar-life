@@ -1188,4 +1188,5 @@ export default {
  "Entrega: {lugar}. Detente y pulsa F":"Delivery: {lugar}. Stop and press F",
  "viajes: {n}":"trips: {n}",
  "El camión se averió, terminó el turno":"The truck broke down, the shift ended",
+ "Pedido: {km} km por carretera · {plata} después del alquiler":"Order: {km} km by road · {plata} after rental",
 };

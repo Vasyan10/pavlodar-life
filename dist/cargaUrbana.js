@@ -36,10 +36,9 @@ export const PUNTOS_GRUZ=[
   accessPath:[[41456.1,43918.3],[41456.1,43894.3],[41454.2,43891.0]]},
 ]
 
-// Ставка ceny.json 6900 + 2,3/м, уменьшенная под цель ~64 556 ₸/ч до аренды.
-// Цикл от площадки: ближайшая погрузка ПластОткос, ближайшая доставка Автобаза, 4427 м по прямой,
-// около 521 с по физике nhr и дорожному графу, плюс остановки на F. Округление до 1 ₸.
-export const TARIFA_GRUZ={base:3773,porMetro:1.258,redondeo:1}
+// Цель ~64 556 ₸/ч до аренды. 628 ₸ покрывают около 35 с на погрузку, выгрузку, разгон и торможение.
+// 1,374 ₸ за метр дороги соответствуют средней скорости грузовика около 13,05 м/с.
+export const TARIFA_GRUZ={base:628,porMetro:1.374,redondeo:1}
 export const MAX_REIS_GRUZ=6500
 export const ARRIENDO_GRUZ=13800
 // Доля аренды берётся из trabajos.js (#122): 10% с каждой выплаты, без предоплаты.
@@ -55,9 +54,28 @@ export function pagoGruz(metros,multiplicador=1){
  return Math.round(bruto/TARIFA_GRUZ.redondeo)*TARIFA_GRUZ.redondeo
 }
 
+// Длина пути по дорожному графу Павлодара вместе с подъездами, в метрах.
+export const RUTAS_GRUZ={
+ 'factory-plastotkos':{'factory-molzavod':7875,'factory-koktem':8590,'warehouse-metro':7467,'warehouse-astra':12401,'warehouse-avtobaza':6291},
+ 'factory-molzavod':{'factory-plastotkos':7806,'factory-koktem':993,'warehouse-metro':1147,'warehouse-astra':5045,'warehouse-avtobaza':8938},
+ 'factory-koktem':{'factory-plastotkos':8521,'factory-molzavod':993,'warehouse-metro':1862,'warehouse-astra':4486,'warehouse-avtobaza':9653},
+ 'warehouse-metro':{'factory-plastotkos':7398,'factory-molzavod':1147,'factory-koktem':1862,'warehouse-astra':5673,'warehouse-avtobaza':8481},
+ 'warehouse-astra':{'factory-plastotkos':12332,'factory-molzavod':5045,'factory-koktem':4486,'warehouse-metro':5673,'warehouse-avtobaza':13464},
+ 'warehouse-avtobaza':{'factory-plastotkos':6248,'factory-molzavod':8942,'factory-koktem':9657,'warehouse-metro':8534,'warehouse-astra':13468},
+ 'gruzPloshadka':{'factory-plastotkos':789,'factory-molzavod':7196,'factory-koktem':7911,'warehouse-metro':6788,'warehouse-astra':11722,'warehouse-avtobaza':6014},
+}
 const distPuntos=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 
-// Погрузка в ближайшей точке к грузовику. Доставка в ближайшую другую точку не дальше 6,5 км.
+export function metrosRutaGruz(a,b){
+ if(a===b||a?.id&&a.id===b?.id)return 0
+ const ruta=RUTAS_GRUZ[a.id]?.[b.id]
+ if(Number.isFinite(ruta))return ruta
+ return Math.round(distPuntos(a,b)*1.27)
+}
+
+// Погрузка в ближайшей точке. Доставка: ближайшая точка в 1,5–4 км,
+// а если такой нет — ближайшая другая точка. Длина рейса не больше 6,5 км.
+// Расстояния и оплата фиксируются при выдаче заказа, одометр не используется.
 export function elegirPedidoGruz(lista,x,z){
  if(!lista?.length)return null
  let origen=lista[0],mejor=Infinity
@@ -65,15 +83,24 @@ export function elegirPedidoGruz(lista,x,z){
   const d=Math.hypot(punto.x-x,punto.z-z)
   if(d<mejor){mejor=d;origen=punto}
  }
- let destino=null,cercaDest=Infinity
+ const opciones=[]
  for(const punto of lista){
   if(punto===origen)continue
   const d=distPuntos(origen,punto)
-  if(d>MAX_REIS_GRUZ)continue
-  if(d<cercaDest){cercaDest=d;destino=punto}
+  const ruta=metrosRutaGruz(origen,punto)
+  if(d>MAX_REIS_GRUZ||ruta>MAX_REIS_GRUZ)continue
+  opciones.push({punto,d,ruta})
  }
- if(!destino)return null
- return {origen,destino,metros:cercaDest}
+ const preferidas=opciones.filter(o=>o.d>=1500&&o.d<=4000)
+ let elegido=null
+ for(const o of preferidas.length?preferidas:opciones)if(!elegido||o.d<elegido.d)elegido=o
+ if(!elegido)return null
+ let previo=0
+ if(mejor>=16){
+  const conocido=[PLATAFORMA_GRUZ,...lista].find(q=>Math.hypot(q.x-x,q.z-z)<16)
+  previo=conocido?metrosRutaGruz(conocido,origen):Math.round(mejor*1.27)
+ }
+ return {origen,destino:elegido.punto,metros:elegido.d,ruta:elegido.ruta,previo,bruta:pagoGruz(elegido.ruta+previo,NIVEL_CAMION[0].multiplicador)}
 }
 
 export function nivelCamion(entregas){
@@ -162,7 +189,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  let abierto=false
  const panel={get q(){return abierto?despachador:null},e:cerrar,raton:true,cerrar(){caja.hidden=true;abierto=false}}
 
- let turno=false,camion=null,fase='',origen=null,destino=null,cargado=false,turnoViajes=0,turnoPago=0,confirmar=0
+ let turno=false,camion=null,fase='',origen=null,destino=null,pedidoFijo=null,cargado=false,turnoViajes=0,turnoPago=0,confirmar=0
  let pruebaSalto=false
 
  const pedidosTaxi=()=>camello?.totales?.taxi|0
@@ -177,13 +204,13 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   const x=camion?.x??p.x, z=camion?.z??p.z
   const pedido=elegirPedidoGruz(PUNTOS_GRUZ,x,z)
   if(!pedido){
-   origen=destino=null
+   origen=destino=null;pedidoFijo=null
    cargado=false
    fase='recoger'
    ponerMarca(null)
    return
   }
-  origen=pedido.origen;destino=pedido.destino
+  origen=pedido.origen;destino=pedido.destino;pedidoFijo=pedido
   cargado=false
   fase='recoger'
   ponerMarca(origen)
@@ -201,7 +228,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
 
  function terminar(motivo){
   if(!turno)return
-  turno=false;fase='';origen=destino=null;cargado=false;confirmar=0
+  turno=false;fase='';origen=destino=null;pedidoFijo=null;cargado=false;confirmar=0
   ponerMarca(null)
   liberar()
   hudTurno.hidden=true
@@ -286,8 +313,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    return true
   }
   if(fase==='llevar'&&cargado&&cerca(destino)){
-   const metros=Math.hypot(destino.x-origen.x,destino.z-origen.z)
-   const bruto=pagoGruz(metros,NIVEL_CAMION[0].multiplicador)
+   const bruto=pedidoFijo.bruta
    const alquiler=Math.round(bruto*arriendo)
    const pago=bruto-alquiler
    arsenal.sumar(pago)
@@ -313,6 +339,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   const meta=fase==='llevar'?destino:fase==='recoger'?origen:camion
   const dist=meta?Math.round(Math.hypot(meta.x-p.x,meta.z-p.z))+' м':''
   hudTurno.innerHTML='<b>'+tr('Carga urbana')+'</b><div>'+obj+'</div><div>'+dist+' · '+pesos(turnoPago)+' · '+tr('viajes: {n}',{n:totales.entregas})+'</div>'
+   +(pedidoFijo?'<div>'+tr('Pedido: {km} km por carretera · {plata} después del alquiler',{km:(pedidoFijo.ruta/1000).toFixed(1),plata:pesos(pedidoFijo.bruta-Math.round(pedidoFijo.bruta*arriendo))})+'</div>':'')
    +'<button data-fin="1">'+tr('Terminar turno')+'</button>'
   hudTurno.querySelector('[data-fin]').onclick=e=>{e.stopPropagation();terminar()}
  }
@@ -344,7 +371,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    return lista
   },
   terminar,
-  estado:()=>({turno,fase,origen,destino,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo}:null,pruebaSalto,plata:arsenal.plata,jugador:{x:p.x,z:p.z,a:p.a,v:p.v,seat:p.seat===camion}}),
+  estado:()=>({turno,fase,origen,destino,ruta:pedidoFijo?.ruta??null,previo:pedidoFijo?.previo??null,bruta:pedidoFijo?.bruta??null,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo}:null,pruebaSalto,plata:arsenal.plata,jugador:{x:p.x,z:p.z,a:p.a,v:p.v,seat:p.seat===camion}}),
   abrirPrueba(){if(prueba){pruebaSalto=true;abrir();return true}return false},
   pruebaIr(x,z){
    if(!prueba)return false
