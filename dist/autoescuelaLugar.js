@@ -6,6 +6,21 @@ import {altura} from './relieve.js'
 import {mergeGeometries} from './BufferGeometryUtils.js'
 import {solidoSuelto} from './espacio.js'
 import {ENTRADA_AUTOCZON,RUTA_EXAMEN,AREA_ESTACIONAMIENTO} from './datosAutoescuela.js'
+import {registrarKabinet,puntoOficinaDe} from './kabinety.js'
+
+
+export const AVTOCZON_KABINET={
+ id:'avtoczon',
+ nombre:'АвтоЦОН · Кабинет',
+ titulo:'АВТОЦОН',
+ subtitulo:'ул. Космонавтов, 2 · Экзамен и права',
+ entrada:{x:40325.0,z:36650.2,a:Math.PI/2,r:2.6,etiqueta:'Войти в кабинет · АвтоЦОН'},
+ salida:{x:40326.5,z:36650.2,a:Math.PI/2},
+ sitio:{x:40300.0,z:36647.0,sobre:16},
+ oficina:{u:3.0,v:2.45,r:2.2,a:Math.PI,etiqueta:'Стол экзаменатора'},
+}
+registrarKabinet(AVTOCZON_KABINET)
+export const AVTOCZON_OFICINA=puntoOficinaDe(AVTOCZON_KABINET)
 
 // Данные места для импорта другими модулями. heading как у машин: вперёд (sin a, −cos a).
 export const AUTOESCUELA={
@@ -300,6 +315,96 @@ export function autoescuelaLugar({activo=true}={}){
   agregar(new T.CylinderGeometry(.105,.145,.13,10),F.m(0,.57,0),BLANCO)
  }
 
+ 
+ // Парковка АвтоЦОНа к северо-востоку от здания (x 40322..40352, z 36604..36624).
+ // Оформление по мотивам cerramientos.js (porteria: жёлтые тумбы со шлагбаумами, будка охраны, ограда) и синий знак P.
+ {
+  const px0=40322,px1=40352,pz0=36604,pz1=36624
+  const pmx=(px0+px1)/2,pmz=(pz0+pz1)/2 // (40337, 36614)
+  // Асфальтовое покрытие площадки.
+  quad([[px0,pz0],[px1,pz0],[px1,pz1],[px0,pz1]],0x43474b,Y_RAYA-.015)
+  // Разметка: 2 ряда по 7 мест (север и юг, за исключением проезда по центру южной стороны).
+  const nPlazas=7,paso=(px1-px0-2)/nPlazas
+  // Северный ряд (z 36604.6..36609.8)
+  linea([px0+1,pz0+.5],[px1-1,pz0+.5],.12,BLANCO)
+  for(let i=0;i<=nPlazas;i++){
+   const sx=px0+1+i*paso
+   linea([sx,pz0+.5],[sx,pz0+5.6],.12,BLANCO)
+  }
+  // Южный ряд: по 2 места слева и справа от въезда (въезд x 40333.2..40340.8).
+  for(const [a0,cnt] of [[px0+1,2],[px1-1-2*paso,2]]){
+   linea([a0,pz1-.5],[a0+cnt*paso,pz1-.5],.12,BLANCO)
+   for(let i=0;i<=cnt;i++){
+    const sx=a0+i*paso
+    linea([sx,pz1-.5],[sx,pz1-5.6],.12,BLANCO)
+   }
+  }
+  // Белая стрелка въезда на асфальте.
+  linea([pmx,pz1-1.2],[pmx,pz1-4.8],.28,BLANCO)
+  linea([pmx,pz1-4.8],[pmx-.9,pz1-3.7],.22,BLANCO)
+  linea([pmx,pz1-4.8],[pmx+.9,pz1-3.7],.22,BLANCO)
+
+  // Периметральная ограда (тёмный металл, стойки + верхняя и средняя перекладины).
+  const CERC=0x2a2f34
+  const tramoCerca=(ax,az,bx,bz)=>{
+   const dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz)
+   if(L<.5)return
+   // Проще: строим в локальной системе, где local +X = (dx/L, dz/L).
+   const ux=dx/L,uz=dz/L,nx=-uz,nz=ux
+   const mBox=(s,y,w,hh,d)=>{
+    const wx=ax+ux*s,wz=az+uz*s,by=altura(wx,wz)
+    const M=new T.Matrix4().makeBasis(new T.Vector3(ux,0,uz),new T.Vector3(0,1,0),new T.Vector3(nx,0,nz))
+    M.setPosition(wx-ox,by+y,wz-oz)
+    agregar(new T.BoxGeometry(w,hh,d),M,CERC)
+   }
+   mBox(L/2,1.45,L,.06,.06)
+   mBox(L/2,.75,L,.05,.05)
+   mBox(L/2,.12,L,.16,.14)
+   const k=Math.max(2,Math.ceil(L/2.6))
+   for(let j=0;j<=k;j++)mBox(L*j/k,.8,.07,1.6,.07)
+   const giro=Math.atan2(uz,ux)
+   obstaculos.push({x:(ax+bx)/2,z:(az+bz)/2,w:L,d:.22,giro})
+   quitar.push(solidoSuelto((ax+bx)/2,(az+bz)/2,L,.22,giro))
+  }
+  tramoCerca(px0,pz0,px1,pz0) // север
+  tramoCerca(px0,pz0,px0,pz1) // запад
+  tramoCerca(px1,pz0,px1,pz1) // восток
+  tramoCerca(px0,pz1,pmx-3.8,pz1) // юг слева от въезда
+  tramoCerca(pmx+3.8,pz1,px1,pz1) // юг справа от въезда
+
+  // Въезд парковки на южной стороне (pmx, pz1), обращён к площади АвтоЦОНа (S).
+  // По образцу cerramientos.js (porteria): две жёлтые тумбы с поднятыми красно-белыми стрелами (abierta) и зелёная будка охраны.
+  const Fp=marco(pmx,pz1,S)
+  for(const s of [-1,1]){
+   const sx=s*3.6
+   caja(Fp,sx,.52,0,.36,1.04,.36,0xe8b923)
+   caja(Fp,sx,1.07,0,.40,.08,.40,0x2b2e30)
+   solido(Fp,sx,0,.42,.42)
+   // Поднятая полосатая стрела (открытый проезд, угол ~78°).
+   const ang=1.36,len=3.2,segs=6
+   for(let j=0;j<segs;j++){
+    const r0=len*j/segs,r1=len*(j+1)/segs,rm=(r0+r1)/2
+    const lx=sx-s*rm*Math.cos(ang),ly=.95+rm*Math.sin(ang)
+    const M=Fp.m(lx,ly,0).multiply(new T.Matrix4().makeRotationZ(s*(Math.PI/2-ang)))
+    agregar(new T.BoxGeometry(.09,len/segs+.01,.09),M,j%2?0xf2f1ec:0xc3281f)
+   }
+  }
+  // Будка охраны (как caseta в cerramientos.js: зелёные стены, полоса стёкол, нависающая крыша).
+  {
+   const bx=5.5,bz=-2.2,w=2.3,f=2.0,VERDE=0x3f8f5f,VERDE_OSC=0x2d6b47
+   caja(Fp,bx,.48,bz,w,.96,f,VERDE)
+   caja(Fp,bx,1.50,bz,w-.12,1.08,f-.12,0x52646d)
+   for(const i of [-1,1])for(const j of [-1,1])caja(Fp,bx+i*(w/2-.06),1.50,bz+j*(f/2-.06),.12,1.08,.12,VERDE_OSC)
+   caja(Fp,bx,2.28,bz,w,.48,f,VERDE)
+   caja(Fp,bx,2.60,bz,w+.7,.16,f+.7,VERDE_OSC)
+   solido(Fp,bx,bz,w+.1,f+.1)
+  }
+  // Синий знак «P · ПАРКОВКА · АвтоЦОН · 24 ЧАСА» слева от въезда.
+  cartel(pmx-5.3,pz1+.35,S,['P  ПАРКОВКА','АвтоЦОН · 24 ЧАСА'],['P  ПАРКОВКА','АвтоЦОН · 24 ЧАСА'],{
+   w:2.4,alto:1.65,y:2.05,op:{fondo:'#16468c',tinta:'#ffffff',ancho:640,alto:440}
+  })
+ }
+
  for(const tipo of ['solido','pintura']){
   const geo=mergeGeometries(partes[tipo])
   for(const p of partes[tipo])p.dispose()
@@ -327,5 +432,5 @@ export function autoescuelaLugar({activo=true}={}){
   requestAnimationFrame(cuadro)
  }
  requestAnimationFrame(cuadro)
- return {grupo,datos:AUTOESCUELA,actualizar,obstaculos,conos,liberar(){for(const q of quitar)q()}}
+ return {grupo,datos:AUTOESCUELA,oficina:AVTOCZON_OFICINA,actualizar,obstaculos,conos,liberar(){for(const q of quitar)q()}}
 }

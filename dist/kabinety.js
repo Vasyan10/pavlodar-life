@@ -288,9 +288,10 @@ export function crearKabinety({T,scene,mats,altura,piso,p,camera,renderer,jugado
  function etiqueta(){
   if(!activo)return null
   if(actual){
+   const q=cercano()
+   if(q?.id==='puerta')return q.etiqueta
    const npc=gente?.etiqueta?.()
    if(npc)return npc
-   const q=cercano()
    if(!q)return null
    if(q.id==='oficina'&&!actual.cfg.alUsarOficina)return null
    return q.etiqueta
