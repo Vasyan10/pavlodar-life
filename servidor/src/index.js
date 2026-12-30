@@ -8,7 +8,7 @@ import {DurableObject} from 'cloudflare:workers'
 import {CUPO,Mesa,SALA_PAVLODAR,deCasa} from './plaza.js'
 
 export class Plaza extends DurableObject{
- constructor(ctx,env){super(ctx,env);this.mesa=new Mesa(undefined,undefined,{codigoDueno:env?.OWNER_CAR_CODE||''})}
+ constructor(ctx,env){super(ctx,env);this.mesa=new Mesa(undefined,undefined,{codigoDueno:env?.OWNER_CAR_CODE||'',almacen:ctx.storage})}
  async fetch(request){
   if(request.headers.get('Upgrade')!=='websocket')return new Response('Se espera WebSocket',{status:426})
   const activos=this.ctx.getWebSockets().filter(w=>!w.deserializeAttachment()?.expulsado)
