@@ -5,6 +5,7 @@ import {registrarSeccionAdmin,seccionAdmin,alRegistrarSeccion} from './adminApi.
 import './adminSecciones.js'
 import {akimVoto} from './akimVoto.js'
 import {prinyatAjustes,primenitUvedomleniya} from './adminAjustes.js'
+import {iconoAdmin} from './adminIconos.js'
 
 const textos={
  es:{admin:'Admin',titulo:'Panel de administración',cerrar:'Cerrar',jugadores:'Jugadores en línea',actualizar:'Actualizar',ir:'Ir a él',traer:'Traer aquí',dar:'Dar dinero',quitar:'Quitar dinero',darLic:'Dar licencia',quitarLic:'Quitar licencia',monto:'Cantidad, ₸',anuncio:'Anuncio para todos',enviar:'Enviar a todos',con:'Con licencia',sin:'Sin licencia',viejo:'Sin cuenta en el servidor',coche:'En un vehículo',tu:'tú',ok:'Hecho',repetido:'Esta operación ya se había aplicado',negado:'Solo disponible para el propietario verificado',conexion:'Conéctate al servidor',anuncioTitulo:'Anuncio',teleport:'Teletransporte a {nombre}',muerto:'No se puede teletransportar ahora: el jugador ha caído',espera:'Servidor sin respuesta',cambio:'Cambio',kick:'Expulsar',ban:'Banear',unban:'Desbanear',bans:'Jugadores baneados',nobans:'No hay jugadores baneados',boss:'Jefe del АвтоЦОН',noboss:'No hay jefe',removeboss:'Quitar al jefe',approval:'El puesto de jefe requiere aprobación',approved:'Aprobados para ser jefe',approve:'Aprobar',revoke:'Quitar aprobación',nick:'Apodo del jugador',kicked:'El administrador te expulsó del servidor. Para volver, recarga la página.',banned:'El administrador te bloqueó el acceso al servidor.',},
@@ -53,14 +54,14 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
  #menuAdmin .estado{min-height:17px;color:#ffd9a8;font-size:12.5px}
  #btnAdmin{font-size:11px;font-weight:700;padding:0 9px;border-radius:18px;background:#0c171cf5;color:#9fe6ff;border:1px solid #4fc3ff66}
  #anuncioAdmin{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;
-  background:#0c171cf5;border:1px solid #4fc3ff88;border-radius:14px;color:#fff;padding:10px 15px;z-index:40;pointer-events:none;overflow-wrap:anywhere;text-align:center}
- #anuncioAdmin b{color:#9fe6ff;display:block;margin-bottom:2px}
+  background:#0c171cf5;border:1px solid #4fc3ff88;border-radius:14px;color:#fff;padding:10px 15px;z-index:1002;pointer-events:none;overflow-wrap:anywhere;text-align:center}
+ #anuncioAdmin b{color:#f0c84a;display:block;margin-bottom:2px}
  #menuAdmin .bloque{padding:9px 11px;border-radius:12px;background:#ffffff0b;display:flex;flex-direction:column;gap:6px}
  #menuAdmin .bloque b{color:#9fe6ff}
  #menuAdmin label{display:flex;gap:8px;align-items:center}
  #menuAdmin label input{width:auto}
  #menuAdmin .aprobar{display:flex;gap:6px}
- #expulsadoAdmin{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:#0009;pointer-events:auto;padding:16px}
+ #expulsadoAdmin{position:fixed;inset:0;z-index:1003;display:flex;align-items:center;justify-content:center;background:#0009;pointer-events:auto;padding:16px}
  #expulsadoAdmin[hidden]{display:none}
  #expulsadoAdmin div{background:#0c171cf5;border:1px solid #ff8a7a88;border-radius:18px;color:#fff;padding:18px 20px;max-width:min(440px,92vw);text-align:center;font-size:16px;line-height:1.4}
  @media(pointer:coarse),(max-width:710px){
@@ -89,6 +90,20 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
  #menuAdmin.bezUved .estado{visibility:hidden}
  #adminFondo{position:fixed;inset:0;background:#0006;z-index:29;pointer-events:none}
  #adminFondo[hidden]{display:none}
+ #menuAdmin{background:#060c12;z-index:1001;font-family:AdminTenge,-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+ @font-face{font-family:AdminTenge;src:url(data:font/woff;base64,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) format('woff');unicode-range:U+20B8;font-display:block}
+ #menuAdmin input,#menuAdmin textarea,#menuAdmin select,#menuAdmin button{font-family:inherit}
+ #adminFondo{z-index:1000}
+ body.adminAbierto{cursor:default}
+ body.adminAbierto #hud>:not(#menuAdmin),body.adminAbierto #mirilla{visibility:hidden!important}
+ #menuAdmin .adminIcono{width:19px;height:19px;flex:none;vertical-align:middle;color:inherit}
+ #menuAdmin .adminMarca{display:flex;align-items:center;gap:12px}
+ #menuAdmin .adminMarca .adminIcono{width:26px;height:26px;color:#f0c84a;padding-right:0}
+ #menuAdmin .adminSeparador{width:1px;height:26px;background:#ffffff33}
+ #menuAdmin .adminTitulo{display:inline-flex;align-items:center;gap:8px}
+ #menuAdmin .adminMenu button svg{color:#f0c84a}
+ #menuAdmin>.estado{padding:4px 16px 8px;flex:none}
+ @media(max-width:710px){#menuAdmin .adminMenu button{gap:4px}#menuAdmin .adminMenu .adminIcono{width:15px;height:15px}}
  @media(max-width:710px){
   #menuAdmin{width:96vw;height:92dvh}
   #menuAdmin .adminMenu{width:118px;padding:8px 6px}
@@ -116,7 +131,9 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
   if(ev==='keydown'&&e.key==='Escape'){e.preventDefault();cerrar()}
  })
  const cab=el('header'),x=el('button','cerrar','×');x.type='button';x.setAttribute('aria-label',T.cerrar);x.onclick=cerrar
- cab.append(el('h3','',T.titulo),x)
+ const marca=el('div','adminMarca'),separador=el('span','adminSeparador')
+ marca.append(iconoAdmin('edificio'),separador,el('h3','',T.titulo))
+ cab.append(marca,x)
  const fila=el('div','fila'),cuenta=el('b','',T.jugadores),refresh=el('button','',T.actualizar);refresh.type='button'
  fila.append(cuenta,refresh)
  const monto=el('input');monto.type='number';monto.inputMode='numeric';monto.min='1';monto.step='1';monto.placeholder=T.monto;monto.setAttribute('aria-label',T.monto)
@@ -127,17 +144,16 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
  const estado=el('div','estado');estado.setAttribute('role','status');estado.setAttribute('aria-live','polite')
  const empresa=el('div','bloque')
  const bansBox=el('div','bloque')
- caja.append(cab);hud.appendChild(caja)
- const fondo=el('div');fondo.id='adminFondo';fondo.hidden=true;document.body.appendChild(fondo)
+ caja.append(cab)
+ const fondo=el('div');fondo.id='adminFondo';fondo.hidden=true;document.body.append(fondo,caja)
  const cuerpo=el('div','adminCuerpo'),contenido=el('div','adminContenido'),menu=el('nav','adminMenu')
  menu.setAttribute('aria-label',T.titulo)
  const paneles={}
  const nombres={jugadores:'Игроки',lideres:'Руководители',bloqueos:'Блокировки',anuncios:'Объявления',ajustes:'Настройки'}
- const iconos={jugadores:'☺',lideres:'▣',bloqueos:'⊘',anuncios:'◁',ajustes:'⚙'}
  for(const id of Object.keys(nombres)){
   const panel=el('div','adminPanel');panel.dataset.seccion=id
   paneles[id]=panel;contenido.append(panel)
-  const b=el('button','',iconos[id]+' '+nombres[id]);b.type='button';b.dataset.seccion=id
+  const b=el('button');b.append(iconoAdmin(id),el('span','',nombres[id]));b.type='button';b.dataset.seccion=id
   b.onclick=()=>mostrarSeccion(id)
   menu.append(b)
  }
@@ -235,12 +251,12 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
   }
   liberar?.()
   try{if(document.pointerLockElement)document.exitPointerLock()}catch{}
-  abierto=true;caja.hidden=false;fondo.hidden=false;estado.textContent=''
+  abierto=true;caja.hidden=false;fondo.hidden=false;document.body.classList.add('adminAbierto');estado.textContent=''
   mostrarSeccion(seccion)
   pedir({op:'estado'})
   pedir({op:'ajustes_estado'})
  }
- function cerrar(){abierto=false;caja.hidden=true;fondo.hidden=true;if(caja.contains(document.activeElement))document.activeElement.blur()}
+ function cerrar(){abierto=false;caja.hidden=true;fondo.hidden=true;document.body.classList.remove('adminAbierto');if(caja.contains(document.activeElement))document.activeElement.blur()}
  function fijarDueno(v){
   dueno=!!v;btn.hidden=!dueno
   if(!dueno){cerrar();lista.replaceChildren()}

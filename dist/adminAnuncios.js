@@ -1,5 +1,6 @@
 // Вкладка «Объявления»: отправка всем онлайн и история.
 import {registrarSeccionAdmin} from './adminApi.js'
+import {iconoAdmin} from './adminIconos.js'
 
 const estilo=document.createElement('style')
 estilo.textContent=`
@@ -31,7 +32,7 @@ registrarSeccionAdmin('anuncios',{
   const campo=api.el('input')
   function pintar(){
    if(!raiz.childElementCount){
-   raiz.append(api.el('h4','','◁ Объявления'))
+   const titulo=api.el('h4','adminTitulo');titulo.append(iconoAdmin('anuncios'),document.createTextNode('Объявления'));raiz.append(titulo)
    raiz.append(api.el('small','','Сообщение всем игрокам онлайн'))
    const form=api.el('div','aaForm')
    campo.maxLength=300

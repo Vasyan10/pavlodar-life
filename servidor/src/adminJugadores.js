@@ -9,7 +9,8 @@ async function ficha(mesa,todos,p){
  const vivo=p.jugador
  return {
   nombre:p.nombre,
-  id:p.enLinea?p.id:idPublicoApodo(p.apodo),
+  id:idPublicoApodo(p.apodo),
+  idPublico:idPublicoApodo(p.apodo),
   conexion:p.enLinea&&vivo?vivo.id:'',
   enLinea:!!p.enLinea,
   cuenta:!!cuenta,
