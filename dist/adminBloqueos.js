@@ -7,6 +7,7 @@ let pagina=1,paginas=1,q=''
 let filas=[]
 let elegida=null
 let forma=false
+const svoi=new Set()
 
 function estilo(){
  if(document.getElementById('cssAdminBloqueos'))return
@@ -18,6 +19,12 @@ function estilo(){
  #menuAdmin .wbBan input,#menuAdmin .wbBan select{min-width:0;background:#121a22;color:#f2f5f7;border:1px solid #ffffff33;border-radius:8px;padding:6px 8px}
  #menuAdmin .wbBan .tabla{border:1px solid #ffffff28;border-radius:10px;overflow:hidden}
  #menuAdmin .wbBan .tr{display:grid;grid-template-columns:1.1fr .8fr 1.3fr 1fr .7fr;gap:6px;align-items:center;min-height:30px;padding:0 8px;border-top:1px solid #ffffff18;font-size:12.5px}
+ #menuAdmin .wbBan button{flex:0 0 auto}
+ #menuAdmin .wbBan .tr>span{min-width:0;overflow-wrap:anywhere}
+ @media(max-width:710px){
+  #menuAdmin .wbBan .tr{grid-template-columns:1fr .9fr;gap:2px 6px;padding:4px 6px;font-size:11px}
+  #menuAdmin .wbBan .bar{flex-wrap:wrap}
+ }
  #menuAdmin .wbBan .tr.cab{border-top:0;color:#c9d3da;font-size:11.5px}
  #menuAdmin .wbBan .pag{display:flex;gap:8px;justify-content:center;align-items:center;font-size:12px}
  `
@@ -70,7 +77,7 @@ function pintarForma(raiz){
  }
  const acts=api.el('div','acts')
  acts.append(jugador,motivo,srok,
-  btn('Проверить',()=>{if(jugador.value.trim())api.pedir({op:'bloqueos_comprobar',jugador:jugador.value.trim()})}),
+  btn('Проверить',()=>{if(jugador.value.trim()){const id=api.pedir({op:'bloqueos_comprobar',jugador:jugador.value.trim()});if(id)svoi.add(id)}}),
   btn('Заблокировать',async()=>{
    const j=jugador.value.trim(),mot=motivo.value.trim()
    if(!j||!mot){api.estado('Укажите игрока и причину');return}
@@ -115,7 +122,8 @@ registrarSeccionAdmin('bloqueos',{
    pintar()
    return true
   }
-  if(m.jugador&&typeof m.jugador==='object'&&m.bloqueos===undefined&&!m.bloqueo){
+  if(m.jugador&&typeof m.jugador==='object'&&m.bloqueos===undefined&&!m.bloqueo&&svoi.has(m.opId)){
+   svoi.delete(m.opId)
    api?.estado('Игрок найден: '+m.jugador.nombre+' ('+m.jugador.id+')'+(m.jugador.enLinea?', в сети':', не в сети'))
    return true
   }
