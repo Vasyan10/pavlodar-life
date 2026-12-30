@@ -20,7 +20,7 @@ import {esPavlodar} from './pavlodarMundo.js'
 import {dibujarSpawn} from './pavlodarSpawn.js'
 import {centroComercialPavlodar} from './comerciosPavlodar.js'
 import {centroPropio,dibujarCentro,dibujarCentroLejos} from './centrosPavlodar.js'
-import {cvetDoma,tipDoma,polosyTip5,variantDoma,detalDoma9} from './casasPavlodar.js'
+import {cvetDoma,tipDoma,raskroyFasad,variantDoma,detalDoma9} from './casasPavlodar.js'
 
 // Cobertura del píxel por una línea aislada o por franjas que se repiten.
 // Medir la huella antes de fract/mod evita derivadas espurias al cruzar la junta.
@@ -1053,7 +1053,7 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
      const [a,c]=ring[j],[d,e]=ring[(j+1)%ring.length], l=(d-a)**2+(e-c)**2
      if(l>mayor){principal=j;mayor=l}
    }
-   const snyatPolosy=tipZh===5&&nivel===2?polosyTip5(b,color,alto,paso,serie,estilo):null
+   const snyatPolosy=(tipZh===2||tipZh===3||tipZh===5||tipZh===6||tipZh===7)&&nivel===2?raskroyFasad(b,color,alto,paso,serie,estilo,tipZh):null
    try{
    cubierta(b,ring,alto,color,azotea,plantas,uso,serie,nivel,principal)
    const indice=nivel===2&&sector&&suelo?vecindad(suelo,sector):null
