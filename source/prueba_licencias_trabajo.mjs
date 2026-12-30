@@ -38,7 +38,11 @@ await enviar(j,{t:'cuenta_auth',token:'A'.repeat(43)})
 const saldo=async()=> (await almacen.get('cta:damir')).saldo
 const comprar=(opId,trabajo='taxi',dias=14,extra={})=>enviar(j,{t:'cuenta_licencia_trabajo',opId,trabajo,dias,...extra})
 
-assert.deepEqual({x:C.puntoLicenciaTrabajo('taxi').x,z:C.puntoLicenciaTrabajo('taxi').z},{x:CENTRO_TRABAJO.x,z:CENTRO_TRABAJO.z})
+if(!C.LICENCIAS_TRABAJO.taxi.oficina)assert.deepEqual({x:C.puntoLicenciaTrabajo('taxi').x,z:C.puntoLicenciaTrabajo('taxi').z},{x:CENTRO_TRABAJO.x,z:CENTRO_TRABAJO.z})
+else{
+ assert.deepEqual({x:C.puntoLicenciaTrabajo('taxi').x,z:C.puntoLicenciaTrabajo('taxi').z},{x:C.LICENCIAS_TRABAJO.taxi.oficina.x,z:C.LICENCIAS_TRABAJO.taxi.oficina.z})
+ j.d=[C.puntoLicenciaTrabajo('taxi').x,C.puntoLicenciaTrabajo('taxi').z]
+}
 // После переноса в кабинет координаты удалённого сервера и NPC совпадают.
 if(!C.LICENCIAS_TRABAJO.carga.oficina)assert.deepEqual([C.puntoLicenciaTrabajo('carga').x,C.puntoLicenciaTrabajo('carga').z],[PLATAFORMA_GRUZ.x+4,PLATAFORMA_GRUZ.z])
 
