@@ -170,6 +170,7 @@ resize();window.addEventListener('resize',resize)
 export const adjust=escala.medir
 export const fijarResolucion=escala.fijar
 let loader=new T.TextureLoader(),tex={},maxAniso=Math.min(8,renderer.capabilities.getMaxAnisotropy())
+export {tex}
 export const mats={}
 // Los rótulos se cargan una sola vez, cuando se ensambla su primera malla.
 // El SVG incluye las dimensiones de rasterización para conservar los mipmaps.
