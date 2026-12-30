@@ -380,6 +380,8 @@ export function postroitParkovku(lot,d){
    }
   }
   let [s0,s1]=best
+  // Ровная разметка: только целое место, без обрезанных отрезков.
+  if(lot.rovnaya&&(s0>1e-6||s1<len-1e-6))continue
   if(s1-s0<3)continue
   const A=[ax+ux*s0,az+uz*s0],B=[ax+ux*s1,az+uz*s1]
   const rect=[
@@ -390,6 +392,13 @@ export function postroitParkovku(lot,d){
   ]
   let pieces=[wrapping(rect)]
   for(const c of ochagi)pieces=ubrat(pieces,c)
+  if(lot.rovnaya){
+   const vidimo=pieces.reduce((sum,p)=>sum+Math.abs(ploshchad(p.p)),0)
+   if(Math.abs(vidimo-len*W)>.02)continue
+   const ugol=[[A[0]-nx*W/2,A[1]-nz*W/2],[A[0]+nx*W/2,A[1]+nz*W/2],
+               [B[0]+nx*W/2,B[1]+nz*W/2],[B[0]-nx*W/2,B[1]-nz*W/2]]
+   if(!ugol.every(([x,z])=>enPoligono(x,z,lot.poly)))continue
+  }
   razmetka.push(...pieces)
   linii.push([A[0],A[1],B[0],B[1]])
  }

@@ -4,6 +4,7 @@
 Дороги, dist/pavlodar/, compilar.py и relieve.js не меняет.
 Первый выпуск: отдельные площадки в центре Павлодара.
 Второй выпуск: площадки у торговых центров и основных улиц в других частях города.
+Последний выпуск: остальные подходящие площадки по всему городу, не более 150 всего.
 Придорожные карманы (parking=street_side / lane / on_street) не входят.
 
 Запуск из корня репозитория:
@@ -15,6 +16,7 @@ import gzip
 import hashlib
 import json
 import math
+import subprocess
 
 RAIZ = Path(__file__).resolve().parents[2]
 LAT, LON = 52.2845, 76.9414
@@ -43,6 +45,10 @@ VTORAYA = {
 }
 VYBRANY |= VTORAYA
 KOSYE = set()
+LIMIT = 150
+# Площадки, которые при проверке прошлых выпусков оказались почти скрытыми или неудобными.
+ISKLYUCHENY = {1173381673, 1190369128, 972828393, 1562190093, 1546881008,
+               1217269138, 362063125, 355267640, 542269625}
 
 
 def proyectar(lon, lat):
@@ -181,20 +187,17 @@ def razmetka(pts, roads, buildings, walks):
     def classify(a, b):
         key = tuple(round(v, 3) for v in (*a, *b))
         if key not in cache:
-            best = (0, 0)
-            start = None
-            n = 20
-            for k in range(n + 2):
-                t = min(k, n) / n
-                ok = k <= n and free(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-                if ok and start is None:
-                    start = t
-                if not ok and start is not None:
-                    end = (k - 1) / n
-                    if end - start > best[1] - best[0]:
-                        best = (start, end)
-                    start = None
-            cache[key] = best
+            l = math.hypot(b[0]-a[0], b[1]-a[1]) or 1
+            nx, nz = -(b[1]-a[1])/l, (b[0]-a[0])/l
+            n = max(20, math.ceil(l/.25))
+            ok = True
+            for k in range(n+1):
+                t = k/n
+                x, z = a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t
+                if not all(free(x+nx*o, z+nz*o) for o in (-.12, 0, .12)):
+                    ok = False
+                    break
+            cache[key] = (0, 1) if ok else (0, 0)
         return cache[key]
 
     base = dlinneyshaya(pts)
@@ -225,8 +228,8 @@ def razmetka(pts, roads, buildings, walks):
             for k in range(count + 1):
                 s = start + k * SHIR
                 f0, f1 = classify(point(s, t), point(s, t + sign * GLUB))
-                if (f1 - f0) * GLUB >= 3.2:
-                    result.append((s, t + sign * GLUB * f0, t + sign * GLUB * f1))
+                if f1 - f0 == 1:
+                    result.append((s, t, t + sign * GLUB))
             return result
 
         outer = [row(t0 + .4, 1)]
@@ -285,9 +288,24 @@ def razmetka(pts, roads, buildings, walks):
                 for jdx, (cs, c0, c1) in enumerate(chosen):
                     if idx == jdx:
                         continue
-                    if abs(abs(cs - s) - SHIR) < .12 and min(max(ta, tb), max(c0, c1)) - max(min(ta, tb), min(c0, c1)) >= 3:
-                        final.append((s, ta, tb))
+                    if (abs(abs(cs-s)-SHIR) < .12 and
+                            abs(min(ta,tb)-min(c0,c1)) < .05 and
+                            abs(max(ta,tb)-max(c0,c1)) < .05):
+                        mid = (s+cs)/2
+                        if all(free(*point(mid, ta+(tb-ta)*k/8)) for k in range(9)):
+                            final.append((s, ta, tb))
+                            break
+            # Не оставляем крайние линии, у которых единственное соседнее место не подошло.
+            final_set = set(final)
+            kept = []
+            for s, ta, tb in final:
+                for cs, c0, c1 in final_set:
+                    if (abs(abs(cs-s)-SHIR) < .12 and abs(min(ta,tb)-min(c0,c1)) < .05
+                            and all(free(*point((s+cs)/2, ta+(tb-ta)*k/8)) for k in range(9))):
+                        kept.append((s, ta, tb))
                         break
+            final = kept
+
             score = sum(abs(tb - ta) for _, ta, tb in final)
             if ci == 0 and along:
                 score *= 1.08
@@ -301,8 +319,7 @@ def razmetka(pts, roads, buildings, walks):
 
 
 def zapasnaya_razmetka(pts, roads, buildings, walks):
-    """Дополнительный поиск мест для новой площадки, если основной ряд занят тротуаром."""
-    bounds = ramka(pts)
+    """Дополнительный поиск целых мест 2.7 × 5 м в нескольких направлениях."""
     obs = [(ramka(p), p) for p in buildings + walks]
     rd = [(ramka(v[3]), v) for v in roads if not (len(v) > 6 and v[6])]
 
@@ -316,53 +333,156 @@ def zapasnaya_razmetka(pts, roads, buildings, walks):
             r = v[0] / 100 + .3
             if b[0] - r <= x <= b[2] + r and b[1] - r <= z <= b[3] + r:
                 q = v[3]
-                if any(rasstoyanie(x, z, q[k - 1], q[k]) < r for k in range(1, len(q))):
+                if any(rasstoyanie(x, z, q[k-1], q[k]) < r for k in range(1, len(q))):
                     return False
         return True
 
     base = dlinneyshaya(pts)
+    angles = [base, base+math.pi/2]
+    edges = []
+    for i, a in enumerate(pts):
+        b = pts[(i+1) % len(pts)]
+        edges.append((math.hypot(b[0]-a[0], b[1]-a[1]), math.atan2(b[1]-a[1], b[0]-a[0])))
+    for v in roads:
+        if vnutrenniy(v, pts):
+            for a, b in zip(v[3], v[3][1:]):
+                edges.append((math.hypot(b[0]-a[0], b[1]-a[1]), math.atan2(b[1]-a[1], b[0]-a[0])))
+    for length, ang in sorted(edges, reverse=True):
+        if length < 5 or len(angles) >= 6:
+            break
+        diff = (ang-angles[0]) % (math.pi/2)
+        if min(diff, math.pi/2-diff) < .12:
+            continue
+        if any(min((ang-a) % (math.pi/2), math.pi/2-(ang-a) % (math.pi/2)) < .12 for a in angles):
+            continue
+        angles.extend([ang, ang+math.pi/2])
+
     best = []
-    for ang in (base, base + math.pi / 2):
+    for ang in angles:
         ux, uz = math.cos(ang), math.sin(ang)
         nx, nz = -uz, ux
-        ss = [x * ux + z * uz for x, z in pts]
-        ts = [x * nx + z * nz for x, z in pts]
+        ss = [x*ux+z*uz for x, z in pts]
+        ts = [x*nx+z*nz for x, z in pts]
         s0, s1, t0, t1 = min(ss), max(ss), min(ts), max(ts)
-        chosen = []
-        t = t0 + .5
-        while t + 4 <= t1 + .01:
-            row = []
-            run = []
-            cache = {}
 
-            def line_ok(s):
-                key = round(s, 3)
-                if key not in cache:
-                    cache[key] = all(free((s * ux) + tt * nx, s * uz + tt * nz)
-                                     for tt in (t + k * .25 for k in range(17)))
-                return cache[key]
+        def at(s, t):
+            return free(s*ux+t*nx, s*uz+t*nz)
 
-            s = s0 + .5
-            while s <= s1 - .5:
-                if line_ok(s):
-                    run.append(s)
+        def check(s, t):
+            return all(at(s+o, t+k*.5) for o in (-.12, 0, .12) for k in range(11))
+
+        for phase in (0, .9, 1.8):
+            chosen = []
+            t = t0+.5
+            while t+5 <= t1+.01:
+                groups, group = [], []
+                s = s0+.5+phase
+                cache = {}
+
+                def line(v):
+                    key = round(v, 3)
+                    if key not in cache:
+                        cache[key] = check(v, t)
+                    return cache[key]
+
+                prev_ok = False
+                while s <= s1-.5:
+                    ok = line(s)
+                    if ok and prev_ok and all(at(s-1.35, t+k) for k in range(6)):
+                        if not group:
+                            group.append(s-2.7)
+                        group.append(s)
+                    else:
+                        if group:
+                            groups.append(group)
+                        group = []
+                    prev_ok = ok
+                    s += 2.7
+                if group:
+                    groups.append(group)
+                lines = [[round(v*ux+t*nx, 2), round(v*uz+t*nz, 2),
+                          round(v*ux+(t+5)*nx, 2), round(v*uz+(t+5)*nz, 2)]
+                         for g in groups for v in g]
+                if len(lines) >= 2:
+                    chosen.extend(lines)
+                    # Следующий ряд можно поставить вплотную спиной к этому ряду.
+                    t += 5
                 else:
-                    if len(run) > len(row):
-                        row = run
-                    run = []
-                s += 1.35
-            if len(run) > len(row):
-                row = run
-            if len(row) >= 3:
-                for s in row[::2]:
-                    chosen.append([round(s * ux + t * nx, 2), round(s * uz + t * nz, 2),
-                                   round(s * ux + (t + 4) * nx, 2), round(s * uz + (t + 4) * nz, 2)])
-                t += 10
-            else:
-                t += 1
-        if len(chosen) > len(best):
-            best = chosen
+                    t += 1
+            if len(chosen) > len(best):
+                best = chosen
+        if len(best) >= 6:
+            break
     return best
+
+
+def voda_i_zony(pts, cid):
+    i, j = map(int, cid.split('_'))
+    out = []
+    for a in range(i-1, i+2):
+        for b in range(j-1, j+2):
+            for z in kletka(f'{a}_{b}')[2]:
+                if z[0] in (3, 4, 6, 9, 10) and len(z[1]) >= 3 and ryadom(ramka(z[1]), ramka(pts)):
+                    out.append(z[1])
+    return out
+
+
+def svobodnaya_ploshchad(pts, roads, buildings, walks):
+    """Оценка площади асфальта; внутренние проезды остаются под общим асфальтом."""
+    x0, z0, x1, z1 = ramka(pts)
+    area = ploshchad(pts)
+    if area <= 0:
+        return 0.0, 0.0
+    step = max(1.0, math.sqrt(max(1, (x1-x0)*(z1-z0))/1600))
+    build = [(ramka(p), p) for p in buildings if len(p) >= 3]
+    walk = [(ramka(p), p) for p in walks if len(p) >= 3]
+    rd, internal = [], []
+    for v in roads:
+        if len(v) > 6 and v[6]:
+            continue
+        (internal if vnutrenniy(v, pts) else rd).append((ramka(v[3]), v))
+
+    def inside(lista, x, z):
+        return any(b[0] <= x <= b[2] and b[1] <= z <= b[3] and vnutri(x, z, p) for b, p in lista)
+
+    def onroad(lista, x, z):
+        for b, v in lista:
+            r = v[0]/100 + .2
+            if b[0]-r <= x <= b[2]+r and b[1]-r <= z <= b[3]+r:
+                q = v[3]
+                if any(rasstoyanie(x, z, q[k-1], q[k]) < r for k in range(1, len(q))):
+                    return True
+        return False
+
+    total = free = 0
+    x = x0+step*.5
+    while x < x1:
+        z = z0+step*.5
+        while z < z1:
+            if vnutri(x, z, pts):
+                total += 1
+                if not inside(build, x, z) and not onroad(rd, x, z):
+                    if not inside(walk, x, z) or onroad(internal, x, z):
+                        free += 1
+            z += step
+        x += step
+    ratio = free/total if total else 0.0
+    return area*ratio, ratio
+
+
+def peresekayutsya(a, b):
+    if not ryadom(ramka(a), ramka(b)):
+        return False
+    x0, z0, x1, z1 = ramka(a)
+    x = x0+.5
+    while x < x1:
+        z = z0+.5
+        while z < z1:
+            if vnutri(x, z, a) and vnutri(x, z, b):
+                return True
+            z += 1
+        x += 1
+    return False
 
 
 def main():
@@ -372,6 +492,7 @@ def main():
     args = ap.parse_args()
     syrye = json.loads(gzip.open(args.map_source / 'pavlodar_osm_parking.json.gz', 'rt', encoding='utf-8').read())
     loty = []
+    reiting = {}
     propushcheno = {'ne_nazemnye': 0, 'pridorozhnye': 0, 'vne_okna': 0, 'ne_polygon': 0}
     for e in syrye['elements']:
         tg = e.get('tags', {})
@@ -390,18 +511,17 @@ def main():
             continue
         cx = sum(p[0] for p in pts) / len(pts)
         cz = sum(p[1] for p in pts) / len(pts)
-        x0, z0, x1, z1 = OKNO
-        if e['id'] not in VTORAYA and not (x0 <= cx <= x1 and z0 <= cz <= z1):
-            propushcheno['vne_okna'] += 1
-            continue
-        if e['id'] not in VYBRANY:
+        novaya = e['id'] not in VYBRANY
+        cid = celda_de(cx, cz)
+        if novaya and (e['id'] in ISKLYUCHENY or tg.get('access') in ('private', 'no')
+                       or tg.get('location') == 'rooftop'
+                       or not 250 <= ploshchad(pts) <= 8000
+                       or not (args.dist/'pavlodar'/f'{cid}.bin').exists()):
             propushcheno['ne_vybrany'] = propushcheno.get('ne_vybrany', 0) + 1
             continue
-        cid = celda_de(cx, cz)
         roads, buildings, walks, extra = okruzhenie(pts, cid)
-        bordyury = None
-        if e['id'] in VTORAYA:
-            bordyury = []
+        bordyury = []
+        if bordyury is not None:
             i, j = map(int, cid.split('_'))
             for a in range(i - 1, i + 2):
                 for b in range(j - 1, j + 2):
@@ -421,20 +541,89 @@ def main():
                             if ryadom(ramka(strip), ramka(pts)):
                                 bordyury.append(strip)
             walks = walks + bordyury
+        svobodno, dolya = 0.0, 0.0
+        if novaya:
+            vody = voda_i_zony(pts, cid)
+            svobodno, dolya = svobodnaya_ploshchad(pts, roads, buildings, walks + vody)
+            # Предварительный отсев; окончательная площадь считается геометрией игры ниже.
+            if svobodno < 150 or dolya < .20:
+                propushcheno['ne_vybrany'] = propushcheno.get('ne_vybrany', 0) + 1
+                continue
+            walks = walks + vody
         lines = razmetka(pts, roads, buildings, walks)
-        if bordyury is not None and len(lines) < 3:
-            lines = zapasnaya_razmetka(pts, roads, buildings, walks)
+        if len(lines) < 4:
+            zapas = zapasnaya_razmetka(pts, roads, buildings, walks)
+            if len(zapas) > len(lines):
+                lines = zapas
+        if novaya and len(lines) < 4:
+            propushcheno['ne_vybrany'] = propushcheno.get('ne_vybrany', 0) + 1
+            continue
         lot = {
             'id': e['id'],
             'poly': [[round(x, 2), round(z, 2)] for x, z in pts],
             'lines': lines,
             'kosaya': e['id'] in KOSYE,
+            'bordyury': True,
+            'rovnaya': True,
         }
-        if bordyury is not None:
-            lot['bordyury'] = True
         if any(extra.values()):
             lot['extra'] = extra
         loty.append(lot)
+        if novaya:
+            reiting[e['id']] = svobodno + 10*len(lines)
+
+    # Проверяем площадки той же геометрией, что использует браузер.
+    entries = []
+    for l in loty:
+        cx = sum(q[0] for q in l['poly']) / len(l['poly'])
+        cz = sum(q[1] for q in l['poly']) / len(l['poly'])
+        entries.append({'cid': celda_de(cx, cz), 'lot': l})
+    proc = subprocess.run(
+        ['node', str(RAIZ/'source/pavlodar/parkovka_filtr.mjs')],
+        input=json.dumps({'dist': str(args.dist.resolve()), 'lots': entries}),
+        text=True, capture_output=True, check=True)
+    result = json.loads(proc.stdout)
+
+    def para(a, b):
+        return (abs(math.hypot(a[0]-b[0], a[1]-b[1])-2.7) < .15 and
+                abs(math.hypot(a[2]-b[2], a[3]-b[3])-2.7) < .15)
+
+    filtered = []
+    for l in loty:
+        r = result[str(l['id'])]
+        visible = r['linii']
+        remaining = []
+        for line in l['lines']:
+            if any(max(abs(line[k]-v[k]) for k in range(4)) < .001 for v in visible):
+                remaining.append(line)
+        l['lines'] = [a for i, a in enumerate(remaining)
+                      if any(i != j and para(a, b) for j, b in enumerate(remaining))]
+        novaya = l['id'] not in VYBRANY
+        if novaya:
+            good = r['area'] >= 350 and r['area']/ploshchad(l['poly']) >= .43 and len(l['lines']) >= 4
+            reiting[l['id']] = r['area'] + 10*len(l['lines'])
+        else:
+            # Прежнюю площадку сохраняем, даже если на ней не помещается полная разметка.
+            good = True
+        if good:
+            filtered.append(l)
+        else:
+            key = 'ne_vybrany' if novaya else 'prezhnie_bez_rovnoy_razmetki'
+            propushcheno[key] = propushcheno.get(key, 0) + 1
+    loty = filtered
+
+    # Сохраняем прежние площадки; новые не должны перекрывать друг друга.
+    itog = [l for l in loty if l['id'] in VYBRANY]
+    novye = sorted((l for l in loty if l['id'] not in VYBRANY), key=lambda l: (-reiting[l['id']], l['id']))
+    for l in novye:
+        if len(itog) >= LIMIT:
+            propushcheno['limit'] = propushcheno.get('limit', 0) + 1
+            continue
+        if any(peresekayutsya(l['poly'], q['poly']) for q in itog):
+            propushcheno['perekrytie'] = propushcheno.get('perekrytie', 0) + 1
+            continue
+        itog.append(l)
+    loty = itog
     loty.sort(key=lambda l: l['id'])
     celdas = {}
     for lot in loty:
