@@ -1,7 +1,10 @@
 // Админ-панель: каждое действие разрешает сервер только подтверждённому владельцу (/owner).
 import {accionAdmin,escribirRegistro,leerRegistro} from './adminRegistro.js'
 import './adminSecciones.js'
+import {manejarLideres,OPS_LIDERES,restaurarNombrado} from './adminLideres.js'
+import {manejarBloqueos,OPS_BLOQUEOS,bloqueoActivo} from './adminBloqueos.js'
 const norm=s=>String(s??'').trim().normalize('NFC').toLowerCase()
+const LECTURAS=new Set(['estado','registro','lideres_estado','bloqueos_estado','bloqueos_comprobar'])
 const valido=s=>typeof s==='string'&&/^[A-Za-z0-9_.:-]{1,64}$/.test(s)
 
 export function esAdmin(mesa,j){
@@ -37,7 +40,7 @@ export class Admin{
     const extra=accionAdmin(m.op)
     const r=extra?await extra({admin:this,mesa,j,m,todos}):await this.ejecutar(j,m,todos)
     if(r?.pendiente)return
-    if(m.op!=='estado'&&m.op!=='registro'&&!r?.sinRegistro)await this.anotar(j,m,r)
+    if(!LECTURAS.has(m.op)&&!r?.sinRegistro)await this.anotar(j,m,r)
     await this.responder(j,m,todos,r)
    }catch(e){
     console.warn('admin',e?.message||'error')
@@ -65,8 +68,8 @@ export class Admin{
  alEntrar(j,todos){
   this.mesa.encolarAsync(async()=>{
    if(j.expulsado||!j.nombre)return
-   const bans=await this.leerBans()
-   if(bans[norm(j.nombre)]&&norm(j.nombre)!==this.mesa.apodoDueno)this.expulsar(j,todos,'ban')
+   if(norm(j.nombre)!==this.mesa.apodoDueno&&await bloqueoActivo(this,j))this.expulsar(j,todos,'ban')
+   if(!j.expulsado)await restaurarNombrado(this.mesa,j,todos)
   })
  }
  expulsar(o,todos,motivo){
@@ -94,7 +97,7 @@ export class Admin{
  }
  async anotar(j,m,r){
   try{
-   const objetivo=typeof m.a==='string'?m.a:(typeof m.apodo==='string'?m.apodo:(m.op==='anuncio'?'все':''))
+   const objetivo=typeof m.a==='string'?m.a:(typeof m.jugador==='string'?m.jugador:(typeof m.apodo==='string'?m.apodo:(typeof m.empresa==='string'?m.empresa:(m.op==='anuncio'?'все':''))))
    await escribirRegistro(this.mesa,{admin:j.nombre,accion:String(m.op||''),objetivo,ok:r?.ok!==false,codigo:r?.codigo||'',monto:Number.isSafeInteger(m.monto)?m.monto:null})
   }catch(e){console.warn('admin registro',e?.message||'error')}
  }
@@ -106,6 +109,8 @@ export class Admin{
    const pagina=Number.isSafeInteger(m.pagina)?m.pagina:1
    return {ok:true,...await leerRegistro(mesa,pagina,8)}
   }
+  if(OPS_LIDERES.has(m.op))return manejarLideres(this,j,m,todos)
+  if(OPS_BLOQUEOS.has(m.op))return manejarBloqueos(this,j,m,todos)
   const emp=mesa.empresas,mandar=(d,txt)=>mesa.mandar(d,txt),buscar=w=>mesa.recordar(w)
   if(m.op==='quitar_jefe'){
    const fuera=await emp.quitarJefe('autoczon',todos,mandar,buscar)
