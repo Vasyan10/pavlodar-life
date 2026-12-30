@@ -184,7 +184,8 @@ const largo='Республиканский научно-практически�
    assert.ok(caras.length<400,'demasiadas caras: '+caras.length)
    resumen.push(id+'/'+nivel+': '+caras.length)
    const letras=caras.filter(c=>c.m==='centrosLetreros')
-   assert.equal(letras.length,id===2039298150?2:rotulos)
+   // Вдали ряд плакатов Greenwich на каждом краю нарисован одной панелью атласа.
+   assert.equal(letras.length,(id===2039298150?2:rotulos)+(id===2023431775&&nivel===0?2:0))
    for(const f of letras){
     // Западные фасады смотрят на пруд: текст идёт с севера на юг, слева направо.
     if(id===2023431775||f.p[0][0]<43300)assert.ok(f.p[0][2]<f.p[1][2]&&f.uv[0]<f.uv[2],'texto reflejado')
@@ -270,8 +271,12 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
    assert.equal(e.ctx.dibujarCentroLejos(b,id,ring,nivel),true)
    assert.equal(caras.filter(f=>f.m==='solid'&&f.c===color).length,ring.length,'цвет фасада вдали '+id)
    const letras=caras.filter(f=>f.m==='centrosLetreros')
-   assert.equal(letras.length,id===2039298150?2:rotulos)
+   assert.equal(letras.length,(id===2039298150?2:rotulos)+(id===2023431775?2:0))
    for(const f of letras)assert.ok(f.p[0][2]<f.p[1][2]&&f.uv[0]<f.uv[2],'текст отражён')
+   if(id===2023431775){
+    const крыша=letras.filter(f=>Math.min(...f.p.map(p=>p[1]))>=12.2)
+    assert.equal(крыша.length,2,'две вывески на крыше Greenwich')
+   }
    assert.ok(caras.length<(id===2039298150?110:60))
    resumen.push(id+'/'+nivel+': '+caras.length)
   }

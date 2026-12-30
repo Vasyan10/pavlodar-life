@@ -31,7 +31,7 @@ const BAJO=-.4
 // ---------- вывески: один атлас 1024×512 на все здания модуля ----------
 const ATLAS={
  tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72],
- batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70]
+ batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64]
 }
 function letreros(){
  if(mats.centrosLetreros||typeof document==='undefined')return
@@ -69,8 +69,43 @@ function letreros(){
   g.fillStyle='#fbfbf8';g.fillText('mall',x+300,y+128)
   g.restore()
  }
- texto('гипермаркет',ATLAS.super,'700','#f28a1e','#a8500a',2)
- texto('Greenwich',ATLAS.green,'800','#f28a1e','#a8500a',3)
+ // Надписи на крыше Greenwich заполняют свою область атласа до нижнего края,
+ // поэтому стоят прямо на краю крыши.
+ const techoTexto=(t,[x,y,w,h],peso)=>{
+  g.save()
+  const n=60
+  g.font=peso+' '+n+'px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
+  g.textAlign='left';g.textBaseline='alphabetic'
+  const m=g.measureText(t)
+  const asc=m.actualBoundingBoxAscent??n*.76,desc=m.actualBoundingBoxDescent??n*.21
+  const izq=m.actualBoundingBoxLeft??0
+  const tw=(m.actualBoundingBoxRight??m.width)+izq
+  const grosor=peso==='900'?2.4:1.2
+  const sx=(w-8-grosor*2-2)/tw,sy=(h-4-grosor*2-2)/(asc+desc)
+  g.translate(x+4+grosor,y+h-1-desc*sy-grosor-2)
+  g.scale(sx,sy)
+  // Объёмный торец и утолщённые лицевые буквы.
+  g.fillStyle='#8f3b06'
+  for(let k=2;k>0;k--)g.fillText(t,izq+k*2/sx,k*2/sy)
+  g.fillStyle='#f07810'
+  const pasos=peso==='900'?[[-1,0],[1,0],[0,-1],[0,1],[-.7,-.7],[.7,.7],[-.7,.7],[.7,-.7]]:[[0,0]]
+  for(const [dx,dy] of pasos)g.fillText(t,izq+dx*grosor/sx,dy*grosor/sy)
+  g.fillStyle='#ff8615';g.fillText(t,izq,0)
+  g.restore()
+ }
+ techoTexto('гипермаркет',ATLAS.super,'700')
+ techoTexto('Greenwich',ATLAS.green,'900')
+ // Ряд цветных плакатов у краёв: одна панель для дальнего вида.
+ {
+  const [x,y,w,h]=ATLAS.greenRow
+  const cols=['#ffd400','#1764ee','#f12626','#12b8c9','#ff7a00','#a33ad6','#18c24b','#1764ee']
+  cols.forEach((c,i)=>{
+   const cw=w/cols.length,X=x+i*cw
+   g.fillStyle=c;g.fillRect(X,y,cw,h)
+   g.fillStyle=cols[(i+2)%cols.length];g.beginPath();g.arc(X+cw*.5,y+h*.43,Math.min(cw,h)*.27,0,Math.PI*2);g.fill()
+   g.fillStyle='#fff5cf';g.fillRect(X+cw*.15,y+h*.78,cw*.7,h*.08)
+  })
+ }
  // Ice Arena: серый блок на юге западного фасада Батыра (ba03). Овал и надпись нарисованы здесь.
  {
   const [x,y,w,h]=ATLAS.ice
@@ -453,56 +488,78 @@ function greenwich(b,id,ring,nivel){
 // надписи «гипермаркет» и «Greenwich» стоят на крыше.
 function fachadaGreenwich(b,oeste,H,nivel,daleko){
  const detalle=nivel===2&&!daleko,lejos=nivel===0||daleko
- const q=pincel(b,oeste),L=oeste.L
+ const q=pincel(b,oeste),L=oeste.L,P=q.P
+ const ancho=L*.15,torres=[L*.27,L*.74]
+ const t1a=torres[0]-ancho/2,t1e=torres[0]+ancho/2,t2a=torres[1]-ancho/2,t2e=torres[1]+ancho/2
  // Белый низ первого этажа, поверх тёмного цоколя.
- q.lamina(0,L,BAJO,2.35,.14,0xe6e8e4)
- if(detalle)for(const y of [.45,1.15,1.85])q.lamina(0,L,y,y+.05,.20,0xc9cdc8)
+ q.lamina(0,L,BAJO,2.65,.14,0xe6e8e4)
+ if(detalle)for(const y of [.65,1.35,2.05])q.lamina(0,L,y,y+.05,.20,0xc9cdc8)
  // Вертикальные швы зелёных панелей.
- if(detalle)for(let s=4;s<L-2;s+=4.2)q.lamina(s,s+.06,2.45,H-.15,.08,VERDE_OSC)
- if(!lejos){
-  // Крупные вертикальные плакаты между башнями, мелкие по краям.
-  const grandes=[[L*.36,L*.36+5.2],[L*.43,L*.43+5.2],[L*.50,L*.50+5.2],[L*.575,L*.575+5.2]]
-  const fon=[0xf3efe4,0xe4edf6,0xf6ecdc,0xeaf2e6], acc=[0xe07a2f,0x3d7ec9,0xc4453a,0x3f9a55]
-  const plakat=(a,e,y0,y1,i)=>{
-   q.lamina(a,e,y0,y1,.16,fon[i%4])
-   q.lamina(a,e,y1-.38,y1,.22,acc[i%4])
-   q.lamina(a+.45,e-.45,y0+(y1-y0)*.28,y0+(y1-y0)*.62,.22,0xffffff)
-   q.lamina(a+.7,e-.7,y0+.35,y0+.48,.22,0x6a7074)
-  }
-  grandes.forEach(([a,e],i)=>plakat(a,e,3.15,8.55,i))
-  const melkie=[[L*.04,L*.04+4.6],[L*.10,L*.10+4.6],[L*.86,L*.86+4.4],[L*.925,L*.925+4.4]]
-  melkie.forEach(([a,e],i)=>plakat(a,Math.min(e,L-1),6.3,8.5,i))
- }
- // Надписи на крыше, выше парапета.
- const poner=(s0,s1,y0,y1,atlas)=>{
-  q.letrero(s0,s1,y0,y1,.18,atlas)
-  if(!lejos){
-   const paso=(s1-s0)/3
-   for(let k=0;k<3;k++){const m=s0+paso*(k+.5);q.pieza(m-.08,m+.08,H-.05,y0+.15,.02,.16,0x8d9094)}
-  }
- }
- poner(L*.34,L*.68,H+.35,H+3.15,ATLAS.green)
- poner(L*.03,L*.24,H+.45,H+2.35,ATLAS.super)
- // Две решётчатые лестничные башни: открытый каркас, без глухой заливки.
- if(!lejos)for(const c of [L*.27,L*.74]){
-  const a=c-4.1,e=c+4.1,d1=1.35,metal=0xc5ccd0,marco=0x8e969b
-  for(const x of [a,e-.16]){
-   q.pieza(x,x+.16,BAJO,H+.7,0,.16,marco)
-   q.pieza(x,x+.16,BAJO,H+.7,d1-.16,d1,marco)
-  }
-  const paso=detalle?.55:1.15
-  for(let y=.4;y<H+.55;y+=paso){
-   q.lamina(a,e,y,y+.07,d1+.02,metal)
-  }
-  if(detalle){
-   for(let x=a+.9;x<e-.5;x+=1.35)q.lamina(x,x+.07,.2,H+.55,d1+.03,marco)
-   for(const x of [a,e-.07])for(let y=.6;y<H+.4;y+=.7){
-    const P=q.P
-    b.face('solid',[P(x,y,.08),P(x,y,d1),P(x,y+.06,d1),P(x,y+.06,.08)],metal)
+ if(detalle)for(let s=4;s<L-2;s+=6.3)q.lamina(s,s+.06,2.75,H-.15,.14,VERDE_OSC)
+
+ // Цветные вертикальные плакаты между башнями.
+ const colores=[0xffd400,0x125cf0,0xf52222,0x16c45a,0xf4e6ff]
+ const acentos=[0xef3028,0xffd400,0xffd400,0xf52222,0x125cf0]
+ {
+  const izq=t1e+2.0,der=t2a-2.0,n=5,paso=(der-izq)/n
+  for(let i=0;i<n;i++){
+   const a=izq+i*paso+.55,e=izq+(i+1)*paso-.55
+   q.lamina(a,e,3.05,11.15,.22,colores[i])
+   if(!lejos){
+    q.lamina(a+.55,e-.55,7.3,10.0,.28,acentos[i])
+    q.lamina(a+.55,e-.55,3.65,4.3,.28,acentos[i])
    }
   }
-  q.pieza(a,e,H+.62,H+.74,d1-.18,d1,marco)
-  q.pieza(a,e,H+.62,H+.74,0,.16,marco)
+ }
+ // Края снаружи башен: сплошной ряд плакатов под крышей, серая полоса
+ // и застеклённые входы первого этажа.
+ const extremos=[[.8,t1a-.8],[t2a+.8,L-.8]]
+ extremos.forEach(([a,e],j)=>{
+  if(lejos)q.letrero(a,e,8.75,11.25,.22,ATLAS.greenRow)
+  else{
+   const n=5,paso=(e-a)/n
+   const cols=j?[0x125cf0,0xffd400,0x16c45a,0xf52222,0xff8a00]:[0xf52222,0xffd400,0x16c45a,0x125cf0,0xff8a00]
+   for(let i=0;i<n;i++){
+    const x=a+i*paso
+    q.lamina(x,x+paso,8.75,11.25,.22,cols[i])
+    if(detalle)q.lamina(x+paso*.25,x+paso*.75,9.5,10.5,.28,i%2?0xa52ad6:0xfff1b8)
+   }
+  }
+  q.lamina(a,e,5.55,6.65,.22,0x8e9398)
+  // Застеклённый вход ближе к башне.
+  const anchoV=Math.min(10,(e-a)*.62)
+  const va=j?a+.7:e-.7-anchoV,ve=va+anchoV
+  q.lamina(va-.25,ve+.25,0,3.55,.26,0x343c43)
+  q.lamina(va,ve,.08,3.3,.32,0x315f78,'glass')
+  if(!lejos){
+   for(let k=1;k<4;k++){const x=va+anchoV*k/4;q.lamina(x-.07,x+.07,.08,3.3,.38,0xd5d9dc)}
+   q.lamina(va,ve,2.45,2.58,.38,0xd5d9dc)
+  }
+ })
+
+ // Надписи стоят прямо на переднем крае крыши.
+ const arriba=H+3.35
+ q.letrero(L*.365,L*.635,H,arriba,.08,ATLAS.green)
+ q.letrero(L*.025,L*.17,H,H+2.35,.08,ATLAS.super)
+
+ // Две широкие лестничные башни с тёмной внутренней частью и частыми ламелями.
+ for(const c of torres){
+  const a=c-ancho/2,e=c+ancho/2,d1=1.15
+  const metal=0xb8c0c4,marco=0x70787e,oscuro=0x2b3033
+  q.pieza(a,e,BAJO,arriba,0,d1,oscuro)
+  if(!lejos)b.face('solid',[P(e,H,0),P(a,H,0),P(a,arriba,0),P(e,arriba,0)],oscuro)
+  const paso=detalle?.34:lejos?3.7:1.05
+  for(let y=detalle?.35:lejos?1.5:.5;y<arriba-.25;y+=paso)q.lamina(a,e,y,y+(lejos?.23:.15),d1+.08,metal)
+  // Рама и средний вертикальный профиль.
+  for(const [x0,x1] of [[a,a+.25],[(a+e)/2-.09,(a+e)/2+.09],[e-.25,e]]){
+   if(lejos&&x0>a&&x1<e)continue
+   q.lamina(x0,x1,BAJO,arriba,d1+.15,marco)
+  }
+  q.lamina(a,e,arriba-.22,arriba+.02,d1+.15,marco)
+  if(detalle)for(let y=1.2;y<arriba-.3;y+=.86){
+   b.face('solid',[P(a-.07,y,0),P(a-.07,y,d1),P(a-.07,y+.13,d1),P(a-.07,y+.13,0)],metal)
+   b.face('solid',[P(e+.07,y,d1),P(e+.07,y,0),P(e+.07,y+.13,0),P(e+.07,y+.13,d1)],metal)
+  }
  }
 }
 
