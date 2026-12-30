@@ -35,6 +35,7 @@ function leerEstadoGaraje(){
    tokenDueno:typeof obj?.tokenDueno==='string'?obj.tokenDueno:'',
    vozvrat:Number.isFinite(obj?.vozvrat)&&obj.vozvrat>0?Math.floor(obj.vozvrat):0,
    zamenaAvtoparka:Array.isArray(obj?.zamenaAvtoparka)?obj.zamenaAvtoparka:[]
+   ,kompensaciyaVozvrata:obj?.kompensaciyaVozvrata===true
   }
  }catch{
   return {v:2,autos:[],tokenDueno:'',vozvrat:0,zamenaAvtoparka:[]}
@@ -57,6 +58,7 @@ function guardarEstadoGaraje(estado){
  }
  if(estado.vozvrat>0)limpio.vozvrat=Math.floor(estado.vozvrat)
  if(Array.isArray(estado.zamenaAvtoparka)&&estado.zamenaAvtoparka.length)limpio.zamenaAvtoparka=estado.zamenaAvtoparka
+ if(estado.kompensaciyaVozvrata)limpio.kompensaciyaVozvrata=true
  try{const o=JSON.parse(prev);if(o&&typeof o.respaldoAvtopark==='string')limpio.respaldoAvtopark=o.respaldoAvtopark}catch{}
  if(!limpio.respaldoAvtopark&&estado.respaldoAvtopark)limpio.respaldoAvtopark=estado.respaldoAvtopark
  // Пробег и бензин личных машин лежат в том же сохранении и не должны пропадать при записи гаража.

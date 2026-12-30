@@ -120,17 +120,19 @@ export function salonActual(base){
  })]
 }
 
-// Замена купленной снятой машины. Возвращает {tipo:'zamena',ficha} | {tipo:'vozvrat',suma} | null.
+// Замена купленной снятой машины: ближайшая по цене новая машина того же класса, которой у игрока ещё нет;
+// если таких нет — ближайшая по цене новая машина любого класса. Денежных возвратов нет: сервер не может
+// проверить заявленную клиентом сумму. null — только если новых машин нет вовсе или все уже есть у игрока
+// (тогда старая машина остаётся в гараже).
 export function zamenaDlya(id,precioViejo,yaEst){
  const clase=CLASE_ANTIGUOS[id]
  if(!clase||!antiguoSnyat(id))return null
- const candidatos=avtoparkListos().filter(f=>f.clase===clase&&!yaEst.has(f.id))
-  if(!candidatos.length){
-  // Нет новой машины того же класса (или все уже есть у игрока): возврат цены один раз.
-  return {tipo:'vozvrat',suma:precioViejo}
- }
- let mejor=candidatos[0]
- for(const f of candidatos){
+ const svobodnye=avtoparkListos().filter(f=>!yaEst.has(f.id))
+ let kandidaty=svobodnye.filter(f=>f.clase===clase)
+ if(!kandidaty.length)kandidaty=svobodnye
+ if(!kandidaty.length)return null
+ let mejor=kandidaty[0]
+ for(const f of kandidaty){
   const d=Math.abs(f.precio-precioViejo),dm=Math.abs(mejor.precio-precioViejo)
   if(d<dm||(d===dm&&f.precio>mejor.precio))mejor=f
  }
