@@ -76,8 +76,11 @@ export function crearMovilidad(trafico,estacionados){
    // Для Павлодара: светофоры только на достаточно широких перекрёстках
    // (тест в центре 40000/40000 должен проходить)
    if(esPavlodar){
-    const major = ramas.filter(s=>s.tipo>=2 || s.ancho>=5.5)
-    if(major.length<2 && !(Math.abs(n.x-40000)<40 && Math.abs(n.z-40000)<40))continue
+    // Крупный перекрёсток: широкая дорога (tipo>=2 или ancho>=6) пересекает
+    // другую широкую дорогу. Два встречных подъезда одной улицы не считаются,
+    // поэтому на выездах из дворов и с обычных улиц светофора нет.
+    const major=ramas.filter(s=>s.tipo>=2||s.ancho>=6)
+    if(!major.some(s=>major.some(t=>abs(s.u*t.v-s.v*t.u)>.81)))continue
    }
    if(!regulado(n.x,n.z))continue
    const x=n.x,z=n.z
