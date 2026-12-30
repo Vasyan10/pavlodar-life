@@ -93,6 +93,7 @@ function resumen(c){
   saldo:c.saldo,
   licencia:!!c.licencia,
   licenciaFecha:c.licenciaFecha||null,
+  ...(c.licenciaRevocada?{licenciaRevocada:c.licenciaRevocada}:{}),
   migrado:!!c.migrado,
   licenciasTrabajo:{...(c.licenciasTrabajo||{})},
  }
@@ -243,6 +244,7 @@ export class Economia{
   if(!j?.cuentaAuth||!j.apodoNorm)return {t:'cuenta',ok:false,opId,codigo:'no_autenticado'}
   const c=await this.leerCuenta(j.apodoNorm)
   if(!c)return {t:'cuenta',ok:false,opId,codigo:'no_encontrada'}
+  if(c.licenciaRevocada&&(m?.revocada||0)!==c.licenciaRevocada)return {t:'cuenta',ok:true,opId,estado:resumen(c)}
   const ahora=this.ahora()
   c.txRecientes=limpiarTx(c.txRecientes,ahora)
   if(opId&&c.txRecientes[opId])return c.txRecientes[opId].r
@@ -257,7 +259,45 @@ export class Economia{
   return resp
  }
 
- async comprarLicenciaTrabajo(j,m){
+ administrar(apodoNorm,m,permitido=()=>false){
+  return this.encolar(async()=>{
+   if(!permitido())return {ok:false,codigo:'sin_permiso'}
+   if(!opIdValido(m?.opId))return {ok:false,codigo:'op_invalida'}
+   const c=await this.leerCuenta(apodoNorm)
+   if(!c)return {ok:false,codigo:'no_encontrada'}
+   const firma=JSON.stringify([m.op,m.op==='licencia'?m.valor:m.monto])
+   const clave='admin:op:'+apodoNorm+':'+m.opId
+   const previo=await this.almacen.get(clave)
+   if(previo){
+    if(previo.firma!==firma)return {ok:false,codigo:'op_invalida'}
+    return {ok:true,repetido:true,cambio:previo.cambio,estado:resumen(c)}
+   }
+   const ahoraIso=new Date(this.ahora()).toISOString()
+   let cambio=0
+   if(m.op==='dar'||m.op==='quitar'){
+    if(!Number.isSafeInteger(m.monto)||m.monto<=0)return {ok:false,codigo:'monto_invalido'}
+    if(m.op==='dar'){
+     if(c.saldo+m.monto>MAX_SALDO)return {ok:false,codigo:'max_saldo'}
+     c.saldo+=m.monto;cambio=m.monto
+    }else{
+     cambio=-Math.min(c.saldo,m.monto);c.saldo+=cambio
+    }
+   }else if(m.op==='licencia'&&typeof m.valor==='boolean'){
+    if(m.valor){
+     c.licencia=true;c.licenciaFecha=c.licenciaFecha||ahoraIso
+    }else{
+     c.licencia=false;c.licenciaFecha=null
+     c.licenciaRevocada=(c.licenciaRevocada||0)+1
+    }
+   }else return {ok:false,codigo:'accion_invalida'}
+   c.actualizado=ahoraIso
+   await this.almacen.put({[this.claveCuenta(apodoNorm)]:c,[clave]:{firma,cambio,t:this.ahora()}})
+   return {ok:true,cambio,estado:resumen(c)}
+  })
+
+ }
+
+  async comprarLicenciaTrabajo(j,m){
   const t='cuenta_licencia_trabajo'
   const opId=opIdValido(m?.opId)?m.opId:''
   if(!opId)return {t,ok:false,codigo:'op_invalida'}
