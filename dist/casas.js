@@ -1,5 +1,5 @@
 import {adaptarCasas} from './pavlodarJugable.js'
-// Casas del jugador. Cada una tiene un portero en la entrada (E para entrar),
+// Casas del jugador. Cada una tiene un portero en la entrada (F para entrar),
 // un ropero con la ropa comprada (ropero.js) y un garaje en la calle del frente.
 // Las que traen interior (casaInterior.js) se recorren a pie: cama, clóset,
 // llaves del garaje y puerta. Las demás, y la compra, usan el panel de la portería.
@@ -207,7 +207,7 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
   if(modo==='ropero')sistema?.retrato(false)
   modo=null;caja.hidden=true;caja.classList.remove('lado')
  }
- // E adentro: cierra el panel o usa lo que esté al alcance. Siempre se queda con la tecla.
+ // F adentro: cierra el panel o usa lo que esté al alcance. Siempre se queda con la tecla.
  function usar(){
   if(cambiando)return true
   if(!sistema?.adentro)return false
@@ -318,7 +318,7 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
  function pintar(){
   if(!actual&&!modo)return
   const c=modo?dentro:actual.casa,plata=arsenal.plata
-  const cabeza=`<header><h3>${tr(c.nombre)}</h3><span class="plata">${pesos(plata)}</span><button class="salir">${doble(tr('Salir (E)'),tr('Salir')+' '+glifo('B'))}</button></header>`
+  const cabeza=`<header><h3>${tr(c.nombre)}</h3><span class="plata">${pesos(plata)}</span><button class="salir">${doble(tr('Salir (F)'),tr('Salir')+' '+glifo('B'))}</button></header>`
   if(modo){pintarAdentro(c,estado.garajes[c.id]);return}
   if(!propia(c)){
    caja.innerHTML=`${cabeza}<p>${tr(c.lugar)}. ${tr(c.nota)}</p>
@@ -356,7 +356,7 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
  }
  // Paneles del interior: el clóset (mismas reglas del ropero) y el tablero de llaves.
  function pintarAdentro(c,lista){
-  const cabeza=t=>`<header><h3>${t}</h3><span class="plata">${pesos(arsenal.plata)}</span><button class="salir">${doble(tr('Cerrar (E)'),tr('Cerrar')+' '+glifo('B'))}</button></header>`
+  const cabeza=t=>`<header><h3>${t}</h3><span class="plata">${pesos(arsenal.plata)}</span><button class="salir">${doble(tr('Cerrar (F)'),tr('Cerrar')+' '+glifo('B'))}</button></header>`
   if(modo==='ropero')caja.innerHTML=`${cabeza(tr('Clóset'))}<p>${tr('Lo que compras en las tiendas de ropa queda colgado aquí.')}</p>
    <h4>${tr('Ropero · {i} de {n} pintas',{i:ropero.propias().length,n:PINTAS.length})}</h4>${filasRopa()}`
   else caja.innerHTML=`${cabeza(tr('Llaves del garaje'))}<p>${tr(c.lugar)}. ${tr('Parquea al frente y bájate para guardar un carro.')}</p>
