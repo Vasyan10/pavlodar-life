@@ -1,7 +1,7 @@
 // Админ-панель: каждое действие разрешает сервер только подтверждённому владельцу (/owner).
 import {accionAdmin,escribirRegistro,leerRegistro} from './adminRegistro.js'
 import './adminSecciones.js'
-import {manejarLideres,OPS_LIDERES,restaurarNombrado} from './adminLideres.js'
+import {manejarLideres,OPS_LIDERES,restaurarNombrado,idPublicoApodo} from './adminLideres.js'
 import {manejarBloqueos,OPS_BLOQUEOS,bloqueoActivo} from './adminBloqueos.js'
 import {manejarJugadores,OPS_JUGADORES} from './adminJugadores.js'
 import {manejarAjustes,OPS_AJUSTES} from './adminAjustes.js'
@@ -23,7 +23,7 @@ export class Admin{
   const out=[]
   for(const j of this.jugadores(todos)){
    const c=j.cuentaAuth&&j.apodoNorm?await this.mesa.economia.leerCuenta(j.apodoNorm):null
-   out.push({id:j.id,nombre:j.nombre,dueno:!!j.dueno,cuenta:!!c,
+   out.push({id:j.id,idPublico:idPublicoApodo(j.apodoNorm||j.nombre),nombre:j.nombre,dueno:!!j.dueno,cuenta:!!c,
     ...(c?{saldo:c.saldo,licencia:!!c.licencia}:{}),
     enAuto:!!(j.f?.ve||j.vj||j.as)})
   }

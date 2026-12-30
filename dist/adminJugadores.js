@@ -1,6 +1,7 @@
 // Вкладка «Игроки»: список онлайн, поиск и карточка. Текст игроков только через textContent.
 import {registrarSeccionAdmin} from './adminApi.js'
 import {ajustesAdmin} from './adminAjustes.js'
+import {iconoAdmin} from './adminIconos.js'
 
 const estilo=document.createElement('style')
 estilo.textContent=`
@@ -26,7 +27,6 @@ estilo.textContent=`
 #menuAdmin .ajOnline.off{border-color:#ffffff33;color:#c5cdd4}
 #menuAdmin .ajGrid{display:grid;grid-template-columns:110px 1fr 150px 1fr;gap:6px 10px;border:1px solid #ffffff22;border-radius:10px;padding:8px 10px;font-size:13px}
 #menuAdmin .ajGrid .k{color:#c5cdd4}
-#menuAdmin .ajGrupo{border-top:2px solid #e0b33a;padding-top:4px}
 #menuAdmin .ajGrupo b{color:#f0c84a;font-size:13px}
 #menuAdmin .ajAcc{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 #menuAdmin .ajBan{display:flex;flex-direction:column;gap:6px}
@@ -35,6 +35,27 @@ estilo.textContent=`
  #menuAdmin .ajFila{grid-template-columns:24px 1.2fr .8fr 70px;font-size:11px}
  #menuAdmin .ajFila .ajId{display:none}
  #menuAdmin .ajGrid{grid-template-columns:90px 1fr;font-size:12px}
+}
+#menuAdmin .ajGrupos{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr) minmax(0,1.25fr);gap:12px;align-items:start}
+#menuAdmin .ajGrupo{border:0;padding:2px 0;min-width:0}
+#menuAdmin .ajGrupo>b{display:inline-block;border-left:3px solid #e0b33a;padding-left:7px;line-height:18px}
+#menuAdmin .ajAcc,#menuAdmin .ajAcc>*{box-sizing:border-box}
+#menuAdmin .ajAcc input{width:100%;height:34px;padding:5px 9px}
+#menuAdmin .ajAcc button{min-height:34px}
+#menuAdmin .ajSuma{flex:1 1 100%}
+#menuAdmin .ajFila .ajNombre{display:flex;align-items:center;gap:6px}
+#menuAdmin .ajNombre .adminIcono{width:16px;height:16px;color:#c5cdd4}
+#menuAdmin .ajNombre span{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#menuAdmin .ajNombreTexto{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+@media(min-width:711px){
+ #menuAdmin .ajGrupos{grid-template-columns:minmax(0,1.5fr) minmax(0,.72fr) minmax(0,1.15fr)}
+ #menuAdmin .ajSuma{flex:1 1 70px;width:70px;min-width:60px}
+}
+@media(max-width:710px){
+ #menuAdmin .ajGrupos{grid-template-columns:1fr;gap:6px}
+ #menuAdmin .ajAcc{flex-wrap:nowrap;margin-top:2px}
+ #menuAdmin .ajAcc button{padding:4px 6px;font-size:11px;min-width:0}
+ #menuAdmin .ajSuma{flex:1 1 0;width:0}
 }
 `
 document.head.appendChild(estilo)
@@ -62,14 +83,15 @@ registrarSeccionAdmin('jugadores',{
   function filtrados(){
    const n=q.trim().toLowerCase()
    if(!n)return jugadores
-   return jugadores.filter(j=>String(j.nombre||'').toLowerCase().includes(n)||String(j.id||'').toLowerCase().includes(n))
+   return jugadores.filter(j=>String(j.nombre||'').toLowerCase().includes(n)||String(j.idPublico||j.id||'').toLowerCase().includes(n))
   }
 
   function pintarLista(){
    modo='lista'
    raiz.replaceChildren()
    const top=api.el('div','ajTop')
-   top.append(api.el('b','','☺ Игроки онлайн'))
+   const titulo=api.el('b','adminTitulo');titulo.append(iconoAdmin('jugadores'),document.createTextNode('Игроки онлайн'))
+   top.append(titulo)
    const cuenta=api.el('span','ajCuenta',String(jugadores.length))
    const busca=api.el('input')
    busca.type='search';busca.placeholder='Ник или ID';busca.value=q;busca.setAttribute('aria-label','Поиск игрока')
@@ -90,8 +112,9 @@ registrarSeccionAdmin('jugadores',{
    trozo.forEach((j,i)=>{
     const fila=api.el('div','ajFila dato')
     fila.append(api.el('span','',String((pagina-1)*tam+i+1)))
-    fila.append(api.el('span','','☺ '+String(j.nombre||'')))
-    fila.append(api.el('span','ajId',String(j.id||'')))
+    const nombre=api.el('span','ajNombre');nombre.append(iconoAdmin('jugadores'),api.el('span','ajNombreTexto',String(j.nombre||'')))
+    fila.append(nombre)
+    fila.append(api.el('span','ajId',String(j.idPublico||j.id||'')))
     fila.append(api.el('span','ajSaldo',j.cuenta&&Number.isFinite(j.saldo)?dinero(j.saldo):'—'))
     const st=api.el('span')
     st.append(api.el('i','ajPunto'),document.createTextNode('Онлайн'))
@@ -127,8 +150,8 @@ registrarSeccionAdmin('jugadores',{
   function abrirKartochku(j){
    ficha={
     nombre:j.nombre,
-    id:j.id,
-    conexion:j.conexion||j.id,
+    id:j.idPublico||j.id,
+    conexion:j.enLinea===false?'':(j.conexion||(j.idPublico?j.id:j.id)),
     enLinea:j.enLinea!==false,
     cuenta:!!j.cuenta,
     saldo:j.saldo,
@@ -158,7 +181,6 @@ registrarSeccionAdmin('jugadores',{
    par('Баланс',ficha.cuenta&&Number.isFinite(ficha.saldo)?dinero(ficha.saldo):'—','ajSaldo')
    const suma=api.el('input')
    suma.type='number';suma.min='1';suma.step='1';suma.inputMode='numeric';suma.placeholder='Сумма, ₸';suma.setAttribute('aria-label','Сумма, ₸')
-   grid.append(api.el('span','k','Сумма'),suma)
    card.append(grid)
 
    if(ban){
@@ -208,16 +230,20 @@ registrarSeccionAdmin('jugadores',{
     if(ficha.enLinea&&ficha.conexion)pedir({op:'licencia',a:ficha.conexion,valor})
     else pedir({op:'jugadores_cuenta',jugador:ficha.nombre,accion:'licencia',valor})
    }
+   const grupos=api.el('div','ajGrupos')
+   card.append(grupos)
+   suma.className='ajSuma'
    const grupo=(titulo,botones)=>{
     const g=api.el('div','ajGrupo')
     g.append(api.el('b','',titulo))
     const acc=api.el('div','ajAcc')
     for(const b of botones)acc.append(b)
     g.append(acc)
-    card.append(g)
+    grupos.append(g)
    }
    const btn=(texto,fn,cls)=>{const b=api.el('button',cls||'',texto);b.type='button';b.onclick=fn;return b}
    grupo('Баланс',[
+    suma,
     btn('Выдать',()=>dineroOp('dar'),'primario'),
     btn('Снять',()=>dineroOp('quitar'))
    ])
@@ -246,8 +272,8 @@ registrarSeccionAdmin('jugadores',{
 
   raiz._jugadores={
    set(lista){jugadores=Array.isArray(lista)?lista:jugadores;if(modo==='lista')pintarLista();else if(ficha&&ficha.enLinea){
-    const vivo=jugadores.find(j=>j.id===ficha.conexion)
-    if(vivo){ficha.saldo=vivo.saldo;ficha.licencia=!!vivo.licencia;ficha.cuenta=!!vivo.cuenta;ficha.nombre=vivo.nombre;pintarKartochku(modo==='ban')}
+    const vivo=jugadores.find(j=>j.id===ficha.conexion)||jugadores.find(j=>j.idPublico&&j.idPublico===ficha.id)
+    if(vivo){ficha.conexion=vivo.id;ficha.saldo=vivo.saldo;ficha.licencia=!!vivo.licencia;ficha.cuenta=!!vivo.cuenta;ficha.nombre=vivo.nombre;pintarKartochku(modo==='ban')}
    }},
    mensaje(m){
     if(m.op==='jugadores_buscar'||m.jugador&&m.opId){}

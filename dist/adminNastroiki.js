@@ -1,5 +1,6 @@
 // Вкладка «Настройки» и журнал действий.
 import {registrarSeccionAdmin} from './adminApi.js'
+import {iconoAdmin} from './adminIconos.js'
 import {ajustesAdmin,prinyatAjustes,primenitUvedomleniya} from './adminAjustes.js'
 
 const estilo=document.createElement('style')
@@ -73,7 +74,7 @@ registrarSeccionAdmin('ajustes',{
     raiz.append(pag)
     return
    }
-   raiz.append(api.el('h4','','⚙ Настройки'))
+   const titulo=api.el('h4','adminTitulo');titulo.append(iconoAdmin('ajustes'),document.createTextNode('Настройки'));raiz.append(titulo)
    raiz.append(api.el('small','','Параметры администрирования'))
    const grid=api.el('div','asGrid')
    grid.append(переключатель('confirmarDinero','Подтверждать выдачу и снятие денег'))
