@@ -273,10 +273,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
     if(completarLlegadaInicial()){
      inicial=null;if(!actual)colocarMetas()
      anotar(MISION_INICIAL.id,'logros');alCompletar?.(MISION_INICIAL.id)
-     const marcado=marcarLugar('centroTrabajo')
-     say(marcado
-      ?tr('Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}. Ruta marcada.',{lugar:etiquetaLugar('centroTrabajo')})
-      :tr('Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}.',{lugar:etiquetaLugar('centroTrabajo')}))
+     say(tr('Llegaste al АвтоЦОН. Habla con el examinador en la entrada para rendir el examen y obtener tu licencia de conducir.'))
     }
    }else if(!actual){
     const k=1+.12*Math.sin(now/260)
