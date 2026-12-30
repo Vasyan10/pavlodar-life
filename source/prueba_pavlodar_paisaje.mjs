@@ -46,3 +46,4 @@ console.log('OK paisaje:', {celdas: Object.keys(indice.celdas).length, barandas,
 
 await import('./prueba_pavlodar_paisaje_raskladka.mjs')
 await import('./prueba_pavlodar_paisaje_kolizii.mjs')
+await import('./prueba_pavlodar_gorsad.mjs')
