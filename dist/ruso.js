@@ -1,5 +1,15 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "Este camión no está comprado":"Этот грузовик не куплен",
+ "Camión propio listo, sin alquiler. Sube al camión.":"Ваш грузовик готов, аренда не удерживается. Садитесь в грузовик.",
+ "Este camión aún no está disponible":"Этот грузовик пока недоступен",
+ "Comprado: {camion}":"Куплено: {camion}",
+ "Trabajar en mi camión: {camion} (sin alquiler)":"Работать на своём: {camion} (без аренды)",
+ "Confirmar compra del camión: {precio}":"Подтвердить покупку грузовика: {precio}",
+ "Comprar {camion} por {precio}":"Купить {camion} за {precio}",
+ "Entregado: {lugar}. +{plata}":"Доставлено: {lugar}. +{plata}",
+ "Sube a tu camión":"Садитесь в свой грузовик",
+ "Pedido: {km} km por carretera · {plata}, sin alquiler":"Заказ: {km} км по дороге · {plata}, без аренды",
  "El propietario te quitó el puesto de jefe del АвтоЦОН.":"Владелец снял вас с должности начальника АвтоЦОНа.",
  "Larga distancia":"Дальнобой",
  "Alquilar tractocamión":"Арендовать фуру",
