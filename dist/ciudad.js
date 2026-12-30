@@ -22,7 +22,7 @@ import {devolverMalla,empacar,soltarMalla,plegarAlSubir,vaciarLienzo} from './so
 import {telefono} from './telefono.js'
 import {descomprimir} from './chico.js'
 import {sectoresNorte} from './extensionNorte.js'
-import {altura,cargarPagina,revisionRelieve} from './relieve.js'
+import {altura,cargarPagina,revisionRelieve,celdaConRelievePavlodar} from './relieve.js'
 import {coberturaSuelo} from './sueloPintado.js'
 import {registrar,retirar} from './espacio.js'
 import {edificios,preparar as prepararMuros} from './edificios.js'
@@ -385,16 +385,41 @@ function* fasesSuelo(b,i,j,[red,predios,zonas,arboles,bordes,,,pasos=[]],nivel,o
   siguientes?.fill(NaN)
   let k=0
   for(let z=Z;z<Z+256;z+=paso,k++){
-   const bloque=(x-X)>>4<<4|(z-Z)>>4,pinta=bajo?.[bloque]??(pintado?.[bloque]===2?'tierra':pintado?.[bloque]?'prado':0),piso=pisosPredio[pinta],monte=!piso&&(verde||pinta==='prado'||barrio?.jardin||prado?.(x+paso*.5,z+paso*.5,paso*.5)||red.sinAnden?.(x+paso*.5,z+paso*.5)&&!red.asfalto?.(x+paso*.5,z+paso*.5)||faja?.(x+paso*.5,z+paso*.5)||alta&&x>1050&&(
+   const bloque=(x-X)>>4<<4|(z-Z)>>4,pinta=bajo?.[bloque]??(pintado?.[bloque]===2?'tierra':pintado?.[bloque]?'prado':0),piso=pisosPredio[pinta],monte=!piso&&(verde||pinta==='prado'||barrio?.jardin||prado?.(x+paso*.5,z+paso*.5,paso*.5)||red.sinAnden?.(x+paso*.5,z+paso*.5)&&!red.asfalto?.(x+paso*.5,z+paso*.5)||faja?.(x+paso*.5,z+paso*.5)||(esPavlodar?altura(x+paso*.5,z+paso*.5)<-.05:alta&&x>1050&&(
     Math.abs(cota(cotas,k,x,z)-cota(siguientes,k+1,x+paso,z+paso))>paso*.205||
     Math.abs(cota(siguientes,k,x+paso,z)-cota(cotas,k+1,x,z+paso))>paso*.205||
     altura(x+paso*.5,z+paso*.5)>113
-   ))
+   )))
    // Compensar el ocre de la textura solo en el concreto de fondo.
    // Conservar los accesos, las franjas podotáctiles y el adoquín local.
    const propio=centro?.suelo(x+paso*.5,z+paso*.5,monte)??campo?.suelo(x+paso*.5,z+paso*.5)
    const losa=propio?(propios[propio[3]??propio[0]]??=reticula(propio[0],propio[1],base,propio[2],lado,lado,propio[4]?suelta:0)):monte?(cesped??=reticula('grass',red.tonoPasto??0x719177,base,7,lado,lado)):piso?(bases[pinta]??=reticula(piso[0],piso[1],base,piso[2],lado,lado,piso[0]==='old'?suelta:0)):(concreto??=reticula('paving',0xc5dcf7,base,4.15,lado,lado))
-   losa(((x-X)*lado+z-Z)/paso,x,z,x,z+paso,x+paso,z+paso,x+paso,z)
+   if(esPavlodar&&nivel===2&&i===155&&j===156&&paso===2&&x>=39666&&x<39722&&z>=39873&&z<39923){
+    const m=propio?propio[0]:monte?'grass':piso?piso[0]:'paving',c=propio?propio[1]:monte?(red.tonoPasto??0x719177):piso?piso[1]:0xc5dcf7,rep=propio?propio[2]:monte?7:piso?piso[2]:4.15
+    corrido=propio?(propio[4]?suelta:0):!monte&&piso?.[0]==='old'?suelta:0
+    const cx=x+1,cz=z+1,A=[x,base,z],B=[x,base,z+2],C=[x+2,base,z+2],D=[x+2,base,z],M=[cx,base,cz]
+    const W=[x,base,cz],E=[x+2,base,cz],N=[cx,base,z],S=[cx,base,z+2]
+    const tri3=(p,q,r)=>{
+     // Оставить среднюю аллею у фонтана 542083009 плоской, а склон начать за её краем.
+     const pts=[p,q,r],borde=39694.7
+     if(x===39694&&z>=39899&&z<39919&&pts.some(v=>v[0]<borde)&&pts.some(v=>v[0]>borde)){
+      for(const ladoBorde of [-1,1]){
+       const cara=[]
+       for(let k=0;k<3;k++){
+        const u=pts[k],v=pts[(k+1)%3],du=(u[0]-borde)*ladoBorde,dv=(v[0]-borde)*ladoBorde
+        if(du>=0)cara.push(u)
+        if(du*dv<0){const t=du/(du-dv);cara.push([borde,u[1]+(v[1]-u[1])*t,u[2]+(v[2]-u[2])*t])}
+       }
+       for(let k=2;k<cara.length;k++)plano(m,c,[cara[0],cara[k-1],cara[k]],rep)
+      }
+     }else plano(m,c,pts,rep)
+    }
+    if(x===39666)tri3(M,A,B);else{tri3(M,A,W);tri3(M,W,B)}
+    if(z===39921)tri3(M,B,C);else{tri3(M,B,S);tri3(M,S,C)}
+    if(x===39720)tri3(M,C,D);else{tri3(M,C,E);tri3(M,E,D)}
+    if(z===39873)tri3(M,D,A);else{tri3(M,D,N);tri3(M,N,A)}
+    corrido=0
+   }else losa(((x-X)*lado+z-Z)/paso,x,z,x,z+paso,x+paso,z+paso,x+paso,z)
    // La cuadra siguiente ya es de ladera y su piso va 4,6 cm más abajo: un canto cierra la rendija por la que se veía el cielo.
    if(nivel===2&&i===2&&!alta&&!propio&&x+paso===X+256){const E=X+256,m=monte?'grass':piso?piso[0]:'paving';b.face(m,[[E,base,z+paso],[E,-.3,z+paso],[E,-.3,z],[E,base,z]],monte?red.tonoPasto??0x719177:piso?piso[1]:0xc5dcf7,[z+paso,base,z+paso,-.3,z,-.3,z,base].map(v=>v/(monte?7:4.15)))}
   }
@@ -615,7 +640,7 @@ function* fasesSuelo(b,i,j,[red,predios,zonas,arboles,bordes,,,pasos=[]],nivel,o
   // Las dos caras de una arista deben seguir la misma pendiente. En
   // laderas el refinado adaptativo puede cortar sólo una de las dos.
   const corredor=j===2&&i>=-2&&i<=2&&r.some(([x,z])=>z>=425&&z<=525&&x>=-525)
-  const unir=(fina||corredor)&&nivel===2&&m==='grass',medios=unir?new Map():null,caras=[]
+  const unir=(fina||corredor)&&nivel===2&&(m==='grass'||esPavlodar&&(m==='pavers'||m==='estanque')),medios=unir?new Map():null,caras=[]
   const puntos=r.map(([x,z],i)=>[x,z,undefined,i])
   const lados=orilla
   const tenir=(p,q)=>{
@@ -649,13 +674,14 @@ function* fasesSuelo(b,i,j,[red,predios,zonas,arboles,bordes,,,pasos=[]],nivel,o
   function tri(a,b1,d){
    const A=l(a,b1),B=l(b1,d),C=l(d,a),L=max(A,B,C)
    let cortar=L>(alta?100:nivel?196:484)
-   if(!cortar&&unir&&L>5.5){
+   const limL=esPavlodar?2.0:5.5
+   if(!cortar&&unir&&L>limL){
     // Detectar depresiones del MDT. Dividir siempre la arista más
     // larga hace que la triangulación converja incluso en puntas.
     const comprobar=(a,b,l)=>{
-     if(l<=5.5||cortar)return
+     if(l<=limL||cortar)return
      const error=(elevacion(a)+elevacion(b))*.5-altura((a[0]+b[0])*.5,(a[1]+b[1])*.5)
-     if(error>.014||error<-.055)cortar=true
+     if(esPavlodar?abs(error)>.01:error>.014||error<-.055)cortar=true
     }
     comprobar(a,b1,A);comprobar(b1,d,B);comprobar(d,a,C)
    }
@@ -803,7 +829,7 @@ function* fasesSuelo(b,i,j,[red,predios,zonas,arboles,bordes,,,pasos=[]],nivel,o
    const m=t<=2?'grass':t===5?'pavers':'solid',c=sotobosque?0x54754f:[0,0x99d49d,0x68966c,0x56777f,,0xc4bdb4][t]
    // El prado de un predio va más abajo que su bosque y sus pisos para no asomar en la ladera.
    // Pasto y bosque suelen venir uno sobre otro: con 3 mm entre los dos se atravesaban.
-   yield* poligono(r,m,c,malla==='prado'?.122:[0,.141,.160,.147,.162,.164][t],t===5?5:6.3,
+   yield* poligono(r,m,c,malla==='prado'?.122:esPavlodar&&t===5&&celdaConRelievePavlodar(X,Z)?.188:[0,.141,.160,.147,.162,.164][t],t===5?5:6.3,
     // En ladera y en campo abierto lo de alrededor también es prado; en la ciudad plana lo de al lado es andén.
     m==='grass'?orillas(r,c):null)
   }else{

@@ -37,6 +37,7 @@ jobs:
           node source/prueba_idioma.mjs
           node source/prueba_pavlodar_paisaje.mjs
           node source/prueba_pavlodar_parkovka.mjs
+          node source/prueba_pavlodar_relieve.mjs
           node source/prueba_idioma_ruso.mjs
           node source/prueba_cuentas.mjs
           node source/prueba_pestanas.mjs
