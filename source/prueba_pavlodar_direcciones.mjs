@@ -53,4 +53,137 @@ assert.ok(celdaTsum[6].some(r=>r[5]==='ЦУМ'),'ЦУМ debe tener rótulo de fa
 for(const k of ['{calle}, {numero}','{nombre} · {calle}, {numero}','{nombre} · {calle}']){
  assert.ok(ruso[k]&&ingles[k],'falta clave de dirección: '+k)
 }
+// ЦУМ: calle en ruso y variante kazaja de OSM.
+assert.deepEqual(bTsum[5].slice(0,3),['улица Академика Сатпаева','63','ЦУМ'])
+assert.equal(tsum.calle,'улица Академика Сатпаева')
+assert.equal(bTsum[5][4],'Академик Сәтбаев көшесі')
+
+const {readdirSync}=await import('node:fs')
+const {createHash}=await import('node:crypto')
+const {CELDAS,PARADAS}=await import('../dist/pavlodarDatos.js')
+const {SERVICIOS}=await import('../dist/pavlodarServicios.js')
+const leer=ruta=>readFileSync(new URL(ruta,import.meta.url))
+const jsonBin=bytes=>JSON.parse(gunzipSync(bytes))
+const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
+const base=JSON.parse(leer('../map-source/pavlodar_base_main.json'))
+const manifiesto=JSON.parse(leer('../dist/pavlodar/manifest.json'))
+
+// No debe perderse ninguna celda ni fragmento de carretera de main 3ff2841.
+const archivos=readdirSync(new URL('../dist/pavlodar/',import.meta.url)).filter(f=>f.endsWith('.bin')&&f!=='atlas.bin').map(f=>f.slice(0,-4)).sort()
+assert.equal(Object.keys(base.tiles).length,3024)
+assert.deepEqual(Object.keys(CELDAS).sort(),archivos,'CELDAS no coincide con los archivos')
+assert.deepEqual(Object.keys(manifiesto.cells).sort(),archivos,'el manifiesto no coincide con los archivos')
+assert.deepEqual(manifiesto.cells,CELDAS)
+assert.equal(PAVLODAR.counts.cells,archivos.length)
+assert.ok(archivos.length>=3024)
+
+const datos=new Map()
+let fragmentos=0
+const direcciones={real:0,derivada:0,calle:0,ninguna:0}
+for(const id of archivos){
+ const raw=leer('../dist/pavlodar/'+id+'.bin')
+ const contenido=gunzipSync(raw)
+ assert.equal(sha(contenido).slice(0,12),CELDAS[id],'hash de celda '+id)
+ const d=JSON.parse(contenido)
+ datos.set(id,d)
+ fragmentos+=d[0].length
+ for(const b of d[1]){
+  const f=b[5]||[]
+  if(f[0]&&f[1]){if(f[3]&1)direcciones.derivada++;else direcciones.real++}
+  else if(f[0])direcciones.calle++
+  else direcciones.ninguna++
+  if(f[0]){
+   assert.ok(!['Машһүр Жүсіп көшесі','Мәшһүр Жүсіп көшесі'].includes(f[0]),'variante kazaja sin unificar: '+f[0])
+  }
+ }
+}
+for(const [id,esperados] of Object.entries(base.tiles)){
+ assert.ok(datos.has(id),'falta la celda '+id)
+ assert.ok(datos.get(id)[0].length>=esperados,'pérdida de carreteras en '+id+': '+datos.get(id)[0].length+' < '+esperados)
+}
+assert.ok(fragmentos>=14926,'pérdida de fragmentos de carretera: '+fragmentos)
+
+assert.deepEqual(
+ [counts.addresses_real,counts.addresses_derived_street,counts.addresses_street_only,counts.addresses_missing],
+ [direcciones.real,direcciones.derivada,direcciones.calle,direcciones.ninguna]
+)
+assert.deepEqual(
+ [direcciones.real,direcciones.derivada,direcciones.calle,direcciones.ninguna],
+ [45231,16,13,2757]
+)
+
+// Destinos, misiones, tiendas y paradas conservados de main 3ff2841.
+const huella=x=>sha(JSON.stringify(x))
+assert.equal(huella(SERVICIOS),'c3c3c7eefcbbc6b57bf57b34341a9adf97e72dd813bb5c6eb73463d9532d5930','los destinos existentes han cambiado')
+assert.equal(huella(PARADAS),'df2711b1de0f29da5557f3d78e2dd825302f65ac2c819ea4568b5f32d5c190b3','PARADAS existentes han cambiado')
+assert.deepEqual(SERVICIOS,base.services)
+assert.deepEqual(PARADAS,base.stops)
+assert.deepEqual(manifiesto.places,PARADAS)
+assert.equal(SERVICIOS.destinos.parque93.nombre,'Парк влюблённых')
+assert.equal(SERVICIOS.destinos.torre90.calle,'улица Академика Сатпаева')
+
+// Atlas: [tipo, nombre, trazado, sentido?]. El sentido debe coincidir con las celdas.
+const atlasRaw=gunzipSync(leer('../dist/pavlodar/atlas.bin'))
+assert.equal(sha(atlasRaw).slice(0,12),PAVLODAR.atlas)
+assert.equal(PAVLODAR.atlas,manifiesto.atlas)
+const atlasCompleto=JSON.parse(atlasRaw)
+assert.equal(atlasCompleto[0].length,PAVLODAR.counts.roads)
+assert.ok(atlasCompleto[0].length>=5748)
+
+const TAM=100,rejilla=new Map()
+let unicas=0
+for(const entrada of atlasCompleto[0]){
+ assert.ok(entrada.length===3||entrada.length===4,'formato de vía del atlas')
+ const sentido=entrada[3]??0
+ assert.ok([0,1,-1].includes(sentido),'sentido inválido')
+ if(sentido)unicas++
+ const path=entrada[2]
+ for(let i=1;i<path.length;i++){
+  const [x,z]=path[i-1],[X,Z]=path[i]
+  const dx=X-x,dz=Z-z,l2=dx*dx+dz*dz
+  if(!l2)continue
+  const seg={x,z,dx,dz,l2,sentido}
+  for(let a=Math.floor(Math.min(x,X)/TAM);a<=Math.floor(Math.max(x,X)/TAM);a++)
+  for(let b=Math.floor(Math.min(z,Z)/TAM);b<=Math.floor(Math.max(z,Z)/TAM);b++){
+   const k=a+','+b
+   if(!rejilla.has(k))rejilla.set(k,new Set())
+   rejilla.get(k).add(seg)
+  }
+ }
+}
+assert.equal(unicas,224,'número de vías de sentido único en el atlas')
+let comprobados=0
+for(const [id,d] of datos){
+ for(const v of d[0]){
+  const path=v[3]
+  // Segmento más largo, para evitar imprecisiones de redondeo.
+  let mejor=-1,largo=0
+  for(let i=1;i<path.length;i++){
+   const l=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1])
+   if(l>largo){largo=l;mejor=i}
+  }
+  if(mejor<0||largo<.1)continue
+  const [x,z]=path[mejor-1],[X,Z]=path[mejor]
+  const mx=(x+X)/2,mz=(z+Z)/2
+  const candidatos=new Set()
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++)
+   for(const q of rejilla.get((Math.floor(mx/TAM)+a)+','+(Math.floor(mz/TAM)+b))||[])candidatos.add(q)
+  let coincide=false,presente=false
+  for(const q of candidatos){
+   const t=Math.max(0,Math.min(1,((mx-q.x)*q.dx+(mz-q.z)*q.dz)/q.l2))
+   if(Math.hypot(q.x+t*q.dx-mx,q.z+t*q.dz-mz)>.08)continue
+   const dot=(X-x)*q.dx+(Z-z)*q.dz
+   const cos=dot/(largo*Math.sqrt(q.l2))
+   if(Math.abs(cos)<.98)continue
+   presente=true
+   if(!v[4]&&!q.sentido){coincide=true;break}
+   if(v[4]&&q.sentido&&((dot>0?1:-1)===q.sentido)){coincide=true;break}
+  }
+  assert.ok(presente,'fragmento de carretera ausente del atlas: '+id)
+  assert.ok(coincide,'sentido distinto entre atlas y celda '+id+': '+v[2])
+  comprobados++
+ }
+}
+assert.ok(comprobados>14000)
+
 console.log('Direcciones Pavlodar: '+counts.addresses_real+' reales, '+counts.addresses_derived_street+' derivadas, Тульская 44 y ЦУМ verificados')

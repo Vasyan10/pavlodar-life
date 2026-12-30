@@ -530,11 +530,11 @@ export function edificioCercano(x,z,radio=22){
    vistos.add(o)
    const d=distanciaPoligono(o,x,z,dMejor+3)
    if(d>radio)continue
-   const [calle='',numero='',nombre='',flags=0]=o.ficha
+   const [calle='',numero='',nombre='',flags=0,calleKk='']=o.ficha
    if(!numero&&!nombre&&!calle)continue
    const rico=!!(numero||nombre),mejorRico=mejor?!!(mejor.numero||mejor.nombre):false
    if(!mejor||(d<dMejor-2.5)||(rico&&!mejorRico&&d<=dMejor+2.5)||(rico===mejorRico&&d<dMejor)){
-    dMejor=d;mejor={calle,numero,nombre,derivado:!!(flags&1),distancia:d}
+    dMejor=d;mejor={calle,numero,nombre,derivado:!!(flags&1),distancia:d,calleKk}
    }
   }
  }
