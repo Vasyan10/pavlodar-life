@@ -1075,20 +1075,29 @@ function fachadaArtur(b,F,H,nivel,daleko){
   }
   for(const f of yuzhnye){
    const q=pincel(b,f),L=f.L
-   q.lamina(0,L,BAJO,H,.10,0xe6dcc6,'solid')
-   q.lamina(0,L,BAJO,.65,.15,ARTUR_COKOL,'solid')
-   for(const [y0,y1] of [[1.65,4.65],[6.25,9.25]]){
-    if(lejos)q.lamina(0,L,y0,y1,.15,0xafa07f,'solid')
-    else risunok(q,0,L,y0,y1,.15,ATLAS.arturZoloto,8.3)
-   }
-   if(!lejos)q.lamina(0,L,10.15,10.32,.15,0x8c493e,'solid')
-   q.lamina(0,L,10.32,H,.15,0xc4c5c2,'solid')
-   if(!lejos)q.lamina(0,L,H-.18,H+.12,.20,ARTUR_COKOL,'solid')
-
-   // Портал на прямой южной стене сразу за скруглённым углом.
+   // Второй портал на диагональной стене, смотрящей на юго-запад:
+   // от (41863.8, 39983.3) к (41882.7, 40000.1), центр в 8 м от начала.
    const p=f.p(L/2,0)
-   if(f.nz>.95&&L>15&&p[0]>41840&&p[0]<41862){
-    const c=L*.55,pol=5.6,bok=1.85,g0=c-pol+bok,g1=c+pol-bok
+   const portal=f.nx<-.5&&f.nx>-.8&&f.nz>.6&&L>15&&p[0]>41863&&p[0]<41883
+   const c=f.s(41863.8+(41882.7-41863.8)*8/Math.hypot(41882.7-41863.8,40000.1-39983.3),
+                 39983.3+(40000.1-39983.3)*8/Math.hypot(41882.7-41863.8,40000.1-39983.3))
+   const pol=5.6
+   // Полосы прерываются у краёв портала; прежнее место остаётся целой стеной.
+   const uchastki=portal?[[0,c-pol],[c+pol,L]]:[[0,L]]
+   q.lamina(0,L,BAJO,H,.10,0xe6dcc6,'solid')
+   for(const [a,e] of uchastki){
+    q.lamina(a,e,BAJO,.65,.15,ARTUR_COKOL,'solid')
+    for(const [y0,y1] of [[1.65,4.65],[6.25,9.25]]){
+     if(lejos)q.lamina(a,e,y0,y1,.15,0xafa07f,'solid')
+     else risunok(q,a,e,y0,y1,.15,ATLAS.arturZoloto,8.3)
+    }
+    if(!lejos)q.lamina(a,e,10.15,10.32,.15,0x8c493e,'solid')
+    q.lamina(a,e,10.32,H,.15,0xc4c5c2,'solid')
+    if(!lejos)q.lamina(a,e,H-.18,H+.12,.20,ARTUR_COKOL,'solid')
+   }
+
+   if(portal){
+    const bok=1.85,g0=c-pol+bok,g1=c+pol-bok
     const top=H+1.45,gt=H,pered=1.25,steklo=.35
     const rama=0x303431
     q.pieza(c-pol,g0,BAJO,top,-.10,pered,rama,'solid',true)

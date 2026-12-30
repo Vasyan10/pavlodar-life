@@ -432,17 +432,67 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   const yuzhny=caras.filter(c=>c.c===0x303431)
   assert.ok(yuzhny.length>0,'второй портал на юге '+gde)
   assert.ok(Math.max(...yuzhny.flatMap(c=>c.p.map(p=>p[1])))>11.6)
-  for(const c of yuzhny)for(const p of c.p)assert.ok(p[0]>41840&&p[0]<41862&&p[2]>39980&&p[2]<39988,'южный портал на прямой стене '+gde)
-  // Выступы второго портала ограничены 2,5 м от контура стены.
+  // Диагональная стена от (41863.8, 39983.3) к (41882.7, 40000.1).
+  const dl=Math.hypot(41882.7-41863.8,40000.1-39983.3)
+  const ux=(41882.7-41863.8)/dl,uz=(40000.1-39983.3)/dl
+  const entlang=p=>(p[0]-41863.8)*ux+(p[2]-39983.3)*uz
+  const naruzhu=p=>-(p[0]-41863.8)*uz+(p[2]-39983.3)*ux
+  const normal=c=>{
+   const [a,b,d]=c.p,u=b.map((v,i)=>v-a[i]),w=d.map((v,i)=>v-a[i])
+   return [u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]]
+  }
+  for(const c of yuzhny)for(const p of c.p){
+   assert.ok(entlang(p)>=2.4-.15&&entlang(p)<=13.6+.15&&naruzhu(p)>-.25&&naruzhu(p)<1.4,'южный портал на диагональной стене '+gde)
+  }
+  const ps=yuzhny.flatMap(c=>c.p.map(entlang))
+  assert.ok(Math.abs((Math.min(...ps)+Math.max(...ps))/2-8)<.15,'центр портала в 8 м от начала диагонали '+gde)
   const st=caras.filter(c=>c.c===0x6d7074&&c.p.every(p=>p[2]>39980))
-  assert.ok(st.length>0)
+  assert.ok(st.length>0,'ступени южного входа '+gde)
   for(const c of st)for(const p of c.p){
-   const zashod=39984.36-(p[0]-41840.09)*(.0995)
-   assert.ok(p[2]-zashod<2.7,'выступ южного входа '+gde)
+   assert.ok(entlang(p)>=4.8-.15&&entlang(p)<=11.2+.15&&naruzhu(p)>=0&&naruzhu(p)<2.4,'выступ южного входа наружу '+gde)
+  }
+  assert.ok(Math.max(...st.flatMap(c=>c.p.map(naruzhu)))>1.7,'ступени перед порталом '+gde)
+  const yuzhnyZnak=znaki(caras).filter(c=>c.p.every(p=>p[2]>39980))
+  assert.equal(yuzhnyZnak.length,1,'южная вывеска ARTUR '+gde)
+  for(const c of yuzhnyZnak){
+   const ss=c.p.map(entlang)
+   assert.ok(Math.abs((Math.min(...ss)+Math.max(...ss))/2-8)<.15,'южная вывеска перенесена с порталом '+gde)
+   for(const p of c.p)assert.ok(naruzhu(p)>.4&&naruzhu(p)<.75,'вывеска перед стеклом '+gde)
+   assert.ok(c.uv[0]<c.uv[2]&&entlang(c.p[1])>entlang(c.p[0]),'вывеска ARTUR не зеркальная '+gde)
+   assert.equal(c.p[0][1],c.p[1][1])
+   assert.ok(c.p[2][1]>c.p[0][1],'вывеска не перевёрнута '+gde)
+   const n=normal(c),nl=Math.hypot(...n)
+   assert.ok((n[0]*-uz+n[2]*ux)/nl>.999,'вывеска смотрит наружу перпендикулярно стене '+gde)
+  }
+  // Все горизонтальные полосы диагональной стены заканчиваются у портала.
+  const polosyYug=c=>zoloto.includes(c)||c.c===0x8c493e||c.c===0xc4c5c2||
+   (c.c===0x1b2024&&c.p.every(p=>p[2]>39980))
+  const naDiagonali=c=>c.p.every(p=>entlang(p)>-.2&&entlang(p)<dl+.2&&naruzhu(p)>-.05&&naruzhu(p)<1.6)
+  for(const c of caras.filter(c=>polosyYug(c)&&naDiagonali(c))){
+   const ss=c.p.map(entlang)
+   assert.ok(Math.max(...ss)<=2.4+.15||Math.min(...ss)>=13.6-.15,'полоса не пересекает портал '+gde)
+  }
+  for(const y of [1.65,6.25]){
+   const polosa=zoloto.filter(c=>Math.abs(Math.min(...c.p.map(p=>p[1]))-y)<.01)
+   const d=polosa.filter(naDiagonali)
+   assert.ok(d.some(c=>c.p.every(p=>entlang(p)<=2.55))&&d.some(c=>c.p.every(p=>entlang(p)>=13.45)),'золотые полосы с обеих сторон '+gde)
+   // Прежнее место портала на прямой южной стене закрыто сплошной облицовкой.
+   const star=p=>(p[0]-41840.09)*.9951+(p[2]-39984.36)*-.09895
+   const starD=p=>(p[0]-41840.09)*.09895+(p[2]-39984.36)*.9951
+   const staraya=p=>starD(p)>-.1&&starD(p)<.3&&star(p)>-.2&&star(p)<21.3
+   for(const x of [41846,41848.5,41851.5,41854,41857]){
+    const t=(x-41840.09)/.9951
+    const pokryto=cs=>cs.some(c=>{
+     if(!c.p.every(staraya))return false
+     const ss=c.p.map(star)
+     return Math.min(...ss)<=t&&Math.max(...ss)>=t
+    })
+    assert.ok(pokryto(polosa),'прежнее место портала: золотая полоса '+gde)
+    assert.ok(pokryto(yug),'прежнее место портала: кремовая облицовка '+gde)
+   }
   }
   const v=znaki(caras)
   assert.equal(v.length,2,'две вывески ARTUR '+gde)
-  assert.equal(v.filter(c=>c.p.every(p=>p[2]>39980)).length,1,'южная вывеска ARTUR '+gde)
   for(const c of v){
    assert.equal(c.uv.length,8)
    assert.deepEqual(c.uv.map(n=>+n.toFixed(5)),v[0].uv.map(n=>+n.toFixed(5)),'обе вывески используют один участок атласа')
