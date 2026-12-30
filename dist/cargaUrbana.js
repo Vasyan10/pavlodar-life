@@ -8,7 +8,6 @@ import {registrarLugar} from './lugaresJuego.js'
 import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {doble,glifo} from './leyendas.js'
-import {ARRIENDO_VEHICULO} from './trabajos.js'
 
 export const PLATAFORMA_GRUZ={
  id:'gruzPloshadka',
@@ -91,7 +90,7 @@ export function puntoGuia(punto,x,z){
 const RADIO=16
 const QUIETO=2.2
 
-export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,puntoMini,camello,tieneLicencia=()=>true,soltarAuto,activo=true,prueba=false,ocupado=()=>false}){
+export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,puntoMini,camello,tieneLicencia=()=>true,soltarAuto,activo=true,prueba=false,ocupado=()=>false,arriendo=0.1}){
  if(!activo)return {usar:()=>false,actualizar(){},viajar(){},mini(){},puntos:()=>[],estado:()=>({activo:false})}
 
  let registro={}
@@ -259,7 +258,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   if(fase==='llevar'&&cargado&&cerca(destino)){
    const metros=Math.hypot(destino.x-origen.x,destino.z-origen.z)
    const bruto=pagoGruz(metros,NIVEL_CAMION[0].multiplicador)
-   const alquiler=Math.round(bruto*ARRIENDO_VEHICULO)
+   const alquiler=Math.round(bruto*arriendo)
    const pago=bruto-alquiler
    arsenal.sumar(pago)
    turnoViajes++;turnoPago+=pago
@@ -315,8 +314,23 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    return lista
   },
   terminar,
-  estado:()=>({turno,fase,origen,destino,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo}:null,pruebaSalto}),
+  estado:()=>({turno,fase,origen,destino,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo}:null,pruebaSalto,plata:arsenal.plata,jugador:{x:p.x,z:p.z,a:p.a,v:p.v,seat:p.seat===camion}}),
   abrirPrueba(){if(prueba){pruebaSalto=true;abrir();return true}return false},
+  pruebaIr(x,z){
+   if(!prueba)return false
+   p.x=x;p.z=z;p.v=0
+   if(p.seat&&camion&&p.seat===camion){camion.x=x;camion.z=z;camion.marcha=0}
+   return true
+  },
+  pruebaSest(){
+   if(!prueba||!camion)return false
+   camion.desplazado=true
+   camion.tomado=true
+   camion.marcha=0
+   Object.assign(p,{seat:camion,x:camion.x,z:camion.z,a:camion.a,v:0,steer:0})
+   return true
+  },
+  pruebaDinero(){return arsenal.plata},
  }
  globalThis.__gruz=api
  return api

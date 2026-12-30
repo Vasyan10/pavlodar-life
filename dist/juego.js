@@ -66,7 +66,7 @@ import {crearAccesoVehiculo,esAvisoConducir} from './accesoVehiculo.js'
 import {misiones} from './misiones.js'
 import {inicioHabilitado} from './inicio.js'
 import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
-import {trabajos} from './trabajos.js'
+import {trabajos,ARRIENDO_VEHICULO} from './trabajos.js'
 import {tieneLicenciaGuardada} from './courierBici.js'
 import {gruzchik} from './gruzchik.js'
 import {cargaUrbana} from './cargaUrbana.js'
@@ -679,7 +679,7 @@ centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parque
  }
 }})
 const gruzPerevozka=cargaUrbana({T,scene,p,altura,say,hud:$('#hud'),gente,parqueo,ubicarAuto,puntoMini,camello,
- tieneLicencia:()=>escuela.tieneLicencia(),activo:esPavlodar,prueba:modoPrueba,
+ tieneLicencia:()=>escuela.tieneLicencia(),activo:esPavlodar,prueba:modoPrueba,arriendo:ARRIENDO_VEHICULO,
  ocupado:()=>mision.activa||camello.activo||!!escuela?.activa,
  soltarAuto:q=>{
   if(ultimoAuto===q)ultimoAuto=null
