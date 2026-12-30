@@ -111,6 +111,11 @@ export function vehiculoAccion(piso){
  if(!bus)return closest(piso?.offset||0,piso?.buses)
  return piso.enCabina&&bus.disponible&&bus.obj?.visible&&bus.salud!==0&&!bus.tomado?bus:null
 }
+// Проверка до любых изменений: отказ не забирает машину из трафика и не мешает выйти.
+let accesoVehiculo=null
+export function configurarAccesoVehiculo(fn){accesoVehiculo=fn}
+export function restriccionVehiculo(c){return accesoVehiculo?.(c)||''}
+
 export function enter(piso,alTomar){
  let p=actor,c=p.seat
  if(c?.avion){
@@ -137,6 +142,10 @@ export function enter(piso,alTomar){
  if(piso?.enBus&&!piso.enCabina)return 'Baja en la próxima estación, o ve hasta la cabina para manejar'
  c=vehiculoAccion(piso)
  if(!c)return 'Acércate a un vehículo'
+ // NPC-такси: посадка только пассажиром, без требования водительских прав.
+ if(c.taxiNpc&&globalThis.__taxiNpc?.abordar?.())return ''
+ const restriccion=restriccionVehiculo(c)
+ if(restriccion)return restriccion
  if(c.avion){c.subir();return ''}
  if(c.ride){
   if(c.vuelco&&blocked(c.x,c.z,.42,null,true,c.nivel||0))return 'Despeja el vehículo para poder levantarlo'
@@ -190,10 +199,22 @@ function dinamica(p,c,dt,f,s,freno,manejo=false){
  // Ручник с поворотом: ослабленное торможение сразу, газ помогает нести занос.
  if(manejo){
   const previa=hypot(anterior,p.vl||0)
-  p.desliz=anterior>3&&frenoDeMano(freno,s,{v:anterior,steer:p.steer})
+  // S отменяет занос. У экзаменационной машины заноса ручником нет.
+  const examen=c.deTrabajo==='examen'
+  const mano=frenoDeMano(freno,s,{v:anterior,steer:p.steer})
+  p.desliz=!examen&&f>=0&&anterior>3&&mano
   p.rapidezPrevia=previa
   p.limiteManejo=maxSpeed
-  if(p.desliz){
+  p.cancelarZanosa=!examen&&anterior>0&&f<0&&(!!p.cancelarZanosa||!!p.zanoso||(p.rueda||0)>0||mano)
+  // Экзаменационная машина тормозит пробелом без снижения бокового сцепления.
+  p.frenoExamen=examen&&!!freno&&anterior>0
+  if(p.cancelarZanosa||p.frenoExamen){
+   const natural=.95+arrastre*previa*previa
+   const total=max(0,previa-(retencion+natural+(freno?0:gravedad))*dt)
+   p.totalCancelado=total
+   p.v=previa>0?total*anterior/previa:0
+   if(previa>0)p.vl=(p.vl||0)*total/previa
+  }else if(p.desliz){
    const natural=.95+arrastre*previa*previa
    p.perdidaDesliz=perdidaZanosa(f,natural)
    const total=min(maxSpeed,max(0,previa-p.perdidaDesliz*dt))
@@ -263,7 +284,7 @@ export function step(dt,f,s,brake,run,piso,marcha){
   let giro=dinamica(p,c,dt,f,s,brake,manejo)
   let a,x,z
   if(manejo){
-   const paso=pasoLateral(p,dt,f,s,brake,giro,!!p.desliz,p.rapidezPrevia,p.limiteManejo)
+   const paso=pasoLateral(p,dt,f,s,c.deTrabajo==='examen'?false:brake,giro,!!p.desliz,p.rapidezPrevia,p.limiteManejo)
    giro=paso.giro;a=p.a+giro;x=p.x+paso.dx;z=p.z+paso.dz
   }else{
    if(p.vl)p.vl=0
