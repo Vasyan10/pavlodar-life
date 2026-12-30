@@ -1,20 +1,44 @@
 // Centro de empleo en Pavlodar: punto único para tomar turnos con vehículo asignado.
 // Dirección temporal en una sola constante (CENTRO_TRABAJO) para moverla sin tocar la lógica.
 import {tr} from './idioma.js'
+import {registrarLugar,datosCentro,etiquetaLugar,nombreLugar,direccionLugar,lugarJuego} from './lugaresJuego.js'
 import {doble,glifo} from './leyendas.js'
 
-// Ubicación temporal junto a la calle Krivenko, lejos de la ampliación de Satpaev y de edificios.
+registrarLugar({
+ id:'centroTrabajo',
+ get nombre(){return datosCentro(CENTRO_TRABAJO).nombre},
+ get direccion(){return datosCentro(CENTRO_TRABAJO).direccion},
+ get x(){return CENTRO_TRABAJO.x},
+ get z(){return CENTRO_TRABAJO.z},
+ get a(){return CENTRO_TRABAJO.a},
+ color:'#f5b82e',
+ palabrasClave:['такси','таксопарк','таксист','работа','центр занятости','жұмыс','taxi','taxis','taxista','cab','job center','centro de empleo'],
+})
+
+// Region, служба заказа такси: улица Естая, 150/1 (2ГИС: https://2gis.kz/pavlodar/firm/70000001020324375).
+// Здание OSM way 240180269 (addr:housenumber=150/1, Естай көшесі). Диспетчер и вывеска — во дворе у восточного фасада,
+// площадки выдачи — восточнее, на свободной площадке с выездом на улицу Естая.
 export const CENTRO_TRABAJO={
- nombre:'Centro de empleo',
- calle:'улица Кривенко',
- x:40032.0,
- z:39979.0,
- a:3.06,
+ nombre:'Таксопарк Region',
+ direccion:'ул. Естая, 150/1',
+ // calle остаётся подписью адреса в панели центра; совпадает с direccion.
+ calle:'улица Естая, 150/1',
+ x:42515.0,
+ z:39741.0,
+ a:0.70,
+ // Вывеска на двух стойках рядом с диспетчером, лицевой стороной к юго-востоку (подход со стороны улицы Естая).
+ vyveska:{x:42513.5,z:39737.5,a:0.70},
  // Plazas de entrega de vehículos (taxi ahora; carga urbana y larga distancia después).
  puestos:[
-  {x:40042.0,z:39979.5,a:1.49},
-  {x:40050.0,z:39978.8,a:1.49},
-  {x:40042.0,z:39973.0,a:1.49},
+  {x:42517.7,z:39733.4,a:0.70},
+  {x:42520.3,z:39731.2,a:0.70},
+  {x:42522.9,z:39729.0,a:0.70},
+ ],
+ // Места под грузовики для будущих грузоперевозок (КамАЗ, позже фура): 22 × 3,6 м, восточнее легковых мест,
+ // носом на юго-восток, к улице Естая.
+ camiones:[
+  {x:42527.4,z:39725.3,a:0.70,largo:22,ancho:3.6},
+  {x:42531.6,z:39721.7,a:0.70,largo:22,ancho:3.6},
  ]
 }
 
@@ -50,6 +74,36 @@ export const puestoDe=oficio=>CENTRO_TRABAJO.puestos[oficio?.puesto||0]||CENTRO_
 
 const DORADO=0xf5b82e,COLOR='#f5b82e'
 
+// Вывеска центра: без реальных логотипов, только текст.
+function textoVyveski(g,w,h){
+ g.fillStyle='#12303a';g.fillRect(0,0,w,h)
+ g.strokeStyle='#f5b82e';g.lineWidth=10;g.strokeRect(12,12,w-24,h-24)
+ g.textAlign='center';g.textBaseline='middle'
+ g.fillStyle='#ffd873';g.font='700 92px Arial, sans-serif';g.fillText('ТАКСОПАРК REGION',w/2,h*0.36)
+ g.fillStyle='#ffffff';g.font='600 58px Arial, sans-serif';g.fillText('ул. Естая, 150/1',w/2,h*0.72)
+}
+export function crearVyveska({T,scene},altura,v=CENTRO_TRABAJO.vyveska){
+ if(!v||typeof document==='undefined')return null
+ const grupo=new T.Group();grupo.name='vyveskaCentroTrabajo'
+ const y0=altura(v.x,v.z)
+ const ancho=3.6,alto=1.5,niz=1.7
+ const stolb=new T.MeshStandardMaterial({color:0x4a4f52,roughness:.6,metalness:.4})
+ for(const lado of [-1,1]){
+  const s=new T.Mesh(new T.CylinderGeometry(.07,.07,niz+alto,8),stolb)
+  s.position.set(lado*(ancho/2-.15),(niz+alto)/2,0);grupo.add(s)
+ }
+ const c=document.createElement('canvas');c.width=1024;c.height=426
+ textoVyveski(c.getContext('2d'),c.width,c.height)
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
+ const litso=new T.MeshStandardMaterial({map:tex,roughness:.7})
+ const bok=new T.MeshStandardMaterial({color:0x12303a,roughness:.7})
+ const panel=new T.Mesh(new T.BoxGeometry(ancho,alto,.12),[bok,bok,bok,bok,litso,litso])
+ panel.position.set(0,niz+alto/2,0);grupo.add(panel)
+ grupo.position.set(v.x,y0,v.z);grupo.rotation.y=v.a
+ scene.add(grupo)
+ return grupo
+}
+
 export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,puntoMini,soltarAuto,activo=true}){
  if(!activo){
   return {mini(){},puntos:()=>[],liberarAuto(){},estado:()=>({activo:false,autoEmitido:null})}
@@ -79,6 +133,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
  hud.appendChild(caja)
 
  let actual=null,autoEmitido=null
+ if(typeof window!=='undefined')Promise.all([import('./render.js'),import('./relieve.js')]).then(([r,m])=>crearVyveska(r,m.altura)).catch(e=>console.error('Вывеска центра занятости:',e))
 
  const despachador=gente.crear({
   nombre:'Диспетчер',
@@ -88,7 +143,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
   z:CENTRO_TRABAJO.z,
   a:CENTRO_TRABAJO.a,
   color:DORADO,
-  etiqueta:tr('Centro de empleo'),
+  etiqueta:etiquetaLugar('centroTrabajo'),
   alHablar(){abrir(this)}
  })
 
@@ -137,8 +192,8 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
      :'<button data-contratar="'+o.id+'">'+tr('Trabajar')+'</button>'
    return '<div class="fila'+(o.disponible?'':' inactivo')+'"><div><b>'+tr(o.nombre)+'</b>'+(enCurso?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr(o.descripcion)+'</small></div>'+accion+'</div>'
   }).join('')
-  caja.innerHTML='<header><h3>'+tr('Centro de empleo')+'</h3><button class="salir">'+doble(tr('Salir (E)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
-   +'<p class="sub">'+CENTRO_TRABAJO.calle+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+filas
+  caja.innerHTML='<header><h3>'+nombreLugar(lugarJuego('centroTrabajo'))+'</h3><button class="salir">'+doble(tr('Salir (E)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
+   +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+filas
   caja.querySelector('.salir').onclick=cerrar
   for(const b of caja.querySelectorAll('[data-contratar]'))b.onclick=()=>contratar(oficioDe(b.dataset.contratar))
   for(const b of caja.querySelectorAll('[data-renunciar]'))b.onclick=()=>{camello.terminar(tr('Renunciaste al turno'));cerrar()}
@@ -146,7 +201,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
 
  const api={
   mini(map,p,scale){if(puntoMini&&Math.hypot(despachador.x-p.x,despachador.z-p.z)<700)puntoMini(map,p,despachador.x,despachador.z,scale,COLOR)},
-  puntos:()=>[{x:despachador.x,z:despachador.z,nombre:tr('Centro de empleo'),color:COLOR}],
+  puntos:()=>[{x:despachador.x,z:despachador.z,nombre:nombreLugar(lugarJuego('centroTrabajo')),color:COLOR}],
   liberarAuto,
   contratar,
   despachador,

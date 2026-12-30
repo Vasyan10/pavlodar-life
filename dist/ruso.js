@@ -1,5 +1,16 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "Llega a: {lugar}": "Дойди до места: {lugar}",
+ "Para trabajar de taxista, postúlate aquí: {lugar}. Ruta marcada.": "Чтобы работать таксистом, устройтесь здесь: {lugar}. Маршрут отмечен на карте.",
+ "Para trabajar de taxista, postúlate aquí: {lugar}.": "Чтобы работать таксистом, устройтесь здесь: {lugar}.",
+ "{oficio} · Sube al vehículo asignado: {lugar}": "{oficio} · Сядьте в служебный автомобиль: {lugar}",
+ "Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}. Ruta marcada.": "Ты в АвтоЦОНе. Экзамен скоро появится. Пока можно работать курьером (K на мотоцикле или велосипеде) или таксистом: {lugar}. Маршрут отмечен на карте.",
+ "Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}.": "Ты в АвтоЦОНе. Экзамен скоро появится. Пока можно работать курьером (K на мотоцикле или велосипеде) или таксистом: {lugar}.",
+ "Termina primero el trabajo o la misión para cambiar la ruta.": "Чтобы изменить маршрут, сначала завершите работу или задание.",
+ "Таксопарк Region": "Таксопарк Region",
+ "ул. Естая, 150/1": "ул. Естая, 150/1",
+ "ул. Космонавтов, 2": "ул. Космонавтов, 2",
+ "улица Кривенко": "улица Кривенко",
  "Conectando…":"Подключение…",
  "Fuera de línea":"Не в сети",
  "Jugadores en la ciudad":"Игроки в городе",
@@ -1116,5 +1127,13 @@ export default {
  "Habla: {nombres}":"Говорит: {nombres}",
  "No se pudo conectar la voz con un jugador cercano":"Не удалось соединить голос с ближайшим игроком",
  "Voz activada: se oye a los jugadores cercanos":"Голос включён: слышно ближайших игроков",
- "Voz desactivada":"Голос выключен"
+ "Voz desactivada":"Голос выключен",
+ "Mantén {tecla} para hablar":"Говорите, удерживая {tecla}",
+ "Transmitiendo":"Микрофон передаёт звук",
+ "Apagar la voz":"Выключить голос",
+ "Activar la voz":"Включить голос",
+ "Silenciar a {nombre}":"Отключить звук игрока {nombre}",
+ "Volver a escuchar a {nombre}":"Снова слышать игрока {nombre}",
+ "Silenciar":"Заглушить",
+ "Silenciado":"Заглушён"
 };

@@ -1,6 +1,17 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "Llega a: {lugar}": "Go to: {lugar}",
+ "Para trabajar de taxista, postúlate aquí: {lugar}. Ruta marcada.": "To work as a taxi driver, apply here: {lugar}. Route marked on the map.",
+ "Para trabajar de taxista, postúlate aquí: {lugar}.": "To work as a taxi driver, apply here: {lugar}.",
+ "{oficio} · Sube al vehículo asignado: {lugar}": "{oficio} · Get into the issued vehicle: {lugar}",
+ "Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}. Ruta marcada.": "You've arrived at АвтоЦОН. The exam will be available soon. Meanwhile, work as a courier (K on a motorcycle or bicycle) or as a taxi driver: {lugar}. Route marked on the map.",
+ "Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}.": "You've arrived at АвтоЦОН. The exam will be available soon. Meanwhile, work as a courier (K on a motorcycle or bicycle) or as a taxi driver: {lugar}.",
+ "Termina primero el trabajo o la misión para cambiar la ruta.": "Finish your current job or mission before changing the route.",
+ "Таксопарк Region": "Region Taxi Depot",
+ "ул. Естая, 150/1": "150/1 Estaya Street",
+ "ул. Космонавтов, 2": "2 Kosmonavtov Street",
+ "улица Кривенко": "Krivenko Street",
  "Conectando…":"Connecting…",
  "Fuera de línea":"Offline",
  "Jugadores en la ciudad":"Players in the city",
@@ -952,5 +963,13 @@ export default {
  "Habla: {nombres}":"Speaking: {nombres}",
  "No se pudo conectar la voz con un jugador cercano":"Could not connect voice with a nearby player",
  "Voz activada: se oye a los jugadores cercanos":"Voice on: you can hear nearby players",
- "Voz desactivada":"Voice off"
+ "Voz desactivada":"Voice off",
+ "Mantén {tecla} para hablar":"Hold {tecla} to talk",
+ "Transmitiendo":"Transmitting",
+ "Apagar la voz":"Turn voice off",
+ "Activar la voz":"Turn voice on",
+ "Silenciar a {nombre}":"Mute {nombre}",
+ "Volver a escuchar a {nombre}":"Unmute {nombre}",
+ "Silenciar":"Mute",
+ "Silenciado":"Muted"
 }

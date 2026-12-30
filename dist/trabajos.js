@@ -16,6 +16,7 @@ import {arsenal,pesos} from './arsenal.js'
 import {calleCercana,bloqueo,SIN_CALLE} from './espacio.js'
 import {interiorMapa} from './cobertura.js'
 import {tr} from './idioma.js'
+import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
 import {distancia} from './cartografia.js'
 import {segun} from './leyendas.js'
 import {hospitalPara} from './urgencias.js'
@@ -223,7 +224,11 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(ocupado())return say(tr('Termina primero la misión.'))
   if(buscado())return say(tr('Con la policía detrás nadie se te sube.'))
   const tipo=tipoDe(p.seat)
-  if(soloCentro?.has(tipo))return say(tr('Para trabajar de taxista, postúlate en el Centro de empleo.'))
+  if(soloCentro?.has(tipo)){
+   const lugar=etiquetaLugar('centroTrabajo')
+   const marcado=marcarLugar('centroTrabajo')
+   return say(tr(marcado?'Para trabajar de taxista, postúlate aquí: {lugar}. Ruta marcada.':'Para trabajar de taxista, postúlate aquí: {lugar}.',{lugar}))
+  }
   t=tipo;carro=p.seat;asignado=false;confirmar=0;reintentos=0;racha=0;fuera=0;turno={viajes:0,ganado:0}
   nuevoViaje();pintar()
  }
@@ -237,7 +242,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(p.seat===carro){nuevoViaje()}
   else{
    fase='abordar';colocar({x:carro.x,z:carro.z})
-   say(tr('{oficio} · Sube al vehículo asignado junto al Centro de empleo',{oficio:tr(TIPOS[tipo].nombre)}))
+   say(tr('{oficio} · Sube al vehículo asignado: {lugar}',{oficio:tr(TIPOS[tipo].nombre),lugar:etiquetaLugar('centroTrabajo')}))
   }
   pintar()
   return true

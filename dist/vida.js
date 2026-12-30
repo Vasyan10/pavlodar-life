@@ -6,6 +6,7 @@ import {densidadZona} from './movilidad.js'
 import {factorPeatonesTiempo} from './horaKazajstan.js'
 import {esPavlodar} from './pavlodarMundo.js'
 import {HITOS} from './pavlodarDatos.js'
+import {SENDEROS_PAVLODAR} from './senderosPavlodar.js'
 import {invasionTM} from './carrilTM.js'
 import {bloqueoTM} from './pisoTM.js'
 import {hueco94,islote94} from './hundido.js'
@@ -1562,23 +1563,10 @@ function parquesCerca(datos,vecinas){
 }
 function rutasLugares(datos,vecinas){
  const grupo=[]
- const parques=parquesCerca(datos,vecinas)
- for(const a of datos[2]||[]){
-  if(a[0]!==5||!parques.length)continue
-  const ring=a[1]
-  if(!ring||ring.length<3)continue
-  let cx=0,cz=0
-  for(const q of ring){cx+=q[0];cz+=q[1]}
-  cx/=ring.length;cz/=ring.length
-  if(!parques.some(p=>dentroPavl(cx,cz,p)))continue
-  const e=ejePoligono(ring)
-  if(!e||e.len<10||e.len<e.ancho*1.8)continue
-  const pts=[[e.mx+e.ux*e.pmin,e.mz+e.uz*e.pmin],[e.mx+e.ux*e.pmax,e.mz+e.uz*e.pmax]]
-  agregarLinea(grupo,pts,26)
- }
+ const id0=datos.id
+ const senderos=id0&&SENDEROS_PAVLODAR[id0]
+ if(senderos)for(const linea of senderos)agregarLinea(grupo,linea.pts||[],22)
  const id=datos.id
- const nab=senderosNab&&id?senderosNab[id]:null
- if(nab)for(const s of nab)agregarLinea(grupo,s.pts||[],26)
  if(id){
   const [ci,cj]=id.split('_').map(Number)
   for(const h of HITOS){
@@ -1587,8 +1575,15 @@ function rutasLugares(datos,vecinas){
    if(Math.round(x/256)!==ci||Math.round((z+115)/256)!==cj)continue
    const u=Math.sin(ang),v=-Math.cos(ang)
    const semilla=Math.abs(Math.round(x*197+z*53))
-   grupo.push(piezaLugar(x,z,u,v,-9,9,semilla))
-   grupo.push(piezaLugar(x-v*1.1,z+u*1.1,u,v,-7,8,semilla+3))
+   // У входа в ТЦ днём должно быть заметно больше людей: несколько коротких маршрутов вдоль входа.
+   for(let k=0;k<6;k++){
+    const вдоль=(k-2.5)*8.5
+    for(const поперёк of [-2.2,0,2.2]){
+     const px=x+u*вдоль - v*поперёк
+     const pz=z+v*вдоль + u*поперёк
+     grupo.push(piezaLugar(px,pz,u,v,-4.2,4.2,semilla+k*17+Math.round(поперёк*3)))
+    }
+   }
   }
  }
  return grupo
@@ -1614,6 +1609,23 @@ function resolverLugar(t){
  if(L<5.5)return []
  const vel=1.02+(t.semilla%11)*.035
  return [{inicio:t.inicio,suelo:.289,tipo:t.semilla%4,x:t.x+t.a*t.u,z:t.z+t.a*t.v,u:t.x+t.b*t.u,v:t.z+t.b*t.v,len:L,f:(t.semilla%919)/460,vel,lugar:true}]
+}
+function cercaLugarPavl(x,z){
+ for(const h of HITOS){
+  if(h.categoria!=='mall'||!h.acceso)continue
+  const dx=h.acceso[0]-x,dz=h.acceso[1]-z
+  if(dx*dx+dz*dz<110*110)return true
+ }
+ const ci=Math.round(x/256),cj=Math.round((z+115)/256)
+ for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){
+  const lista=SENDEROS_PAVLODAR[i+'_'+j]
+  if(!lista)continue
+  for(const linea of lista)for(const q of linea.pts||[]){
+   const dx=q[0]-x,dz=q[1]-z
+   if(dx*dx+dz*dz<90*90)return true
+  }
+ }
+ return false
 }
 function aceras(vecinas,p){
  const dx=p.x-centroX,dz=p.z-centroZ
@@ -1642,7 +1654,7 @@ function aceras(vecinas,p){
     const n=Math.ceil(L/31),u=(X-x)/L,v=(Z-z)/L
     for(let h=0;h<n;h++){
      const semilla=Math.abs(Math.round(x*437-z*89+h*211)),pareja=semilla%6===0
-     if(esPavlodar&&((semilla>>1)&1))continue
+     if(esPavlodar&&semilla%4)continue
      const a=h*L/n+1.64,b=(h+1)*L/n-1.64
      const ancho=pareja?.76:.89+semilla%5*.185
      const X0=x-v*ancho,Z0=z+u*ancho
@@ -1887,7 +1899,12 @@ export function vida(p,dt,now,vecinas,inicial=false){
  const zona=densidadZona(p.x,p.z,vecinas)
  if(p.movilidad)p.movilidad.zona=zona
  const factorPeatones=escalaPeatones*zona.peatones*(esPavlodar?factorPeatonesTiempo(zona.zona):1)
- const limiteActual=max(2,min(mobile?14:26,Math.round(limite*factorPeatones)))
+ let limiteActual=max(2,min(mobile?14:26,Math.round(limite*factorPeatones)))
+ // У входов ТЦ и в парках дневной лимит видимых пешеходов выше: иначе там видно не больше шести человек.
+ if(esPavlodar&&cercaLugarPavl(p.x,p.z)){
+  const ritmo=factorPeatonesTiempo('media')
+  limiteActual=max(limiteActual,Math.round((mobile?13:19)*ritmo))
+ }
  let cupoFrontal=max(1,limiteActual-(p.atienden|0)),cupoTrasero=max(1,Math.round((mobile?1:3)*factorPeatones))
  for(let i=0;i<cerca.length;i++){
   const q=cerca[i]
