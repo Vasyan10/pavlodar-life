@@ -243,7 +243,9 @@ export const perfilesCarro=[
  // Los del patio del Terminal (salitreDBuses.js): se visten sobre la reserva de parqueados.
  ['Bus intermunicipal',1,1,1,1,'bus','intermunicipal',0],
  // Una sola en circulación, fuera del reparto (createCars).
- ['Ambulancia',1,1.1,1.5,1.12,'camion','ambulancia',0]
+ ['Ambulancia',1,1.1,1.5,1.12,'camion','ambulancia',0],
+ // Личная машина владельца (вес 0: не попадает в случайный трафик).
+ ['Hyundai Grandeur 2017',0,1,1,1,'sedan','grandeur2017',0]
 ]
 // Uno por cada veinte carros, más o menos. Los del núcleo hacen el circuito del
 // carril derecho de la 15 (r=3) y paran en sus refugios; los demás solo
