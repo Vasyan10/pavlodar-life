@@ -21,6 +21,10 @@ RAIZ = Path(__file__).resolve().parents[2]
 # Центральный участок набережной Иртыша: ул. Каирбаева (z~39740) — ул. Естая (z~40400)
 ZONA_CENTRO = (39540.0, 39735.0, 39825.0, 40405.0)
 
+# Ширина нижней аллеи и верхней аллеи — приблизительная (по фото), м.
+NIZH_W = 5.0
+VERH_W = 5.4
+
 
 def celda_de(x: float, z: float) -> str:
     return f"{round(x / 256)}_{round((z + 115) / 256)}"
@@ -134,22 +138,79 @@ def construir_na_berezhnaya_centro(proj: dict, map_source: Path) -> dict[str, di
             if x0 <= mx <= x1 and z0 <= mz <= z1:
                 corredores_steps.append(pts)
 
-    # 1. Чёрное ажурное ограждение с медными шарами (по фото 03, 04, 09, 13)
-    # Вдоль нижнего променада у пляжа и вдоль верхнего променада от Каирбаева до Естая,
-    # с разрывами у центральной оси, выходов к пляжу и коридоров лестниц.
+    # 1. Чёрное ажурное ограждение с медными шарами (фото 03, 04, 09, 13).
+    # Нижнее ограждение — вдоль западной кромки нижней аллеи OSM 1175113464 (+ продолжение
+    # 390862893 на юг), в ~0,6 м от края плитки, между аллеей и велодорожкой 436113615.
+    # Разрывы у поперечных проходов, центральной площади и лестниц.
+    nizh = [[39671.0, 39743.0], [39666.0, 39760.0], [39664.0, 39767.0], [39663.0, 39774.0], [39667.0, 39845.0],
+            [39669.0, 39877.0], [39670.0, 39898.0], [39671.0, 39921.0], [39673.0, 39950.0], [39674.0, 39994.0],
+            [39675.0, 40014.0], [39677.0, 40140.0], [39675.0, 40212.0], [39660.0, 40335.0], [39650.0, 40405.0]]
+    verh = [[39732.0, 39794.0], [39728.0, 39830.0], [39721.0, 39877.0], [39722.0, 39896.0], [39723.0, 39912.0],
+            [39723.0, 39918.0], [39723.0, 39930.0], [39726.0, 39983.0], [39726.0, 39992.0], [39733.0, 40004.0],
+            [39736.0, 40053.0], [39733.0, 40096.0], [39730.0, 40145.0], [39725.0, 40197.0], [39721.0, 40240.0],
+            [39711.0, 40306.0]]
+
+    def storona(pts, stor, otstup):
+        out = []
+        n = len(pts)
+        for i in range(n):
+            ax, az = pts[max(0, i - 1)]
+            bx, bz = pts[min(n - 1, i + 1)]
+            dx, dz = bx - ax, bz - az
+            L = math.hypot(dx, dz) or 1.0
+            out.append([pts[i][0] + dz / L * otstup * stor, pts[i][1] - dx / L * otstup * stor])
+        return out
+
+    def vyrezat(line, z_ot, z_do):
+        """Части ломаной вне полосы z_ot..z_do."""
+        kuski, tek = [], []
+        for i in range(1, len(line)):
+            a, b = line[i - 1], line[i]
+            ts = [0.0, 1.0]
+            for zc in (z_ot, z_do):
+                if (a[1] - zc) * (b[1] - zc) < 0:
+                    ts.append((zc - a[1]) / (b[1] - a[1]))
+            ts.sort()
+            for k in range(1, len(ts)):
+                ta, tb = ts[k - 1], ts[k]
+                pa = [a[0] + (b[0] - a[0]) * ta, a[1] + (b[1] - a[1]) * ta]
+                pb = [a[0] + (b[0] - a[0]) * tb, a[1] + (b[1] - a[1]) * tb]
+                zm = (pa[1] + pb[1]) * 0.5
+                if z_ot <= zm <= z_do:
+                    if len(tek) >= 2:
+                        kuski.append(tek)
+                    tek = []
+                else:
+                    if not tek:
+                        tek = [pa]
+                    tek.append(pb)
+        if len(tek) >= 2:
+            kuski.append(tek)
+        return kuski
+
+    def sever_yug(pts):
+        return pts if pts[0][1] <= pts[-1][1] else pts[::-1]
+
+    def razryvy(line, polosy):
+        kuski = [line]
+        for z_ot, z_do in polosy:
+            novye = []
+            for kus in kuski:
+                novye.extend(vyrezat(kus, z_ot, z_do))
+            kuski = novye
+        return kuski
+
+    nizh_s = sever_yug(nizh)
+    verh_s = sever_yug(verh)
     barandas_def = [
-        # Нижний променад (береговая линия, север от центральной площадки)
-        {"pts": [[39635.5, 39765.0], [39636.0, 39826.0]], "estilo": "ribera"},
-        {"pts": [[39636.0, 39832.0], [39636.2, 39884.0]], "estilo": "ribera"},
-        # Нижний променад (береговая линия, юг от центральной площадки до Естая)
-        {"pts": [[39636.0, 39920.0], [39634.5, 39960.0], [39630.5, 40005.0]], "estilo": "ribera"},
-        {"pts": [[39627.0, 40020.0], [39620.0, 40095.0], [39612.0, 40175.0], [39604.0, 40265.0], [39596.0, 40365.0]], "estilo": "ribera"},
-        # Верхняя аллея (кромка со стороны реки, с разрывами у лестниц)
-        {"pts": [[39724.0, 39790.0], [39718.0, 39868.0]], "estilo": "terraza"},
-        {"pts": [[39716.0, 39881.0], [39716.5, 39891.0]], "estilo": "terraza"},
-        {"pts": [[39717.0, 39903.0], [39717.5, 39913.0]], "estilo": "terraza"},
-        {"pts": [[39719.5, 39926.0], [39722.0, 39986.0]], "estilo": "terraza"},
-        {"pts": [[39716.0, 40010.0], [39702.0, 40095.0], [39686.0, 40185.0], [39672.0, 40275.0], [39660.0, 40375.0]], "estilo": "terraza"},
+        {"pts": [[r1(x), r1(z)] for x, z in kus], "estilo": "ribera"}
+        for kus in razryvy(storona(nizh_s, -1, NIZH_W * 0.5 + 0.6),
+                           [(39730.0, 39766.0), (39841.0, 39849.0), (39870.0, 39927.0), (39946.0, 39955.0), (40010.0, 40020.0)])
+    ]
+    barandas_def += [
+        {"pts": [[r1(x), r1(z)] for x, z in kus], "estilo": "terraza"}
+        for kus in razryvy(storona(verh_s, -1, VERH_W * 0.5 + 0.6),
+                           [(39730.0, 39790.0), (39869.0, 39880.0), (39892.0, 39902.0), (39914.0, 39924.0), (39987.0, 40008.0), (40022.0, 40200.0)])
     ]
     for bar in barandas_def:
         for seg in partir_polilinea(bar["pts"], 36.0):
@@ -158,9 +219,10 @@ def construir_na_berezhnaya_centro(proj: dict, map_source: Path) -> dict[str, di
             bolsa(celda_de(mx, mz))["barandas"].append({"pts": seg, "estilo": bar["estilo"]})
 
     # 2. Знаковые белые перголы с вьющейся зеленью (фото 09 / 03-photo-2-pergola.jpg)
+    # Вдоль восточной (парковой) стороны нижней аллеи, колонны вне плитки. Положение вдоль аллеи приблизительное.
     pergolas_def = [
-        {"x0": 39654.0, "z0": 39930.0, "x1": 39654.0, "z1": 39984.0, "w": 4.2, "vanos": 9},
-        {"x0": 39658.0, "z0": 39776.0, "x1": 39658.0, "z1": 39824.0, "w": 4.2, "vanos": 8},
+        {"x0": 39671.6, "z0": 39776.0, "x1": 39670.4, "z1": 39824.0, "w": 4.2, "vanos": 8},
+        {"x0": 39676.9, "z0": 39930.0, "x1": 39678.0, "z1": 39984.0, "w": 4.2, "vanos": 9},
     ]
     for pg in pergolas_def:
         mx = (pg["x0"] + pg["x1"]) * 0.5
@@ -168,77 +230,85 @@ def construir_na_berezhnaya_centro(proj: dict, map_source: Path) -> dict[str, di
         bolsa(celda_de(mx, mz))["pergolas"].append(pg)
 
     # 3. Дорожки и светлая плитка после ремонта 2024–2025 гг. (фото 01, 02, 03, 08, 11)
-    # tipo: "loseta" — светлая плитка променада, "playa" — нижняя велопешеходная дорожка вдоль пляжа
+    # tipo: "loseta" — светлая плитка.
+    # Нижняя аллея — OSM 1175113464 (bicycle=designated, paving_stones) и её южное продолжение 390862893.
+    # Верхняя аллея — OSM 390862903 и 390862926. Средняя дорожка — OSM 390862924.
+    # Дорожку по велодорожке 436113615 не рисуем: она уже есть в данных города.
     senderos_def = [
-        # Верхняя аллея (светлая плитка, Каирбаева -> Естая)
-        {"pts": [[39732.0, 39775.0], [39724.0, 39875.0], [39724.0, 39920.0], [39726.0, 39995.0],
-                 [39716.0, 40095.0], [39696.0, 40195.0], [39680.0, 40295.0], [39668.0, 40385.0]], "w": 5.4, "tipo": "loseta"},
-        # Нижний променад (светлая плитка)
-        {"pts": [[39647.0, 39765.0], [39647.0, 39880.0]], "w": 4.8, "tipo": "loseta"},
-        {"pts": [[39646.0, 39922.0], [39642.0, 40005.0], [39634.0, 40095.0], [39624.0, 40195.0], [39614.0, 40295.0], [39604.0, 40380.0]], "w": 4.8, "tipo": "loseta"},
-        # Нижняя дорожка вдоль пляжа (фото 11, велопешеходная полоса по краю песка)
-        {"pts": [[39626.0, 39760.0], [39626.0, 39878.0]], "w": 3.4, "tipo": "playa"},
-        {"pts": [[39625.0, 39924.0], [39618.0, 40010.0], [39608.0, 40100.0], [39598.0, 40200.0], [39588.0, 40300.0], [39582.0, 40380.0]], "w": 3.4, "tipo": "playa"},
-        # Средняя прогулочная дорожка на центральном участке
-        {"pts": [[39690.5, 39772.0], [39691.5, 39875.0], [39692.5, 39897.0], [39693.5, 39919.0], [39697.0, 39993.0]], "w": 3.2, "tipo": "loseta"},
-        # Центральная ось (светлая плитка от смотровой к скверу)
-        {"pts": [[39642.0, 39898.0], [39745.0, 39896.0]], "w": 6.6, "tipo": "loseta"},
+        {"osm": [390862903, 390862926], "pts": [list(q) for q in verh], "w": VERH_W, "tipo": "loseta"},
+        {"osm": [1175113464, 390862893], "pts": [list(q) for q in nizh] + [[39648.0, 40414.0], [39643.0, 40422.0]], "w": NIZH_W, "tipo": "loseta"},
+        {"osm": [390862924], "pts": [[39699.0, 39750.0], [39690.0, 39769.0], [39688.0, 39775.0], [39687.0, 39780.0], [39691.0, 39875.0],
+                 [39692.0, 39897.0], [39694.0, 39919.0], [39698.0, 39993.0]], "w": 3.2, "tipo": "loseta"},
     ]
     for s in senderos_def:
         for seg in partir_polilinea(s["pts"], 32.0):
             mx = (seg[0][0] + seg[1][0]) * 0.5
             mz = (seg[0][1] + seg[1][1]) * 0.5
-            bolsa(celda_de(mx, mz))["senderos"].append({"pts": seg, "w": s["w"], "tipo": s["tipo"]})
+            bolsa(celda_de(mx, mz))["senderos"].append({"pts": seg, "w": s["w"], "tipo": s["tipo"], "osm": s.get("osm", [])})
 
-    # 4. Четыре прямоугольные фонтанные чаши центральной оси (карта 2ГИС 03-irtysh-embankment.png)
-    fuentes_def = [
-        {"x": 39648.5, "z": 39887.5, "w": 7.0, "l": 5.2},
-        {"x": 39660.0, "z": 39887.5, "w": 7.0, "l": 5.2},
-        {"x": 39648.5, "z": 39908.5, "w": 7.0, "l": 5.2},
-        {"x": 39660.0, "z": 39908.5, "w": 7.0, "l": 5.2},
-    ]
+    # 4. Четыре фонтанные чаши центральной оси — контуры OSM amenity=fountain
+    # 542083006, 542083007, 542083008, 542083009 (~17×10 м каждая).
+    fuentes_def = []
+    geo = map_source / "osm-embankment.geojson"
+    if geo.exists():
+        for f in json.loads(geo.read_text(encoding="utf-8")).get("features", []):
+            pr = f.get("properties") or {}
+            if pr.get("amenity") == "fountain" and pr.get("osm_id") in (542083006, 542083007, 542083008, 542083009):
+                q = [to_xz(c[0], c[1]) for c in f["geometry"]["coordinates"][0]]
+                xs = [a[0] for a in q]
+                zs = [a[1] for a in q]
+                fuentes_def.append({"osm": pr["osm_id"], "x": r1((min(xs) + max(xs)) * 0.5), "z": r1((min(zs) + max(zs)) * 0.5),
+                                    "w": r1(max(xs) - min(xs)), "l": r1(max(zs) - min(zs))})
+    if len(fuentes_def) != 4:
+        raise SystemExit("нет контуров фонтанов 542083006..542083009 в map-source/osm-embankment.geojson")
+    fuentes_def.sort(key=lambda q: q["osm"])
     for fn in fuentes_def:
         bolsa(celda_de(fn["x"], fn["z"]))["fuentes"].append(fn)
 
-    # 5. Вытянутые клумбы с бордовым каменным бордюром и петуниями (фото 08 + OSM 542089654/542089655)
+    # 5. Вытянутые клумбы с бордовым каменным бордюром и цветами (фото 08).
+    # Места подобраны на газонах между дорожками, вне проходов и фонтанов.
     canteros_def = [
-        {"x": 39648.0, "z": 39861.4, "w": 16.5, "l": 7.4, "ang": 0.0, "paleta": 0},
-        {"x": 39647.0, "z": 39836.8, "w": 16.0, "l": 7.0, "ang": 0.0, "paleta": 1},
-        {"x": 39681.0, "z": 39886.8, "w": 12.0, "l": 4.2, "ang": -0.04, "paleta": 0},
-        {"x": 39681.5, "z": 39909.2, "w": 12.0, "l": 4.2, "ang": -0.04, "paleta": 1},
-        {"x": 39702.0, "z": 39885.8, "w": 11.0, "l": 4.2, "ang": -0.04, "paleta": 1},
-        {"x": 39703.0, "z": 39908.0, "w": 11.0, "l": 4.2, "ang": -0.04, "paleta": 0},
-        {"x": 39732.0, "z": 39885.5, "w": 9.0, "l": 4.0, "ang": 0.0, "paleta": 0},
-        {"x": 39732.0, "z": 39907.5, "w": 9.0, "l": 4.0, "ang": 0.0, "paleta": 1},
-        # Южные вытянутые клумбы вдоль верхнего и нижнего променадов (до Естая)
-        {"x": 39644.5, "z": 40055.0, "w": 3.4, "l": 14.0, "ang": 0.08, "paleta": 0},
-        {"x": 39633.5, "z": 40155.0, "w": 3.4, "l": 14.0, "ang": 0.08, "paleta": 1},
-        {"x": 39623.5, "z": 40255.0, "w": 3.4, "l": 14.0, "ang": 0.08, "paleta": 0},
-        {"x": 39708.0, "z": 40130.0, "w": 3.6, "l": 12.0, "ang": 0.14, "paleta": 1},
-        {"x": 39686.0, "z": 40250.0, "w": 3.6, "l": 12.0, "ang": 0.12, "paleta": 0},
+        {"x": 39707.0, "z": 39832.0, "w": 11.0, "l": 4.2, "ang": 0.0, "paleta": 0},
+        {"x": 39706.0, "z": 39856.0, "w": 11.0, "l": 4.2, "ang": 0.0, "paleta": 1},
+        {"x": 39715.6, "z": 39884.0, "w": 3.2, "l": 9.0, "ang": 0.0, "paleta": 1},
+        {"x": 39715.6, "z": 39910.0, "w": 3.2, "l": 9.0, "ang": 0.0, "paleta": 0},
+        {"x": 39688.0, "z": 40060.0, "w": 3.4, "l": 14.0, "ang": 0.0, "paleta": 0},
+        {"x": 39688.0, "z": 40155.0, "w": 3.4, "l": 14.0, "ang": 0.0, "paleta": 1},
+        {"x": 39680.0, "z": 40260.0, "w": 3.4, "l": 14.0, "ang": 0.1, "paleta": 0},
+        {"x": 39712.0, "z": 40130.0, "w": 3.6, "l": 12.0, "ang": 0.0, "paleta": 1},
+        {"x": 39704.0, "z": 40250.0, "w": 3.6, "l": 12.0, "ang": 0.1, "paleta": 0},
+        {"x": 39698.0, "z": 40320.0, "w": 3.4, "l": 12.0, "ang": 0.1, "paleta": 1},
     ]
     for cn in canteros_def:
         bolsa(celda_de(cn["x"], cn["z"]))["canteros"].append(cn)
 
-    # 6. Скамейки вдоль променадов (от Каирбаева до Естая)
+    # 6. Скамейки у края дорожек (не на газоне вдали и не на проходах)
     bancas_def = []
-    for z in range(39832, 39880, 12):
-        bancas_def.append([39641.2, float(z), math.pi * 0.5])
-    for z in range(39928, 39988, 12):
-        bancas_def.append([39641.0, float(z), math.pi * 0.5])
-        bancas_def.append([39660.5, float(z), -math.pi * 0.5])
-    for z in range(39798, 39864, 15):
-        bancas_def.append([39729.0, float(z), -math.pi * 0.5])
-    for z in range(39932, 39985, 15):
-        bancas_def.append([39729.0, float(z), -math.pi * 0.5])
-    # Южная часть променада (Кривенко -> Естая)
-    for k in range(12):
-        t = k / 11.0
-        z = 40025.0 + t * 340.0
-        x_low = 39634.0 - t * 32.0
-        x_up = 39720.0 - t * 48.0
-        bancas_def.append([x_low, z, math.pi * 0.5])
-        bancas_def.append([x_up, z, -math.pi * 0.5])
+
+    def skameyka(line, z, stor, w, zapas=0.75):
+        for i in range(1, len(line)):
+            a, b = line[i - 1], line[i]
+            if min(a[1], b[1]) - 0.01 <= z <= max(a[1], b[1]) + 0.01 and a[1] != b[1]:
+                t = (z - a[1]) / (b[1] - a[1])
+                x = a[0] + (b[0] - a[0]) * t
+                dx, dz = b[0] - a[0], b[1] - a[1]
+                L = math.hypot(dx, dz) or 1.0
+                nx, nz = dz / L * stor, -dx / L * stor
+                off = w * 0.5 + zapas
+                # лицом к дорожке
+                bancas_def.append([x + nx * off, z + nz * off, math.atan2(-nx, -nz)])
+                return
+
+    for z in (39800.0, 39814.0, 39828.0):
+        skameyka(nizh_s, z, +1, NIZH_W)
+    for z in (39932.0, 39944.0, 39960.0, 39974.0, 39988.0):
+        skameyka(nizh_s, z, -1, NIZH_W)
+        skameyka(nizh_s, z, +1, NIZH_W)
+    for z in (39800.0, 39816.0, 39840.0, 39848.0, 39862.0, 39934.0, 39950.0, 39966.0):
+        skameyka(verh_s, z, +1, VERH_W)
+    for z in range(40030, 40370, 31):
+        skameyka(nizh_s, float(z), +1, NIZH_W)
+        skameyka(verh_s, float(z), +1, VERH_W)
     for x, z, ang in bancas_def:
         bolsa(celda_de(x, z))["bancas"].append([r1(x), r1(z), r1(ang)])
 
@@ -361,7 +431,7 @@ def construir_na_berezhnaya_centro(proj: dict, map_source: Path) -> dict[str, di
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dist", type=Path, default=RAIZ / "dist")
-    ap.add_argument("--map-source", type=Path, default=Path("/workspace/pavlodar-life-greenery/map-source"))
+    ap.add_argument("--map-source", type=Path, default=RAIZ / "map-source")
     args = ap.parse_args()
 
     man = json.loads((args.dist / "pavlodar" / "manifest.json").read_text(encoding="utf-8"))
