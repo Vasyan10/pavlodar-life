@@ -75,7 +75,7 @@ assert.equal(oficioDe('ruta').disponible,false)
 assert.equal(SOLO_CENTRO.has('taxi'),true)
 assert.equal(SOLO_CENTRO.has('app'),true)
 assert.equal(SOLO_CENTRO.has('domicilio'),false)
-assert.equal(SOLO_CENTRO.has('ambulancia'),false)
+assert.equal(SOLO_CENTRO.has('ambulancia'),true)
 assert.deepEqual(puestoDe(oficioDe('taxi')),CENTRO_TRABAJO.puestos[0])
 for(const texto of ['Centro de empleo','Pulsa de nuevo para terminar el turno',...OFICIOS.flatMap(o=>[o.nombre,o.descripcion])]){
  assert.ok(ingles[texto]?.trim(),'Falta EN: '+texto)
