@@ -1,8 +1,8 @@
 // Городские грузоперевозки, часть 1: аренда грузовика на площадке, заказ NPC, погрузка и доставка.
 // Площадка и точки погрузки: /workspace/shared/obekty.json, loadingPoint и accessPath.
 // Ставки: /workspace/shared/ceny.json, designSuggestion.city_freight.
-// Следующие ступени (лучший КамАЗ после 10, фура после 20, свой грузовик, заказы игроков, дальнобой после 30)
-// сюда не входят: счётчик entregas и NIVEL_CAMION оставлены для них.
+// КамАЗ, улучшенный КамАЗ после 10 доставок и фура после 20. Позже: свой грузовик, заказы игроков, дальнобой.
+// Модель грузовика nhr и форма прицепа взяты из существующих моделей игры.
 import {tr} from './idioma.js'
 import {registrarLugar} from './lugaresJuego.js'
 import {leerPartida,guardarPartida} from './almacenCuenta.js'
@@ -25,27 +25,27 @@ export const PLATAFORMA_GRUZ={
 // Заказы NPC между заводами и складами с точками погрузки World Builder.
 // accessPath идёт от loadingPoint к выезду. У молзавода прямой путь перекрыт зданием, объезд с севера.
 export const PUNTOS_GRUZ=[
- {"id":"factory-plastotkos","nombre":"Завод ПластОткос","direccion":"ул. Толстого, 143/1","x":43732.8,"z":40121.8,"a":-0.4,"ruta":"direct","accessPath":[[43732.8,40121.8],[43735.8,40124.8],[43737.8,40124.8],[43742.8,40119.8],[43746.1,40117.8]]},
- {"id":"factory-molzavod","nombre":"Молзавод","direccion":"Северная промзона, 1","x":38916.3,"z":36630.6,"a":0,"ruta":"detour","accessPath":[[38916.3,36630.6],[38947.3,36599.6],[38949.3,36599.6],[38974.3,36624.6],[38977.4,36626.8]]},
- {"id":"factory-koktem","nombre":"Радиозавод Көктем","direccion":"Проезд В, 50","x":38827.7,"z":36018.3,"a":1.5708,"ruta":"direct","accessPath":[[38827.7,36018.3],[38844.7,36035.3],[38844.7,36036.3],[38830.7,36050.3],[38829.5,36053.7]]},
- {"id":"warehouse-metro","nombre":"Склад METRO","direccion":"ул. Торговая, 1/5","x":38926.8,"z":37006.9,"a":0,"ruta":"direct","accessPath":[[38926.8,37006.9],[38923.8,37003.9],[38921.8,37003.9],[38919.8,37005.9],[38916.2,37007.4]]},
- {"id":"warehouse-astra","nombre":"Склад АСТРА","direccion":"Северная промышленная зона, 7/1а","x":39280.9,"z":32255.8,"a":0,"ruta":"direct","accessPath":[[39280.9,32255.8],[39270.9,32245.8],[39268.9,32245.8],[39260.9,32253.8],[39257.9,32255.9]]},
- {"id":"warehouse-avtobaza","nombre":"Автобаза","direccion":"ул. Парковая, 21","x":41456.1,"z":43918.3,"a":0,"ruta":"direct","accessPath":[[41456.1,43918.3],[41456.1,43894.3],[41454.2,43891]]},
- {"id":"industrial-tche-18","nombre":"Локомотивное депо ТЧЭ-18","direccion":"ул. Путейская, 2/1","x":40475.6,"z":38033.8,"a":1.5708,"ruta":"direct","accessPath":[[40475.6,38033.8],[40477.6,38035.8],[40477.6,38037.8],[40470.6,38044.8],[40469.8,38048.4]]},
- {"id":"warehouse-dvin","nombre":"Комплекс Двин","direccion":"ул. Путейская, 2/7","x":41141.7,"z":37639.5,"a":0,"ruta":"detour","accessPath":[[41141.7,37639.5],[41136.7,37634.5],[41135.7,37634.5],[41132.7,37636.5],[41129.5,37638.4]]},
- {"id":"warehouse-universal-zharmenge","nombre":"Ярмарочный комплекс «Универсальный»","direccion":"ул. Торайгырова, 76/1","x":41770.6,"z":38375.1,"a":0.2,"ruta":"direct","accessPath":[[41770.6,38375.1],[41742.6,38402.1],[41741.6,38401.1],[41736.6,38396.1],[41732.9,38395.5]]},
- {"id":"warehouse-forsazh","nombre":"Авторынок «Форсаж»","direccion":"ул. Малая Объездная, 4/5","x":43606,"z":40899.5,"a":0,"ruta":"direct","accessPath":[[43606,40899.5],[43606,40830.5],[43601,40825.5],[43601.1,40821.6]]},
- {"id":"warehouse-jailau","nombre":"Рынок Jailau","direccion":"ул. Торговая, 2/4 к1","x":40264.6,"z":37195.7,"a":0,"ruta":"direct","accessPath":[[40264.6,37195.7],[40264.6,37217.7],[40262.4,37221]]},
- {"id":"industrial-depo","nombre":"Депо в Северной промзоне","direccion":"Северная промзона, 2а","x":41224.3,"z":37159.8,"a":1.5708,"ruta":"direct","accessPath":[[41224.3,37159.8],[41264.3,37199.8],[41264.3,37201.8],[41227.3,37238.8],[41224.8,37241.8]]},
- {"id":"warehouse-kaztrastkem","nombre":"Казтрасткем","direccion":"ул. Торговая, 10","x":39851.9,"z":37073,"a":1.5708,"ruta":"detour","accessPath":[[39851.9,37073],[39869.9,37091],[39869.9,37092],[39849.9,37112],[39848.1,37115]]},
- {"id":"warehouse-halyk-bazar","nombre":"Halyq Bazar","direccion":"ул. Академика Чокина, 170/3","x":42878,"z":41707.8,"a":1.5708,"ruta":"direct","accessPath":[[42878,41707.8],[42884,41713.8],[42884,41714.8],[42880,41718.8],[42878.7,41722.1]]},
- {"id":"warehouse-stroymart","nombre":"Строймарт","direccion":"Малайсары батыра, 2","x":41840.2,"z":39709.7,"a":1.5708,"ruta":"direct","accessPath":[[41840.2,39709.7],[41845.2,39714.7],[41845.2,39715.7],[41843.2,39717.7],[41840.9,39720.8]]},
- {"id":"warehouse-keruen","nombre":"ТЦ «Керуен»","direccion":"ул. Камзина, 171","x":43069.8,"z":42436.4,"a":1.5708,"ruta":"direct","accessPath":[[43069.8,42436.4],[43073.8,42440.4],[43073.8,42442.4],[43071.8,42444.4],[43070.1,42447.5]]},
- {"id":"warehouse-sayahat","nombre":"ТЦ «Саяхат»","direccion":"1а","x":41906.8,"z":38249.3,"a":1.5708,"ruta":"direct","accessPath":[[41906.8,38249.3],[41916.8,38239.3],[41916.8,38237.3],[41909.8,38230.3],[41908.7,38226.8]]},
- {"id":"warehouse-vostok","nombre":"ТД Восток","direccion":"ул. Катаева, 53","x":42258,"z":41113.3,"a":1.5708,"ruta":"direct","accessPath":[[42258,41113.3],[42266,41121.3],[42266,41123.3],[42261,41128.3],[42259.3,41131.9]]},
- {"id":"warehouse-asia-mall","nombre":"Asia Mall","direccion":"ул. Торайгырова, 28/1","x":39548.7,"z":38608.6,"a":2.2,"ruta":"direct","accessPath":[[39548.7,38608.6],[39542.7,38602.6],[39542.7,38600.6],[39553.7,38589.6],[39555.1,38586]]},
- {"id":"industrial-neftekhim","nombre":"Павлодарский нефтехимический завод","direccion":"Северная промзона","x":38093.2,"z":30465.3,"a":0,"ruta":"direct","accessPath":[[38093.2,30465.3],[38098.2,30460.3],[38099.2,30460.3],[38102.2,30463.3],[38105.5,30465.1]]},
- {"id":"industrial-kaztransoil","nombre":"КазТрансОйл, нефтепроводное управление","direccion":"Северная промзона","x":36565.1,"z":33267.6,"a":-0.4,"ruta":"direct","accessPath":[[36565.1,33267.6],[36584.1,33286.6],[36586.1,33286.6],[36630.1,33242.6],[36633.5,33241.3]]},
+ {"id":"factory-plastotkos","nombre":"Завод ПластОткос","direccion":"ул. Толстого, 143/1","x":43732.8,"z":40121.8,"a":-0.4,"ruta":"direct","accessPath":[[43732.8,40121.8],[43735.8,40124.8],[43737.8,40124.8],[43742.8,40119.8],[43746.1,40117.8]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"factory-molzavod","nombre":"Молзавод","direccion":"Северная промзона, 1","x":38916.3,"z":36630.6,"a":0,"ruta":"detour","accessPath":[[38916.3,36630.6],[38947.3,36599.6],[38949.3,36599.6],[38974.3,36624.6],[38977.4,36626.8]],"truckAccess":{"status":"fixed","semi":true}},
+ {"id":"factory-koktem","nombre":"Радиозавод Көктем","direccion":"Проезд В, 50","x":38827.7,"z":36018.3,"a":1.5708,"ruta":"direct","accessPath":[[38827.7,36018.3],[38844.7,36035.3],[38844.7,36036.3],[38830.7,36050.3],[38829.5,36053.7]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-metro","nombre":"Склад METRO","direccion":"ул. Торговая, 1/5","x":38926.8,"z":37006.9,"a":0,"ruta":"direct","accessPath":[[38926.8,37006.9],[38923.8,37003.9],[38921.8,37003.9],[38919.8,37005.9],[38916.2,37007.4]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-astra","nombre":"Склад АСТРА","direccion":"Северная промышленная зона, 7/1а","x":39280.9,"z":32255.8,"a":0,"ruta":"direct","accessPath":[[39280.9,32255.8],[39270.9,32245.8],[39268.9,32245.8],[39260.9,32253.8],[39257.9,32255.9]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-avtobaza","nombre":"Автобаза","direccion":"ул. Парковая, 21","x":41456.1,"z":43918.3,"a":0,"ruta":"direct","accessPath":[[41456.1,43918.3],[41456.1,43894.3],[41454.2,43891]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"industrial-tche-18","nombre":"Локомотивное депо ТЧЭ-18","direccion":"ул. Путейская, 2/1","x":40475.6,"z":38033.8,"a":1.5708,"ruta":"direct","accessPath":[[40475.6,38033.8],[40477.6,38035.8],[40477.6,38037.8],[40470.6,38044.8],[40469.8,38048.4]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-dvin","nombre":"Комплекс Двин","direccion":"ул. Путейская, 2/7","x":41141.7,"z":37639.5,"a":0,"ruta":"detour","accessPath":[[41141.7,37639.5],[41136.7,37634.5],[41135.7,37634.5],[41132.7,37636.5],[41129.5,37638.4]],"truckAccess":{"status":"fixed","semi":true}},
+ {"id":"warehouse-universal-zharmenge","nombre":"Ярмарочный комплекс «Универсальный»","direccion":"ул. Торайгырова, 76/1","x":41770.6,"z":38375.1,"a":0.2,"ruta":"direct","accessPath":[[41770.6,38375.1],[41742.6,38402.1],[41741.6,38401.1],[41736.6,38396.1],[41732.9,38395.5]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-forsazh","nombre":"Авторынок «Форсаж»","direccion":"ул. Малая Объездная, 4/5","x":43606,"z":40899.5,"a":0,"ruta":"direct","accessPath":[[43606,40899.5],[43606,40830.5],[43601,40825.5],[43601.1,40821.6]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-jailau","nombre":"Рынок Jailau","direccion":"ул. Торговая, 2/4 к1","x":40264.6,"z":37195.7,"a":0,"ruta":"direct","accessPath":[[40264.6,37195.7],[40264.6,37217.7],[40262.4,37221]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"industrial-depo","nombre":"Депо в Северной промзоне","direccion":"Северная промзона, 2а","x":41224.3,"z":37159.8,"a":1.5708,"ruta":"direct","accessPath":[[41224.3,37159.8],[41264.3,37199.8],[41264.3,37201.8],[41227.3,37238.8],[41224.8,37241.8]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-kaztrastkem","nombre":"Казтрасткем","direccion":"ул. Торговая, 10","x":39851.9,"z":37073,"a":1.5708,"ruta":"detour","accessPath":[[39851.9,37073],[39869.9,37091],[39869.9,37092],[39849.9,37112],[39848.1,37115]],"truckAccess":{"status":"fixed","semi":true}},
+ {"id":"warehouse-halyk-bazar","nombre":"Halyq Bazar","direccion":"ул. Академика Чокина, 170/3","x":42878,"z":41707.8,"a":1.5708,"ruta":"direct","accessPath":[[42878,41707.8],[42884,41713.8],[42884,41714.8],[42880,41718.8],[42878.7,41722.1]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-stroymart","nombre":"Строймарт","direccion":"Малайсары батыра, 2","x":41840.2,"z":39709.7,"a":1.5708,"ruta":"direct","accessPath":[[41840.2,39709.7],[41845.2,39714.7],[41845.2,39715.7],[41843.2,39717.7],[41840.9,39720.8]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-keruen","nombre":"ТЦ «Керуен»","direccion":"ул. Камзина, 171","x":43069.8,"z":42436.4,"a":1.5708,"ruta":"direct","accessPath":[[43069.8,42436.4],[43073.8,42440.4],[43073.8,42442.4],[43071.8,42444.4],[43070.1,42447.5]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-sayahat","nombre":"ТЦ «Саяхат»","direccion":"1а","x":41906.8,"z":38249.3,"a":1.5708,"ruta":"direct","accessPath":[[41906.8,38249.3],[41916.8,38239.3],[41916.8,38237.3],[41909.8,38230.3],[41908.7,38226.8]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-vostok","nombre":"ТД Восток","direccion":"ул. Катаева, 53","x":42258,"z":41113.3,"a":1.5708,"ruta":"direct","accessPath":[[42258,41113.3],[42266,41121.3],[42266,41123.3],[42261,41128.3],[42259.3,41131.9]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"warehouse-asia-mall","nombre":"Asia Mall","direccion":"ул. Торайгырова, 28/1","x":39548.7,"z":38608.6,"a":2.2,"ruta":"direct","accessPath":[[39548.7,38608.6],[39542.7,38602.6],[39542.7,38600.6],[39553.7,38589.6],[39555.1,38586]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"industrial-neftekhim","nombre":"Павлодарский нефтехимический завод","direccion":"Северная промзона","x":38093.2,"z":30465.3,"a":0,"ruta":"direct","accessPath":[[38093.2,30465.3],[38098.2,30460.3],[38099.2,30460.3],[38102.2,30463.3],[38105.5,30465.1]],"truckAccess":{"status":"ok","semi":true}},
+ {"id":"industrial-kaztransoil","nombre":"КазТрансОйл, нефтепроводное управление","direccion":"Северная промзона","x":36565.1,"z":33267.6,"a":-0.4,"ruta":"direct","accessPath":[[36565.1,33267.6],[36584.1,33286.6],[36586.1,33286.6],[36630.1,33242.6],[36633.5,33241.3]],"truckAccess":{"status":"ok","semi":true}},
 ]
 
 // Цель ~64 556 ₸/ч до аренды. 628 ₸ покрывают около 35 с на погрузку, выгрузку, разгон и торможение.
@@ -59,11 +59,24 @@ export const MAX_PREVIO_GRUZ=1000
 export const ARRIENDO_GRUZ=13800
 // Доля аренды берётся из trabajos.js (#122): 10% с каждой выплаты, без предоплаты.
 export const PEDIDOS_TAXI_GRUZ=20
+// Множители оплаты: /workspace/shared/ceny.json, designSuggestion.vehicleTiers.
 export const NIVEL_CAMION=[
- {id:'kamaz',desde:0,modelo:'nhr',multiplicador:1},
- {id:'kamaz_mejor',desde:10,modelo:'nhr',multiplicador:1.15},
- {id:'semi',desde:20,modelo:'nhr',multiplicador:1.3},
+ {id:'kamaz',desde:0,modelo:'nhr',multiplicador:1,nombre:'KamAZ',color:0xd97706},
+ {id:'kamaz_mejor',desde:10,modelo:'nhr',multiplicador:1.15,nombre:'KamAZ mejorado',color:0x2563a8,rendimiento:[13.5,4,4.6]},
+ {id:'semi',desde:20,modelo:'nhr',multiplicador:1.3,nombre:'Tractocamión con semirremolque',color:0x9f302b,rendimiento:[13.5,3.2,4]},
 ]
+
+export function nivelCamionAbierto(nivel,entregas,licencia){
+ return !!nivel&&umbralTrabajoAbierto(entregas,nivel.desde,!!licencia)
+}
+
+export function puntosParaNivel(lista,nivel=NIVEL_CAMION[0]){
+ if(nivel.id!=='semi')return lista
+ return lista.filter(p=>{
+  const a=p.truckAccess
+  return !!a&&(a.status==='ok'||a.status==='fixed')&&!!(a.semi||a.footprint?.semi)
+ })
+}
 
 export function pagoGruz(metros,multiplicador=1){
  const bruto=(TARIFA_GRUZ.base+TARIFA_GRUZ.porMetro*Math.max(0,metros))*multiplicador
@@ -107,8 +120,10 @@ export function metrosRutaGruz(a,b){
 // Погрузка в ближайшей точке, откуда есть рейс 1,5–4 км по дороге.
 // Доставка только в этом диапазоне. Не возвращаемся сразу к предыдущей точке,
 // если есть другой вариант. Расстояния и оплата фиксируются при выдаче заказа.
-export function elegirPedidoGruz(lista,x,z,historial=[]){
+export function elegirPedidoGruz(lista,x,z,historial=[],nivel=NIVEL_CAMION[0]){
  if(!lista?.length)return null
+ const todas=lista
+ lista=puntosParaNivel(lista,nivel)
  const opciones=new Map()
  for(const origen of lista){
   const out=[]
@@ -151,11 +166,11 @@ export function elegirPedidoGruz(lista,x,z,historial=[]){
  }
  let previo=0
  if(mejor>=16){
-  const conocido=[PLATAFORMA_GRUZ,...lista].find(q=>Math.hypot(q.x-x,q.z-z)<16)
+  const conocido=[PLATAFORMA_GRUZ,...todas].find(q=>Math.hypot(q.x-x,q.z-z)<16)
   previo=conocido?metrosRutaGruz(conocido,origen):Math.round(mejor*1.27)
  }
  previo=Math.min(MAX_PREVIO_GRUZ,Math.max(0,previo))
- return {origen,destino:elegido.punto,metros:elegido.d,ruta:elegido.ruta,previo,bruta:pagoGruz(elegido.ruta+previo,NIVEL_CAMION[0].multiplicador)}
+ return {origen,destino:elegido.punto,metros:elegido.d,ruta:elegido.ruta,previo,bruta:pagoGruz(elegido.ruta+previo,nivel.multiplicador)}
 }
 
 export function nivelCamion(entregas){
@@ -196,6 +211,50 @@ export function puntoGuia(punto,x,z){
 
 const RADIO=16
 const QUIETO=2.2
+
+// Прицеп в стиле существующих фургонов bosaOrientePiezas.js. Нос машины смотрит в -z.
+function prepararCamion(T,q,nivel){
+ if(nivel.id==='kamaz')return ()=>{}
+ const antes={semilargo:q.semilargo,centroZ:q.centroZ,rendimiento:q.rendimiento}
+ if(nivel.rendimiento)q.rendimiento=nivel.rendimiento
+ let grupo=null
+ if(nivel.id==='semi'&&q.obj?.add&&T.Group&&T.BoxGeometry){
+  grupo=new T.Group()
+  grupo.name='semirremolqueGruz'
+  const materiales=new Map()
+  const caja=(color,x,y,z,w,h,l)=>{
+   if(!materiales.has(color))materiales.set(color,new T.MeshLambertMaterial({color}))
+   const m=new T.Mesh(new T.BoxGeometry(w,h,l),materiales.get(color))
+   m.position.set(x,y,z)
+   grupo.add(m)
+  }
+  caja(0xe4e4df,0,2.62,8.45,2.5,2.7,10.5)
+  caja(0x2b2d2e,0,1.08,8.2,1.1,.3,10.8)
+  caja(0x2b2d2e,0,.9,3.1,1.2,.25,1.2)
+  for(const z of [10.5,11.8,13.1])for(const x of [-1.05,1.05])caja(0x17191a,x,.5,z,.42,1,1)
+  for(const x of [-.7,.7])caja(0x9b1c1c,x,1.2,13.72,.35,.18,.05)
+  q.obj.add(grupo)
+  q.obj.matrixWorldNeedsUpdate=true
+  // Общая длина от переднего бампера до задней части полуприцепа: около 16,5 м.
+  q.semilargo=8.25
+  q.centroZ=5.45
+  q.contorno=null
+ }
+ return ()=>{
+  if(grupo){
+   q.obj.remove(grupo)
+   const materiales=new Set()
+   grupo.traverse(n=>{if(n.isMesh){n.geometry.dispose();materiales.add(n.material)}})
+   for(const m of materiales)m.dispose()
+   q.obj.matrixWorldNeedsUpdate=true
+   q.semilargo=antes.semilargo;q.centroZ=antes.centroZ;q.contorno=null
+  }
+  if('rendimiento' in q){
+   if(antes.rendimiento===undefined)delete q.rendimiento
+   else q.rendimiento=antes.rendimiento
+  }
+ }
+}
 
 export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,puntoMini,camello,tieneLicencia=()=>true,soltarAuto,activo=true,prueba=false,ocupado=()=>false,arriendo=0.1}){
  if(!activo)return {usar:()=>false,actualizar(){},viajar(){},mini(){},puntos:()=>[],estado:()=>({activo:false})}
@@ -246,6 +305,8 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  let turno=false,camion=null,fase='',origen=null,destino=null,pedidoFijo=null,cargado=false,turnoViajes=0,turnoPago=0,confirmar=0
  let pruebaSalto=false
  let historial=[]
+ let nivelElegido=NIVEL_CAMION[0],nivelTurno=NIVEL_CAMION[0]
+ let restaurarCamion=null
 
  const pedidosTaxi=()=>camello?.totales?.taxi|0
  const puertaAbierta=()=>prueba&&pruebaSalto || umbralTrabajoAbierto(pedidosTaxi(),PEDIDOS_TAXI_GRUZ,!!tieneLicencia())
@@ -258,7 +319,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  function elegirPedido(){
   if(!puedeTrabajarConLicencia('carga')){terminar(finLicenciaTrabajo());return}
   const x=camion?.x??p.x, z=camion?.z??p.z
-  const pedido=elegirPedidoGruz(PUNTOS_GRUZ,x,z,historial)
+  const pedido=elegirPedidoGruz(PUNTOS_GRUZ,x,z,historial,nivelTurno)
   if(!pedido){
    origen=destino=null;pedidoFijo=null
    cargado=false
@@ -280,6 +341,8 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   const q=camion
   camion=null
   soltarAuto?.(q)
+  restaurarCamion?.()
+  restaurarCamion=null
   q.deTrabajo=null
   parqueo.quitar(q)
  }
@@ -303,14 +366,19 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    cerrar();return
   }
   if(ocupado()||camello?.activo){say(tr('Termina primero el trabajo actual'));cerrar();return}
+  const nivel=nivelElegido
+  if(!nivelCamionAbierto(nivel,totales.entregas,tieneLicencia())){
+   say(tr('Este camión se abre después de {n} entregas',{n:nivel.desde}));return
+  }
   if(!salirOficinaTrabajo()){say(textoLicenciaTrabajo('salida'));return}
-  const nivel=NIVEL_CAMION[0]
-  const q=parqueo.prestar({modelo:nivel.modelo,color:0xd97706,placa:'KZ 153 GR'})
+  const q=parqueo.prestar({modelo:nivel.modelo,color:nivel.color??0xd97706,placa:'KZ 153 GR'})
   if(!q){
    say(tr('No hay un camión libre ahora'))
    cerrar();return
   }
   const L=PLATAFORMA_GRUZ.camion
+  nivelTurno=nivel
+  restaurarCamion=prepararCamion(T,q,nivel)
   q.deTrabajo='carga'
   q.salud=100;q.desplazado=false;q.tomado=false
   if(ubicarAuto)ubicarAuto(q,L.x,L.z,L.a);else{q.x=L.x;q.z=L.z;q.a=L.a}
@@ -341,6 +409,14 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   if(!лицензия)estado=tr('Se requiere licencia de conducir.')
   else if(!abiertoДоступ)estado=tr('Se abre después de {n} pedidos de taxi. Ahora: {m}.',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()})
   else estado=tr('Alquiler del camión: 10% de cada pago, sin adelanto.')
+  const eleccion=turno?'':'<div><p>'+tr('Elige un camión')+'</p>'+NIVEL_CAMION.map(n=>{
+   const libre=nivelCamionAbierto(n,totales.entregas,tieneLicencia())||(prueba&&pruebaSalto&&n.id==='kamaz')
+   const elegido=nivelElegido===n
+   const pago=Math.round(n.multiplicador*100)
+   const texto=tr(n.nombre)+' · '+tr('{pago}% de pago',{pago})+(libre?'':' · '+tr('desde {n} entregas',{n:n.desde}))
+   return '<div><button data-nivel="'+n.id+'" aria-pressed="'+elegido+'"'+(libre&&abiertoДоступ?'':' disabled')+
+    ' style="'+(elegido?'outline:2px solid #fff;':'')+(!libre||!abiertoДоступ?'opacity:.5;cursor:default;':'')+'">'+texto+'</button></div>'
+  }).join('')+'</div>'
   const accion=turno
    ?'<button data-fin="1">'+tr('Terminar turno')+'</button>'
    :'<button data-rent="1"'+(лицензия&&abiertoДоступ?'':' disabled')+'>'+tr('Alquilar camión')+'</button>'
@@ -348,9 +424,19 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    +'<p>'+PLATAFORMA_GRUZ.nombre+', '+PLATAFORMA_GRUZ.direccion+'</p>'
    +'<p>'+estado+'</p>'
    +'<p>'+tr('Viajes completados: {n}',{n:totales.entregas})+'</p>'
+   +eleccion
    +accion
   pintarBloqueLicenciaTrabajo(caja,'carga',{jugador:p,say})
   caja.querySelector('.salir').onclick=cerrar
+  for(const boton of caja.querySelectorAll?.('[data-nivel]')??[]){
+   boton.onclick=()=>{
+    const n=NIVEL_CAMION.find(n=>n.id===boton.dataset?.nivel||n.id===boton.getAttribute?.('data-nivel'))
+    if(!n||turno)return
+    if(!nivelCamionAbierto(n,totales.entregas,tieneLicencia()))return
+    nivelElegido=n
+    pintarПанель()
+   }
+  }
   const rent=caja.querySelector('[data-rent]')
   if(rent)rent.onclick=арендовать
   const fin=caja.querySelector('[data-fin]')
@@ -441,7 +527,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    return lista
   },
   terminar,
-  estado:()=>({turno,fase,origen,destino,ruta:pedidoFijo?.ruta??null,previo:pedidoFijo?.previo??null,bruta:pedidoFijo?.bruta??null,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo}:null,pruebaSalto,plata:arsenal.plata,jugador:{x:p.x,z:p.z,a:p.a,v:p.v,seat:p.seat===camion}}),
+  estado:()=>({nivel:nivelTurno.id,turno,fase,origen,destino,ruta:pedidoFijo?.ruta??null,previo:pedidoFijo?.previo??null,bruta:pedidoFijo?.bruta??null,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo,modelo:camion.real,largo:(camion.semilargo||0)*2,remolque:!!camion.obj?.getObjectByName?.('semirremolqueGruz')}:null,pruebaSalto,plata:arsenal.plata,jugador:{x:p.x,z:p.z,a:p.a,v:p.v,seat:p.seat===camion}}),
   abrirPrueba(){if(prueba){pruebaSalto=true;abrir();return true}return false},
   pruebaIr(x,z){
    if(!prueba)return false

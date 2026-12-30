@@ -282,4 +282,27 @@ const dentro=h=>h>=64556*.85&&h<=64556*1.15
  console.log('Все допустимые пары: '+pares+', '+Math.round(minimo)+'–'+Math.round(maximo)+' ₸/ч до аренды; первый рейс '+Math.round(firstH)+' ₸/ч')
  console.log('Симуляция: '+total+' рейсов, средняя длина '+Math.round(sumaRuta/total)+' м, разных пар '+distintos.size)
 }
+import {NIVEL_CAMION,puntosParaNivel} from '../dist/cargaUrbana.js'
+{
+ const [base,mejor,semi]=NIVEL_CAMION
+ assert.deepEqual(NIVEL_CAMION.map(n=>[n.desde,n.multiplicador]),[[0,1],[10,1.15],[20,1.3]])
+ assert.ok(64556*semi.multiplicador<84204)
+ const inicial=elegirPedidoGruz(PUNTOS_GRUZ,PLATAFORMA_GRUZ.x,PLATAFORMA_GRUZ.z,[],base)
+ for(const n of [mejor,semi]){
+  const q=elegirPedidoGruz(PUNTOS_GRUZ,PLATAFORMA_GRUZ.x,PLATAFORMA_GRUZ.z,[],n)
+  assert.equal(q.bruta,pagoGruz(q.ruta+q.previo,n.multiplicador))
+  assert.ok(Math.abs(q.bruta-inicial.bruta*n.multiplicador)<=1)
+ }
+ const cerradas=new Set([inicial.origen.id,inicial.destino.id])
+ const lista=PUNTOS_GRUZ.map(p=>cerradas.has(p.id)?{...p,truckAccess:{status:'ok',semi:false}}:p)
+ for(const punto of PUNTOS_GRUZ){
+  const q=elegirPedidoGruz(lista,punto.x,punto.z,[],semi)
+  assert.ok(q)
+  assert.ok(!cerradas.has(q.origen.id)&&!cerradas.has(q.destino.id))
+  assert.ok(q.ruta>=1500&&q.ruta<=4000)
+ }
+ assert.equal(puntosParaNivel(lista,base).length,PUNTOS_GRUZ.length)
+ assert.equal(elegirPedidoGruz(PUNTOS_GRUZ.map(p=>({...p,truckAccess:undefined})),0,0,[],semi),null)
+}
+
 console.log('prueba_carga_urbana: ok')
