@@ -3,6 +3,7 @@
 import {idioma} from './idioma.js'
 import {registrarSeccionAdmin,seccionAdmin,alRegistrarSeccion} from './adminApi.js'
 import './adminSecciones.js'
+import {prinyatAjustes,primenitUvedomleniya} from './adminAjustes.js'
 
 const textos={
  es:{admin:'Admin',titulo:'Panel de administración',cerrar:'Cerrar',jugadores:'Jugadores en línea',actualizar:'Actualizar',ir:'Ir a él',traer:'Traer aquí',dar:'Dar dinero',quitar:'Quitar dinero',darLic:'Dar licencia',quitarLic:'Quitar licencia',monto:'Cantidad, ₸',anuncio:'Anuncio para todos',enviar:'Enviar a todos',con:'Con licencia',sin:'Sin licencia',viejo:'Sin cuenta en el servidor',coche:'En un vehículo',tu:'tú',ok:'Hecho',repetido:'Esta operación ya se había aplicado',negado:'Solo disponible para el propietario verificado',conexion:'Conéctate al servidor',anuncioTitulo:'Anuncio',teleport:'Teletransporte a {nombre}',muerto:'No se puede teletransportar ahora: el jugador ha caído',espera:'Servidor sin respuesta',cambio:'Cambio',kick:'Expulsar',ban:'Banear',unban:'Desbanear',bans:'Jugadores baneados',nobans:'No hay jugadores baneados',boss:'Jefe del АвтоЦОН',noboss:'No hay jefe',removeboss:'Quitar al jefe',approval:'El puesto de jefe requiere aprobación',approved:'Aprobados para ser jefe',approve:'Aprobar',revoke:'Quitar aprobación',nick:'Apodo del jugador',kicked:'El administrador te expulsó del servidor. Para volver, recarga la página.',banned:'El administrador te bloqueó el acceso al servidor.',},
@@ -83,6 +84,7 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
  #adminRegistro{display:flex;flex-direction:column;gap:6px;min-height:0}
  #adminRegistro .filaReg{display:grid;grid-template-columns:118px 1fr 1fr 72px;gap:8px;padding:6px 8px;border-bottom:1px solid #ffffff18;font-size:12.5px}
  #adminRegistro .paginas{display:flex;justify-content:center;gap:10px;align-items:center;margin-top:6px}
+ #menuAdmin.bezUved .estado{visibility:hidden}
  #adminFondo{position:fixed;inset:0;background:#0006;z-index:29;pointer-events:none}
  #adminFondo[hidden]{display:none}
  @media(max-width:710px){
@@ -221,7 +223,7 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
    for(const p of pendientes.values())p.vencido=true
    if(abierto&&pendientes.size)estado.textContent=T.espera
   },11000)
-  return true
+  return opId
  }
  function abrir(){
   if(!red?.activo){say?.(T.conexion);return}
@@ -234,6 +236,7 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
   abierto=true;caja.hidden=false;fondo.hidden=false;estado.textContent=''
   mostrarSeccion(seccion)
   pedir({op:'estado'})
+  pedir({op:'ajustes_estado'})
  }
  function cerrar(){abierto=false;caja.hidden=true;fondo.hidden=true;if(caja.contains(document.activeElement))document.activeElement.blur()}
  function fijarDueno(v){
@@ -331,6 +334,7 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
    if(Array.isArray(m.jugadores))pintar(m.jugadores)
    if(m.autoczon)pintarEmpresa(m.autoczon)
    if(Array.isArray(m.bans))pintarBans(m.bans)
+   if(m.ajustes){prinyatAjustes(m.ajustes);primenitUvedomleniya()}
    if(Array.isArray(m.registro))pintarRegistro(m)
    for(const sec of ['lideres','bloqueos','jugadores','anuncios','ajustes']){const propia=seccionAdmin(sec);if(propia?.mensaje?.(m,apiSeccion))break}
    if(!m.ok){

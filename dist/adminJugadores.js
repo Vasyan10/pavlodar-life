@@ -1,5 +1,6 @@
 // Вкладка «Игроки»: список онлайн, поиск и карточка. Текст игроков только через textContent.
 import {registrarSeccionAdmin} from './adminApi.js'
+import {ajustesAdmin} from './adminAjustes.js'
 
 const estilo=document.createElement('style')
 estilo.textContent=`
@@ -177,7 +178,7 @@ registrarSeccionAdmin('jugadores',{
      if(!razon){api.estado('Укажите причину');return}
      const plazo=navsegda.checked?'навсегда':(Number(minutos.value)+' мин')
      if(!navsegda.checked&&!(Number.isSafeInteger(Number(minutos.value))&&Number(minutos.value)>0)){api.estado('Укажите срок или «Навсегда»');return}
-     if(!await api.confirmar('Заблокировать '+ficha.nombre+'? Причина: '+razon+'. Срок: '+plazo))return
+     if(ajustesAdmin.confirmarBloqueo&&!await api.confirmar('Заблокировать '+ficha.nombre+'? Причина: '+razon+'. Срок: '+plazo))return
      const datos={op:'bloqueos_poner',jugador:ficha.nombre,motivo:razon}
      if(navsegda.checked)datos.permanente=true
      else datos.minutos=Number(minutos.value)
@@ -198,7 +199,7 @@ registrarSeccionAdmin('jugadores',{
     const n=monto()
     if(!n){api.estado('Введите целое положительное число');return}
     const tipo=accion==='dar'?'Выдать':'Снять'
-    if(!await api.confirmar(tipo+' '+dinero(n)+' игроку '+ficha.nombre+'?'))return
+    if(ajustesAdmin.confirmarDinero&&!await api.confirmar(tipo+' '+dinero(n)+' игроку '+ficha.nombre+'?'))return
     if(ficha.enLinea&&ficha.conexion)pedir({op:accion,a:ficha.conexion,monto:n})
     else pedir({op:'jugadores_cuenta',jugador:ficha.nombre,accion,monto:n})
    }
@@ -236,7 +237,7 @@ registrarSeccionAdmin('jugadores',{
     btn('Заблокировать',()=>pintarKartochku(true))
    ]
    if(ficha.enLinea&&!ficha.dueno)upravlenie.push(btn('Кикнуть',async()=>{
-    if(!await api.confirmar('Кикнуть игрока '+ficha.nombre+'?'))return
+    if(ajustesAdmin.confirmarBloqueo&&!await api.confirmar('Кикнуть игрока '+ficha.nombre+'?'))return
     pedir({op:'kick',a:ficha.conexion})
    }))
    grupo('Управление',upravlenie)
