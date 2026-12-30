@@ -18,7 +18,7 @@ export const LUGAR_AVTOSALON={
   'автосалон','машины','купить авто','купить машину','aster','астер','торговая',
   'chevrolet','шевроле','cobalt','кобальт','hyundai','хендай','sonata','соната',
   'kia','киа','k5','toyota','тойота','camry','камри','daewoo','дэу','nexia','нексия',
-  'авто','подержанная','көлік','автосалон aster','car dealer','buy car','concesionario',
+  'авто','подержанная','көлік','автосалон aster','car dealer','buy car','concesionario','ertis','эртис','aqsu','saryarqa','alatau','sunkar',
  ],
 }
 
@@ -52,8 +52,8 @@ export function concesionario({
 
  const puestos=AUTOS_SALON.map(auto=>({
   auto,
-  spot:AVTOSALON_ASTER.display[auto.puestoIdx]||AVTOSALON_ASTER.display[0],
- }))
+  spot:auto.puesto||(Number.isInteger(auto.puestoIdx)?AVTOSALON_ASTER.display[auto.puestoIdx]:null),
+ })).filter(x=>!!x.spot)
 
  // CSS компактного окна в стиле #menuGaraje
  if(hud&&typeof document!=='undefined'&&!document.getElementById('cssConcesionario')){

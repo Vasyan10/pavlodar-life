@@ -3,6 +3,7 @@
 // замок (L / кнопка в /car), высадку пассажиров и поиск машины на карте.
 import {leerPartida,guardarPartida,apodoCuentaActiva} from './almacenCuenta.js'
 import {cars,traffic,decorarGrandeur} from './cars.js'
+import {quitarErtis} from './ertis.js'
 import {tr} from './idioma.js'
 import {marcarLugar} from './lugaresJuego.js'
 import {telefono,tactil} from './telefono.js'
@@ -223,6 +224,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   sincronizarAutoActivo()
   soltarAuto?.(q)
   decorarGrandeur(q,false)
+  if(typeof quitarErtis==='function')quitarErtis(q)
   q.deGaraje=false
   q.personalId=null
   q.rendimiento=null
