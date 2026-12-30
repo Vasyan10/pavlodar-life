@@ -16,11 +16,13 @@ estilo.textContent=`
 #menuAdmin .asSw i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .12s}
 #menuAdmin .asSw.on i{left:20px}
 #menuAdmin .asSave{display:flex;justify-content:center;gap:8px}
-#menuAdmin .asLog .filaReg{display:grid;grid-template-columns:118px 1fr 1fr 90px;gap:8px;padding:6px 8px;border-bottom:1px solid #ffffff18;font-size:12.5px}
+#menuAdmin .asLog .filaReg{display:grid;grid-template-columns:118px 1.3fr 1fr 110px;overflow-wrap:anywhere;gap:8px;padding:6px 8px;border-bottom:1px solid #ffffff18;font-size:12.5px}
 #menuAdmin .asPag{display:flex;justify-content:center;gap:10px;align-items:center}
 @media(max-width:710px){#menuAdmin .asGrid{grid-template-columns:1fr}#menuAdmin .asLog .filaReg{grid-template-columns:1fr 1fr;font-size:11px}}
 `
 document.head.appendChild(estilo)
+
+const erroresRegistro={sin_fondos:'Недостаточно средств',sin_permiso:'Нет прав администратора',sin_jugador:'Игрок не найден',mismo_jugador:'Недопустимый игрок',sin_cuenta:'Нет серверного аккаунта',monto_invalido:'Неверная сумма',max_saldo:'Превышен максимальный баланс',sin_posicion:'Позиция неизвестна',texto_invalido:'Неверный текст',error:'Ошибка сервера',ya_licencia:'Права уже выданы',sin_licencia:'Нет прав'}
 
 registrarSeccionAdmin('ajustes',{
  titulo:'Настройки',
@@ -56,9 +58,9 @@ registrarSeccionAdmin('ajustes',{
      const fila=api.el('div','filaReg')
      const когда=new Date(f.t||0)
      fila.append(api.el('span','',Number.isFinite(когда.getTime())?когда.toLocaleString('ru-RU',{hour12:false}):''))
-     fila.append(api.el('span','',String(f.admin||'')+' · '+String(f.accion||'')))
+     fila.append(api.el('span','',String(f.admin||'')+' · '+String(f.accionRu||f.accion||'')))
      fila.append(api.el('span','',String(f.objetivo||'')+(Number.isSafeInteger(f.monto)?' · '+new Intl.NumberFormat('ru-RU').format(f.monto)+' ₸':'')))
-     fila.append(api.el('span','',f.ok?'успех':'ошибка'+(f.codigo?' '+f.codigo:'')))
+     fila.append(api.el('span','',f.ok?'успех':'ошибка'+(f.codigo?' '+(erroresRegistro[f.codigo]||f.codigo):'')))
      box.append(fila)
     }
     raiz.append(box)
