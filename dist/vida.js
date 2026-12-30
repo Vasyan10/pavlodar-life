@@ -14,6 +14,7 @@ import {hueco94,islote94} from './hundido.js'
 import {excavado} from './desniveles.js'
 import {rutaPeatonal} from './carriles.js'
 import {bloqueo,carrilParalelo} from './espacio.js'
+import {rodeoPeaton} from './autosDejados.js'
 import {enCorredor} from './cierreBavaria.js'
 import {T,scene,mobile,hour} from './render.js'
 import {cars,sports} from './cars.js'
@@ -1940,6 +1941,21 @@ export function vida(p,dt,now,vecinas,inicial=false){
   if(!q.conductor&&!q.guion&&q.len&&q.ritmo<1)t+=(t>.5?-1:1)*.25*(1-q.ritmo)**2/q.len
   let x=q.x+(q.u-q.x)*t,z=q.z+(q.v-q.z)*t
   if(q.reaccion||q.dx||q.dz){desplazar(q,x,z,dt);x+=q.dx||0;z+=q.dz||0}
+  if(!q.conductor&&!q.guion&&q.cruce==null&&!q.pasajera&&q.len){
+   const rodeo=rodeoPeaton(x,z,q.u-q.x,q.v-q.z,jugadorVida?.seat)
+   let mx=0,mz=0
+   if(rodeo&&rodeo.dx){
+    mx=rodeo.dx;mz=rodeo.dz
+    if(bloqueo(x+mx,z+mz,.28,null,true,q.nivel||0,false,consultaPeatones)){
+     mx=-rodeo.dx;mz=-rodeo.dz
+     if(bloqueo(x+mx,z+mz,.28,null,true,q.nivel||0,false,consultaPeatones)){mx=0;mz=0}
+    }
+   }else if(rodeo&&rodeo.libre===false){mx=q.rx||0;mz=q.rz||0}
+   const k=rodeo&&rodeo.dx?min(1,dt*6):min(1,dt*2.4)
+   q.rx=(q.rx||0)+(mx-(q.rx||0))*k
+   q.rz=(q.rz||0)+(mz-(q.rz||0))*k
+   if(abs(q.rx)+abs(q.rz)>.04){x+=q.rx;z+=q.rz}
+  }
   if(esPavlodar&&enAutodromo(x,z)){
    if(q.g)retirar(q)
    continue

@@ -9,6 +9,7 @@ import {crearGrafo,calcularRuta,progresoRuta} from './rutas.js'
 import {doble,glifo} from './leyendas.js'
 import {descomprimir} from './chico.js'
 import {PAVLODAR} from './pavlodarMundo.js'
+import {autosDejadosCerca,semianchoTransversal,chocaDejado} from './autosDejados.js'
 
 const {abs,atan2,cos,hypot,max,min,PI,sin}=Math
 
@@ -143,7 +144,7 @@ export function crearControladorRuta(puntos,{velRecta=16,velCurva=18,velCerrada=
   return d
  }
 
- function paso(estado,dt,{esperar=false,frenar=false}={}){
+ function paso(estado,dt,{esperar=false,frenar=false,desvio=0}={}){
   if(pts.length<2)return {llegado:true,atasco:null,restante:0}
   const {x,z}=estado
   // Avanzar índice cuando el taxi pasa el siguiente vértice.
@@ -204,7 +205,7 @@ export function crearControladorRuta(puntos,{velRecta=16,velCurva=18,velCerrada=
   }
   // Carril derecho (vector derecho = (-dirZ, dirX) respecto a avance (dirX, dirZ)).
   const margenCarril=rest<28||dFin<28?0:carril
-  tx+=-dirZ*margenCarril;tz+=dirX*margenCarril
+  tx+=-dirZ*(margenCarril+desvio);tz+=dirX*(margenCarril+desvio)
 
   const rumbo=atan2(tx-x,-(tz-z))
   const giro=abs(anguloDiff(estado.a,rumbo))
@@ -573,6 +574,59 @@ let grafoLocal=null,cargandoGrafo=null
   }
  }
 
+
+ const cercaDejado=[]
+ let desvioTaxi=0,esperaDejadoTaxi=0
+ function planTaxi(q,dt){
+  const u=sin(q.a),v=-cos(q.a)
+  autosDejadosCerca(q.x,q.z,28,p.seat,cercaDejado)
+  let visto=null
+  for(const t of cercaDejado){
+   if(t===q)continue
+   const dx=t.x-q.x,dz=t.z-q.z
+   const frente=dx*u+dz*v
+   if(frente<1.5||frente>24)continue
+   const lat=dz*u-dx*v
+   const holgura=1.05+semianchoTransversal(t,q.a)+.4
+   if(abs(lat)>=holgura+.15)continue
+   if(!visto||frente<visto.frente)visto={t,frente,lat,holgura}
+  }
+  if(!visto){
+   esperaDejadoTaxi=0
+   desvioTaxi+=(0-desvioTaxi)*min(1,dt*1.8)
+   return {desvio:desvioTaxi,frenar:false}
+  }
+  const lados=[visto.lat-visto.holgura,visto.lat+visto.holgura]
+  let elegido=null
+  for(const lado of lados){
+   if(abs(lado)<.35||abs(lado)>3.4)continue
+   const x=q.x+(-v)*lado+u*min(8,visto.frente)
+   const z=q.z+u*lado+v*min(8,visto.frente)
+   if(blocked?.(x,z,.9,null,true,q.nivel||0))continue
+   if(chocaDejado(x,z,q,p.seat,.15))continue
+   if(elegido==null||abs(lado)<abs(elegido))elegido=lado
+  }
+  if(elegido==null){
+   esperaDejadoTaxi+=dt
+   // Запасной выход: после долгого ожидания чуть уже, но не сквозь машину.
+   if(esperaDejadoTaxi>8){
+    for(const lado of lados){
+     if(abs(lado)>3.8)continue
+     const x=q.x+(-v)*lado,z=q.z+u*lado
+     if(chocaDejado(x,z,q,p.seat,.05))continue
+     elegido=lado
+     break
+    }
+   }
+  }else esperaDejadoTaxi=0
+  if(elegido==null){
+   desvioTaxi+=(0-desvioTaxi)*min(1,dt*2)
+   return {desvio:desvioTaxi,frenar:true}
+  }
+  desvioTaxi+=(elegido-desvioTaxi)*min(1,dt*1.6)
+  const frenar=visto.frente<7&&abs(desvioTaxi-elegido)>.7
+  return {desvio:desvioTaxi,frenar}
+ }
  function traficoEnFrente(q){
   const fx=sin(q.a),fz=-cos(q.a)
   for(const c of traffic){
@@ -606,7 +660,12 @@ let grafoLocal=null,cargandoGrafo=null
 
   if(fase==='llegando'){
    const est={x:auto.x,z:auto.z,a:auto.a,v:auto.v||0}
-   const res=control.paso(est,dt,{frenar:false})
+   const plan=planTaxi(auto,dt)
+   const antes={x:auto.x,z:auto.z,a:auto.a}
+   const res=control.paso(est,dt,{frenar:plan.frenar,desvio:plan.desvio})
+   if(chocaDejado(est.x,est.z,auto,p.seat,.2)&&!chocaDejado(antes.x,antes.z,auto,p.seat,.2)){
+    est.x=antes.x;est.z=antes.z;est.a=antes.a;est.v=0
+   }
    auto.v=est.v
    ubicarAuto(auto,est.x,est.z,est.a)
    const dJugador=hypot(auto.x-p.x,auto.z-p.z)
@@ -644,9 +703,14 @@ let grafoLocal=null,cargandoGrafo=null
    const bloqueoTraf=traficoEnFrente(auto)
    if(bloqueoTraf)espera+=dt;else espera=0
    // Si el tráfico bloquea más de 2.5 s, seguir adelante suavemente para no quedar atrapado.
-   const frenar=bloqueoTraf&&espera<2.5
+   const plan=planTaxi(auto,dt)
+   const frenar=plan.frenar||bloqueoTraf&&espera<2.5&&abs(plan.desvio)<.4
    const est={x:auto.x,z:auto.z,a:auto.a,v:auto.v||0}
-   const res=control.paso(est,dt,{esperar:!listoAca,frenar})
+   const antes={x:auto.x,z:auto.z,a:auto.a}
+   const res=control.paso(est,dt,{esperar:!listoAca,frenar,desvio:plan.desvio})
+   if(chocaDejado(est.x,est.z,auto,p.seat,.2)&&!chocaDejado(antes.x,antes.z,auto,p.seat,.2)){
+    est.x=antes.x;est.z=antes.z;est.a=antes.a;est.v=0
+   }
    if(!listoAca)ciudad?.actualizar?.(auto.x,auto.z,false,8,p,undefined,dt)
    auto.v=est.v
    ubicarAuto(auto,est.x,est.z,est.a)
