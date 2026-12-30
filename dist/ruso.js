@@ -1415,4 +1415,12 @@ export default {
  "viajes: {n}":"рейсов: {n}",
  "El camión se averió, terminó el turno":"Грузовик сломан, смена закончена",
  "Pedido: {km} km por carretera · {plata} después del alquiler":"Заказ: {km} км по дороге · {plata} после вычета аренды",
+ "Ya tienes este vehículo en el garaje":"Эта машина уже есть в вашем гараже",
+ "No se pudo entregar el vehículo ahora":"Не удалось выдать машину прямо сейчас",
+ "{auto} comprada y entregada en la zona de entrega ({lugar}, {direccion})":"{auto} куплена и подана на площадку выдачи ({lugar}, {direccion})",
+ "Para comprar y conducir un vehículo necesitas licencia de conducir (АвтоЦОН, ул. Космонавтов, 2)":"Для покупки и вождения нужны водительские права (АвтоЦОН, ул. Космонавтов, 2)",
+ "En el garaje":"В гараже",
+ "Usado":"С пробегом",
+ "Comprar {auto} ({precio})":"Купить {auto} ({precio})",
+ "Abrir concesionario {lugar}":"Открыть {lugar}",
 };

@@ -5,7 +5,7 @@ import {cars,traffic,decorarGrandeur} from './cars.js'
 import {tr} from './idioma.js'
 import {marcarLugar} from './lugaresJuego.js'
 import {telefono,tactil} from './telefono.js'
-import {AUTO_DUENO,esApodoDueno,ordenarParkovki,elegirLugarParkovka} from './garajeConfig.js'
+import {AUTO_DUENO,esApodoDueno,ordenarParkovki,elegirLugarParkovka,normalizarAutoGuardado,generarPlacaKz} from './garajeConfig.js'
 import {PARKOVKI_PAVLODAR} from './parkovkiDatos.js'
 
 const CLAVE_GARAJE='garaje'
@@ -21,20 +21,27 @@ function formatoDistancia(m){
 
 function leerEstadoGaraje(){
  const raw=leerPartida(CLAVE_GARAJE)
- if(!raw)return {autos:[],tokenDueno:''}
+ if(!raw)return {v:2,autos:[],tokenDueno:''}
  try{
   const obj=JSON.parse(raw)
+  const autos=Array.isArray(obj?.autos)?obj.autos.map(normalizarAutoGuardado).filter(Boolean):[]
   return {
-   autos:Array.isArray(obj?.autos)?obj.autos.filter(a=>a&&typeof a==='object'&&a.id!==AUTO_DUENO.id):[],
+   v:Number.isInteger(obj?.v)?obj.v:1,
+   autos,
    tokenDueno:typeof obj?.tokenDueno==='string'?obj.tokenDueno:''
   }
  }catch{
-  return {autos:[],tokenDueno:''}
+  return {v:2,autos:[],tokenDueno:''}
  }
 }
 
 function guardarEstadoGaraje(estado){
+ const prev=leerPartida(CLAVE_GARAJE)
+ if(prev&&!leerPartida(CLAVE_GARAJE+'_respaldo')){
+  try{const o=JSON.parse(prev);if(!o||!o.v)guardarPartida(CLAVE_GARAJE+'_respaldo',prev)}catch{}
+ }
  const limpio={
+  v:2,
   autos:(estado.autos||[]).filter(a=>a&&a.id!==AUTO_DUENO.id),
   tokenDueno:typeof estado.tokenDueno==='string'?estado.tokenDueno:''
  }
@@ -43,7 +50,7 @@ function guardarEstadoGaraje(estado){
 
 export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,activo=true,parkings=PARKOVKI_PAVLODAR}){
  if(!activo||!hud){
-  return {abrir(){},cerrar(){},abrirCodigo(){},retirar(){},limpiar(){},estado:()=>({abierto:false,verificadoDueno:false,autoActivo:null,autos:[]})}
+  return {abrir(){},cerrar(){},abrirCodigo(){},retirar(){},limpiar(){},tieneAuto:()=>false,agregarAuto:()=>({ok:false,motivo:'inactivo'}),estado:()=>({abierto:false,verificadoDueno:false,autoActivo:null,autos:[]})}
  }
 
  let estado=leerEstadoGaraje()
@@ -220,6 +227,50 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   say?.(tr('{auto} entregada en {lugar} ({direccion})',{auto:auto.nombre,lugar:lot.nombre,direccion:lot.direccion}))
   cerrar()
   return true
+ }
+
+ function tieneAuto(id){
+  return estado.autos.some(a=>a&&a.id===id)
+ }
+
+ function entregarAutoEn(auto,entrega){
+  if(!auto||!entrega)return null
+  let q=autoActivo
+  if(q&&q.personalId!==auto.id){retirar();q=null}
+  if(!q){
+   q=parqueo?.prestar?.({modelo:auto.base,color:auto.color,placa:auto.placa,taxi:false,publico:false})
+   if(!q)return null
+  }else if(p.seat===q){
+   soltarAuto?.(q)
+  }
+  q.deGaraje=true
+  q.personalId=auto.id
+  q.rendimiento=auto.rendimiento||null
+  q.salud=100;q.desplazado=false;q.tomado=false;q.apoyo=0;q.vuelco=null;q.bahia=false;q.inclinacionVial=undefined;q.contacto=0
+  decorarGrandeur(q,false)
+  const heading=Number.isFinite(entrega.heading)?entrega.heading:0
+  if(ubicarAuto)ubicarAuto(q,entrega.x,entrega.z,heading)
+  else{q.x=entrega.x;q.z=entrega.z;q.a=heading}
+  q.obj.visible=true
+  autoActivo=q
+  publicarTrasVerificar=false
+  red?.publicarAutoPropio?.(q)
+  return q
+ }
+
+ function agregarAuto(spec,entrega=null){
+  if(!spec||!spec.id||spec.id===AUTO_DUENO.id)return {ok:false,motivo:'invalido'}
+  if(tieneAuto(spec.id))return {ok:false,motivo:'ya_tiene'}
+  const placa=generarPlacaKz(apodoActual()+':'+spec.id)
+  const entrada=normalizarAutoGuardado({...spec,placa,compradoEn:new Date().toISOString()})
+  if(!entrada)return {ok:false,motivo:'invalido'}
+  const q=entrega?entregarAutoEn(entrada,entrega):null
+  if(entrega&&!q)return {ok:false,motivo:'sin_cupo'}
+  estado.autos.push(entrada)
+  guardarEstadoGaraje(estado)
+  autoElegidoId=entrada.id
+  if(abierto)pintar()
+  return {ok:true,auto:entrada,q}
  }
 
  function pintar(){
@@ -405,7 +456,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
  })
 
  const api={
-  abrir,cerrar,abrirCodigo,cerrarCodigo,retirar,invocarEn,
+  abrir,cerrar,abrirCodigo,cerrarCodigo,retirar,invocarEn,tieneAuto,agregarAuto,
   limpiar(){retirar();cerrar();cerrarCodigo()},
   estado:()=>({abierto,dialogoAbierto,verificadoDueno,autoActivo,autos:autosDisponibles()})
  }

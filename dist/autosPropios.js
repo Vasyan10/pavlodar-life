@@ -1,7 +1,7 @@
 // Личные (гаражные) машины в онлайне: стоянка после выхода, видимость всем,
 // выбор места по двери, пересадка за свободный руль (U + сенсорная кнопка) и вождение гостями (включая Grandeur).
 import {capacidadVehiculo,desplazamientoAsiento,rangoAbordaje,tipoVehiculo} from './asientos.js'
-import {AUTO_DUENO,esVehiculoDueno} from './garajeConfig.js'
+import {AUTO_DUENO,esVehiculoDueno,rendimientoPersonal} from './garajeConfig.js'
 import {tr} from './idioma.js'
 
 const {sin,cos,hypot,abs}=Math
@@ -639,6 +639,6 @@ export function crearAutosPropios({
   estaConduciendoPropio,poseRemoto,actualizar,etiquetaAccion,
   autos:()=>autos,
   esGrandeur:ve=>esVehiculoDueno(ve),
-  rendimientoDe:ve=>esVehiculoDueno(ve)?AUTO_DUENO.rendimiento:null,
+  rendimientoDe:(ve,pid)=>rendimientoPersonal(pid,ve),
  }
 }
