@@ -1,4 +1,4 @@
-import {AUTODROMO} from './datosAutoescuela.js'
+import {AUTODROMO,RUTA_EXAMEN,AREA_ESTACIONAMIENTO,PLAZAS_EXAMEN} from './datosAutoescuela.js'
 
 // Граница самого автодрома АвтоЦОНа. Окружающие городские улицы остаются свободными.
 export const ZONA_AUTODROMO=AUTODROMO.poligono
@@ -47,4 +47,22 @@ export function intervaloAutodromo(x1,z1,x2,z2){
 
 export function cruzaAutodromo(x1,z1,x2,z2){
  return intervaloAutodromo(x1,z1,x2,z2)!==null
+}
+
+// Припаркованные машины не появляются ни на автодроме, ни в полосе вдоль маршрута экзамена.
+const LINEAS_SIN_PARQUEO=[
+ RUTA_EXAMEN.recorrido,
+ AREA_ESTACIONAMIENTO.salida,
+ ...PLAZAS_EXAMEN.map(c=>[[c.x,c.z],AREA_ESTACIONAMIENTO.salida[0]])
+]
+const MARGEN_PARQUEO=6
+export function sinParqueoAutodromo(x,z){
+ if(x<minX-MARGEN_PARQUEO||x>maxX+MARGEN_PARQUEO||z<minZ-MARGEN_PARQUEO||z>maxZ+MARGEN_PARQUEO)return false
+ if(enAutodromo(x,z))return true
+ for(const linea of LINEAS_SIN_PARQUEO)for(let i=1;i<linea.length;i++){
+  const [ax,az]=linea[i-1],[bx,bz]=linea[i],dx=bx-ax,dz=bz-az,l=dx*dx+dz*dz
+  const t=l?Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/l)):0
+  if(Math.hypot(x-ax-dx*t,z-az-dz*t)<=MARGEN_PARQUEO)return true
+ }
+ return false
 }

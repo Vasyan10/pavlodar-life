@@ -41,6 +41,7 @@ jobs:
           node source/prueba_cuentas.mjs
           node source/prueba_pestanas.mjs
           node source/prueba_servidor_online.mjs
+          node source/prueba_pasajeros_online.mjs
           node source/prueba_voz_teclas.mjs
           node source/prueba_tecla_f.mjs
           node source/prueba_centro_trabajo.mjs
@@ -53,6 +54,7 @@ jobs:
           node source/prueba_courier_bici.mjs
           node source/prueba_gruzchik.mjs
           node source/prueba_autoescuela_lugar.mjs
+          node source/prueba_autodromo_parqueados.mjs
           node source/prueba_garaje_dueno.mjs
           node source/prueba_manejo.mjs
           node source/prueba_tecla_r.mjs

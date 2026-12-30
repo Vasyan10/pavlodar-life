@@ -1,6 +1,22 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "Subiste de pasajero con {nombre}":"You got in as a passenger with {nombre}",
+ "otro jugador":"another player",
+ "Otro jugador":"Another player",
+ "Pasajero · {ocupados}/{cupo}":"Passenger · {ocupados}/{cupo}",
+ "Pasajeros · {ocupados}/{cupo}":"Passengers · {ocupados}/{cupo}",
+ "{nombre} subió de pasajero":"{nombre} got in as a passenger",
+ "El conductor bajó del vehículo":"The driver got out of the vehicle",
+ "{nombre} bajó del vehículo":"{nombre} got out of the vehicle",
+ "No quedan asientos libres":"No free seats left",
+ "Acércate más al vehículo":"Get closer to the vehicle",
+ "Bájate primero de tu vehículo":"Get out of your vehicle first",
+ "El vehículo ya no está disponible":"The vehicle is no longer available",
+ "El conductor se desconectó":"The driver disconnected",
+ "Conexión perdida · bajaste del vehículo":"Connection lost · you got out of the vehicle",
+ "Vehículo lleno ({ocupados}/{cupo})":"Vehicle full ({ocupados}/{cupo})",
+ "Subir de pasajero con {nombre} ({ocupados}/{cupo})":"Ride as passenger with {nombre} ({ocupados}/{cupo})",
  "Грузчик · City Centre": "Loader · City Centre",
  "Грузчик · ЦУМ": "Loader · ЦУМ",
  "Грузчик · Новый ЦУМ": "Loader · Новый ЦУМ",
