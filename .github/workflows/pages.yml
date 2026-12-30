@@ -27,6 +27,7 @@ jobs:
           node source/prueba_pavlodar_accesibilidad.mjs
           node source/prueba_pavlodar_direcciones.mjs
           node source/prueba_pavlodar_monturas.mjs
+          node source/prueba_pavlodar_arcos.mjs
           node source/prueba_pavlodar_senales.mjs
           node source/prueba_pavlodar_direccion.mjs
           node source/prueba_idioma.mjs
