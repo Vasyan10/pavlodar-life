@@ -17,10 +17,10 @@ import {figurasSala} from './figurasSala.js'
 import {enSala,tocaAuto} from './espacio.js'
 import {semilla,iniciarCaida,posarCaida,libreParaCaer,personaJugador} from './enemigos.js'
 import {tr,sinIdioma} from './idioma.js'
-import {leerPartida,guardarPartida,apodoCuentaActiva} from './almacenCuenta.js'
+import {leerPartida,guardarPartida,apodoCuentaActiva,estadoAlmacen} from './almacenCuenta.js'
 import {doble,glifo,segun} from './leyendas.js'
 import {esPavlodar} from './pavlodarMundo.js'
-import {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas} from './redConfig.js'
+import {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas,autoConexionPermitida,servidoresDisponibles} from './redConfig.js'
 export {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas}
 
 const opciones=new URLSearchParams(globalThis.location?.search||'')
@@ -50,6 +50,12 @@ const COLORES=['#ff5c5c','#4fc3ff','#ffd84f','#7dff9b','#ff8cf0','#4f7dff','#c6f
 
 export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,ir}){
  const servidor=resolverServidor()
+ const direcciones=esPavlodar?servidoresDisponibles():[servidor]
+ let direccion=0
+ // Sesiones propias anteriores: al volver, el servidor cierra la conexión que quedó colgada.
+ let sesionesAnteriores=[]
+ const autoPermitido=esPavlodar&&autoConexionPermitida()
+ let salidaManual=false,autoHecho=false,tiempoConexion=0,corteDesde=0,conservar=false,avisoCorte=0,finConservar=0,estabaEnLinea=false
  let ws=null,yo=null,nombre=apodoActual(),sala=esPavlodar?SALA_PAVLODAR:(opciones.get('sala')||preferencia('sala')||'parche')
  let repetirFinal=0
  let reloj=0,tiempo=0,envio=0,reintento=0,reintentos=0,ultimaPose='',enviada=0,movioPendiente=false,ultimaFicha='',ultimoTiro=0,bajas=0,caido=false,estado=null,visto=0,buscarAmigo=false
@@ -75,6 +81,11 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   /* Las tiendas y los menús tapan el botón de juego en línea; vuelve al cerrarlos. */
   body:has(#tienda:not([hidden]),#ropa:not([hidden]),#ropero:not([hidden]),#taller:not([hidden]),#casa:not([hidden]),#charla:not([hidden]),#help:not([hidden]),#barrio:not([hidden]),#creditos:not([hidden]),#tecladoMando:not([hidden]),#finPartida:not([hidden])) #abrirSala,
   body:has(#tienda:not([hidden]),#ropa:not([hidden]),#ropero:not([hidden]),#taller:not([hidden]),#casa:not([hidden]),#charla:not([hidden]),#help:not([hidden]),#barrio:not([hidden]),#creditos:not([hidden]),#tecladoMando:not([hidden]),#finPartida:not([hidden])) #enLinea{display:none!important}
+  #abrirSala.indicador{padding:4px 10px;font-size:12px;white-space:nowrap}
+  #abrirSala.indicador[data-estado=conectado]{color:#a8ef9c}
+  #abrirSala.indicador[data-estado=conectando]{color:#ffd84f}
+  #abrirSala.indicador[data-estado=desconectado]{color:#c4ccce}
+  #enLinea.ciudad button.alternar{display:block;margin:8px 0 0;padding:2px 8px;font-size:11px;font-weight:500;background:#ffffff18;color:#ddd}
   /* Celular acostado: no hay alto para otra fila, así que el botón va junto a los de arriba. */
   @media(pointer:coarse) and (max-height:480px){
    #abrirSala{left:auto;right:calc(max(14px,env(safe-area-inset-right)) + 194px);top:calc(var(--top) + 6px)}
@@ -85,10 +96,26 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  panel.id='enLinea'
  const abrir=document.createElement('button')
  abrir.id='abrirSala';abrir.setAttribute('aria-controls',panel.id)
+ if(esPavlodar){
+  abrir.classList.add('indicador');panel.classList.add('ciudad')
+  abrir.title=tr('Jugadores en la ciudad')
+  const mando=document.getElementById('salaMando');if(mando)mando.textContent=tr('Jugadores en la ciudad')
+ }
+ const enGracia=()=>esPavlodar&&!!corteDesde&&estabaEnLinea&&Date.now()-corteDesde<3000
+ function indicador(){
+  if(!esPavlodar)return
+  let texto,clase
+  if(yo||enGracia()){texto='● '+tr('{n} en línea',{n:otros.size+1});clase='conectado'}
+  else if(ws&&!corteDesde&&reintentos===0){texto='● '+tr('Conectando…');clase='conectando'}
+  else{texto='● '+tr('Fuera de línea');clase='desconectado'}
+  if(abrir.textContent!==texto)abrir.textContent=texto
+  abrir.dataset.estado=clase
+ }
  function mostrar(abierto){
   panel.hidden=!abierto
   abrir.setAttribute('aria-expanded',String(abierto))
-  abrir.textContent=abierto?tr('Ocultar panel ×'):yo?tr('Mi sala'):tr('Jugar en línea')
+  if(esPavlodar)indicador()
+  else abrir.textContent=abierto?tr('Ocultar panel ×'):yo?tr('Mi sala'):tr('Jugar en línea')
  }
  abrir.onclick=()=>{if(panel.hidden){nombre=apodoActual();pintar()}mostrar(panel.hidden)}
  // Tab abre y cierra la lista de jugadores en línea. No se toca mientras se escribe, con un menú abierto
@@ -105,13 +132,53 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   mostrar(panel.hidden)
  },true)
  hud.appendChild(abrir)
- mostrar(opciones.has('sala'))
+ mostrar(!esPavlodar&&opciones.has('sala'))
  // Que escribir el nombre no mueva al jugador ni dispare atajos
  for(const ev of ['keydown','keyup'])panel.addEventListener(ev,e=>e.stopPropagation())
  panel.addEventListener('pointerdown',e=>e.stopPropagation())
  hud.appendChild(panel)
 
  function pintar(){
+  indicador()
+  if(esPavlodar){pintarCiudad();return}
+  pintarOriginal()
+ }
+ function pintarCiudad(){
+  if(!servidor){
+   panel.innerHTML=`<b>${tr('Jugadores en la ciudad')}</b><small>${tr('El servidor en línea aún no está activo. El modo de un jugador funciona con normalidad.')}</small>`
+   return
+  }
+  const listaJugadores=[...otros.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(o=>`<li><span style="color:${o.color}">${esc(o.nombre||'…')}</span><i><button class="ir" data-id="${esc(o.id)}">${tr('Ir')}</button></i></li>`).join('')
+  const estadoRed=yo||enGracia()?tr('{n} en línea',{n:otros.size+1}):ws&&!corteDesde&&reintentos===0?tr('conectando…'):tr('Fuera de línea')
+  const cuenta=apodoCuentaActiva().trim().slice(0,MAX_NOMBRE)
+  const propio=ws||otros.size?nombre:(cuenta||nombre)
+  let html=`<b>${tr('Jugadores en la ciudad')}</b> · ${estadoRed}<ul><li><span>${tr('{nombre} (tú)',{nombre:esc(propio)})}</span></li>${listaJugadores}</ul>`
+  if(ws)html+=`<button class="alternar salir">${tr('Desconectarse')}</button>`
+  else{
+   if(!cuenta)html+=`<input class="nombre" placeholder="${tr('Tu nombre')}" maxlength="${MAX_NOMBRE}" value="${esc(nombre)}">`
+   html+=`<button class="alternar entrar">${tr('Conectarse')}</button>`
+  }
+  if(panel.dataset.html!==html){
+   panel.dataset.html=html
+   panel.innerHTML=html
+   const salir=panel.querySelector('.salir')
+   if(salir)salir.onclick=()=>{salidaManual=true;autoHecho=true;desconectar(false)}
+   const entrar=panel.querySelector('.entrar')
+   if(entrar)entrar.onclick=()=>{
+    const input=panel.querySelector('.nombre')
+    nombre=(cuenta||input?.value.trim()||'').slice(0,MAX_NOMBRE)||tr('Jugador')
+    if(!cuenta)guardarPartida('nombre',nombre)
+    sala=SALA_PAVLODAR;salidaManual=false;autoHecho=true;buscarAmigo=false
+    conectar(true)
+   }
+   for(const b of panel.querySelectorAll('.ir'))b.onclick=()=>{
+    const o=otros.get(b.dataset.id)
+    if(!o?.listo){say(tr('Todavía no se sabe dónde está'));return}
+    irCon(o)
+   }
+  }
+ }
+ function pintarOriginal(){
   if(!servidor){
    panel.innerHTML=`<b>${tr('Jugar en línea')}</b>
     <small>${tr('El servidor en línea aún no está activo. El modo de un jugador funciona con normalidad.')}</small>`
@@ -274,20 +341,64 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  // Con la sala llena el servidor rechaza la conexión antes de abrirla, igual que si no hay red. En los dos casos se
  // prueban las salas -2 a -5 y se vuelve a la pedida. Quien ya había entrado espera la suya, para no separarse.
  let pedida='',intento=1,entro=false
+ function olvidarCorte(){
+  clearTimeout(avisoCorte);clearTimeout(finConservar)
+  avisoCorte=finConservar=0;corteDesde=0;conservar=false
+ }
  function conectar(nueva){
   if(!servidor){pintar();return}
   desconectar(true)
   if(nueva){pedida=sala;intento=1;entro=false;reintentos=0}
   let w,abrio=false
-  try{w=new WebSocket(servidor+'/plaza/'+encodeURIComponent(sala))}catch{ws=null;pintar();say(tr('No se pudo conectar a la sala'));return}
+  try{w=new WebSocket((direcciones[direccion]||servidor)+'/plaza/'+encodeURIComponent(sala))}catch{
+   if(esPavlodar){
+    w={readyState:3,close(){},send(){}};ws=w;yo=null
+    programarFallo(w,{})
+    return
+   }
+   ws=null;pintar();say(tr('No se pudo conectar a la sala'));return
+  }
   ws=w;yo=null;pintar()
   w.onmessage=e=>{if(ws!==w||typeof e.data!=='string'||e.data.length>32768)return;let m;try{m=JSON.parse(e.data)}catch{return};recibir(m)}
   w.onopen=()=>{abrio=true}
   w.onclose=e=>{
    if(ws!==w)return
-   if(e?.code===1008){desconectar(false);say(tr('La sala cerró tu conexión por mandar demasiados mensajes'));return}
+   programarFallo(w,e,abrio)
+  }
+  w.onerror=()=>{}
+  if(esPavlodar)tiempoConexion=setTimeout(()=>{
+   if(ws!==w||yo)return
+   // Si no llegó hola, se abandona este intento aunque el navegador no avise del cierre.
+   w.onmessage=null;w.onopen=null;w.onclose=null
+   try{w.close()}catch{}
+   programarFallo(w,{code:1006},abrio)
+  },6000)
+ }
+ function programarFallo(w,e,abrio=false){
+   if(ws!==w)return
+   clearTimeout(tiempoConexion)
+   if(e?.code===1008){
+    if(esPavlodar){salidaManual=true;desconectar(true);olvidarCorte();limpiarSala();estabaEnLinea=false;pintar()}
+    else desconectar(false)
+    say(tr(esPavlodar?'El servidor cerró tu conexión por mandar demasiados mensajes':'La sala cerró tu conexión por mandar demasiados mensajes'));return
+   }
    const otra=!esPavlodar&&!abrio&&!entro&&globalThis.navigator?.onLine!==false
    if(otra){intento=intento%5+1;sala=intento>1?pedida.slice(0,30)+'-'+intento:pedida}
+   if(esPavlodar){
+    if(direcciones.length>1)direccion=(direccion+1)%direcciones.length
+    if(!corteDesde){
+     corteDesde=Date.now();conservar=!!yo
+     avisoCorte=setTimeout(()=>{if(!yo)pintar()},3000)
+     finConservar=setTimeout(()=>{if(!yo){limpiarSala();conservar=false;pintar()}},10000)
+    }
+    yo=null
+    if(salidaManual)return
+    const espera=reintentos<MAX_REINTENTOS?[500,1500,3000,6000][reintentos]:30000
+    reintentos++
+    mostrar(!panel.hidden);pintar()
+    reintento=setTimeout(()=>{if(ws===w&&!salidaManual)conectar()},espera)
+    return
+   }
    limpiarSala();yo=null
    if(reintentos>=MAX_REINTENTOS){
     ws=null;reintentos=0;mostrar(!panel.hidden);pintar()
@@ -298,16 +409,20 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    mostrar(!panel.hidden);pintar()
    // Reintento acotado para no saturar si el servidor está caído.
    reintento=setTimeout(()=>{if(ws===w)conectar()},otra&&intento>1?250:espera)
-  }
-  w.onerror=()=>{}
  }
  function desconectar(silencio){
-  clearTimeout(reintento)
+  clearTimeout(reintento);clearTimeout(tiempoConexion)
   const w=ws;ws=null;yo=null
   if(!silencio)reintentos=0
   try{w?.close()}catch{}
+  if(esPavlodar&&silencio&&corteDesde)return
+  if(esPavlodar){olvidarCorte();estabaEnLinea=false}
   limpiarSala()
-  if(!silencio){sala=pedida||sala;mostrar(false);pintar();say(tr('Saliste de la sala'))}
+  if(!silencio){
+   sala=pedida||sala
+   if(esPavlodar){mostrar(!panel.hidden);pintar()}
+   else{mostrar(false);pintar();say(tr('Saliste de la sala'))}
+  }
  }
  function enviar(m){if(SIN_PVP&&(m.t==='golpe'||m.t==='baja'||m.t==='puno'||m.t==='partida'))return;if(ws?.readyState===1)ws.send(JSON.stringify(m))}
  // Lo que cambia poco va aparte: en qué anda (carro, moto, bus) y sus bajas.
@@ -358,7 +473,26 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  }
  // El juego se detiene en pausa, al viajar y con la pestaña oculta. Sin este
  // latido los demás no ven a quien entró así, o lo ven caminando en el sitio.
- setInterval(()=>{if(yo&&reloj===visto)enviarPosicion(true);visto=reloj},1000)?.unref?.()
+ function autoConectar(){
+  if(!esPavlodar||salidaManual||autoHecho||!autoPermitido||!servidor)return
+  const e=estadoAlmacen()
+  if(e.modo!=='cuenta'||!apodoCuentaActiva().trim()||e.congelado)return
+  const carga=document.getElementById('loading')
+  if(!carga||!carga.hidden||document.getElementById('cuentaCaja')||document.getElementById('otraPestana'))return
+  autoHecho=true
+  if(ws)return
+  // Se entra donde está el jugador: no se le teletransporta junto a otro.
+  nombre=apodoActual();sala=SALA_PAVLODAR;buscarAmigo=false;conectar(true)
+ }
+ setInterval(()=>{
+  if(yo&&reloj===visto)enviarPosicion(true);visto=reloj
+  if(esPavlodar){
+   if(!salidaManual&&document.getElementById('otraPestana')&&(ws||autoHecho)){
+    salidaManual=true;autoHecho=true;olvidarCorte();desconectar(true);estabaEnLinea=false;pintar()
+   }
+   autoConectar()
+  }
+ },1000)?.unref?.()
  // Delante de otro jugador, en diagonal: de frente, el cuerpo propio lo tapa.
  function frente(m,giro=.55,d=3){
   const a=m.a+giro
@@ -431,19 +565,43 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(m.t==='hola'){
    if(yo||m.de||typeof m.id!=='string'||!Array.isArray(m.jugadores)||m.jugadores.length>=CUPO||
       m.jugadores.some(j=>typeof j?.id!=='string'||typeof j.nombre!=='string'))return
-   yo=m.id;reintentos=0;mostrar(false);ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar({t:'entrar',nombre});enviarPosicion(true)
-   for(const j of m.jugadores){antes.add(j.id);const o=otro(j.id);o.nombre=j.nombre.slice(0,MAX_NOMBRE);etiquetar(o);ficha(o,j.f);posicion(o,j.d)}
+   clearTimeout(tiempoConexion)
+   let anteriores=[]
+   if(esPavlodar){
+    anteriores=sesionesAnteriores.filter(a=>a.id!==m.id)
+    const propios=new Set(anteriores.map(a=>a.id))
+    m={...m,jugadores:m.jugadores.filter(j=>!propios.has(j.id))}
+    // Se conservan varias por si la reconexión se corta antes de que el servidor reciba entrar.
+    sesionesAnteriores=[...anteriores.filter(a=>a.secreto),...((typeof m.secreto==='string'&&m.secreto)?[{id:m.id,secreto:m.secreto}]:[])].slice(-3)
+   }
+   if(esPavlodar&&corteDesde){
+    const presentes=new Set(m.jugadores.map(j=>j.id))
+    for(const [id,o] of [...otros])if(!presentes.has(id)||id===m.id){quitar(o);otros.delete(id)}
+    antes.clear();olvidarCorte()
+   }
+   yo=m.id;reintentos=0
+   if(esPavlodar){estabaEnLinea=true;indicador()}else mostrar(false)
+   ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar(esPavlodar&&anteriores.length?{t:'entrar',nombre,anteriores:anteriores.filter(a=>a.secreto)}:{t:'entrar',nombre});enviarPosicion(true)
+   for(const j of m.jugadores){
+    const previo=esPavlodar?otros.get(j.id):null
+    if(previo){
+     const n=j.nombre.slice(0,MAX_NOMBRE)
+     if(previo.nombre!==n){previo.nombre=n;etiquetar(previo)}
+     ficha(previo,j.f);posicion(previo,j.d)
+    }else{antes.add(j.id);const o=otro(j.id);o.nombre=j.nombre.slice(0,MAX_NOMBRE);etiquetar(o);ficha(o,j.f);posicion(o,j.d)}
+   }
    const desviada=!entro&&sala!==pedida;entro=true
-   say(desviada?tr('No se pudo entrar a {llena}. Quedaste en la sala {sala}.',{llena:pedida,sala}):m.jugadores.length>6?tr('Entraste a la sala {sala} · {n} en línea',{sala,n:m.jugadores.length+1}):
+   if(!esPavlodar)say(desviada?tr('No se pudo entrar a {llena}. Quedaste en la sala {sala}.',{llena:pedida,sala}):m.jugadores.length>6?tr('Entraste a la sala {sala} · {n} en línea',{sala,n:m.jugadores.length+1}):
     m.jugadores.length?tr('Entraste a la sala {sala} · {nombres}',{sala,nombres:m.jugadores.map(j=>j.nombre).join(', ')}):
     tr('Entraste a la sala {sala} · invita a tus amigos',{sala}))
    pintar();acercarse();return
   }
   if(m.t==='l'){
-   if(Array.isArray(m.j))for(const [id,...d] of m.j)if(typeof id==='string'&&id&&id!==yo&&id.length<=32&&(otros.has(id)||otros.size<CUPO-1))posicion(otro(id),d)
+   if(Array.isArray(m.j))for(const [id,...d] of m.j)if(typeof id==='string'&&id&&id!==yo&&id.length<=32&&!(esPavlodar&&sesionesAnteriores.some(a=>a.id===id))&&(otros.has(id)||otros.size<CUPO-1))posicion(otro(id),d)
    acercarse();return
   }
   if(!yo||typeof m.de!=='string'||!m.de||m.de===yo||m.de.length>32)return
+  if(esPavlodar&&m.de&&sesionesAnteriores.some(a=>a.id===m.de))return
   if(!otros.has(m.de)&&(otros.size>=CUPO-1||m.t!=='entrar'))return
   if(m.t==='entrar'&&typeof m.nombre!=='string')return
   if(m.t==='chat'&&!(typeof m.texto==='string'&&m.texto.trim()&&m.texto.length<=120))return
@@ -453,7 +611,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   const anunciar=(o,texto)=>{if(otros.size<=8)say(texto);linea('',texto,'#9fe6ff')}
   if(m.t==='sale'){const o=otros.get(m.de);if(o){if(o.nombre)anunciar(o,tr('{nombre} salió',{nombre:o.nombre}));quitar(o);otros.delete(m.de);pintar()}return}
   const o=otro(m.de)
-  if(m.t==='entrar'){const nuevo=!o.nombre;o.nombre=m.nombre.slice(0,MAX_NOMBRE);etiquetar(o);if(nuevo)anunciar(o,tr('{nombre} entró a la sala',{nombre:o.nombre}));pintar()}
+  if(m.t==='entrar'){const nuevo=!o.nombre;o.nombre=m.nombre.slice(0,MAX_NOMBRE);etiquetar(o);if(nuevo)anunciar(o,tr(esPavlodar?'{nombre} entró en la ciudad':'{nombre} entró a la sala',{nombre:o.nombre}));pintar()}
   else if(m.t==='f')ficha(o,m)
   else if(m.t==='tiro'){trazo(m);o.ataque=0;sonar?.(ARMAS[o.meta.m]?.id,{x:+m.x,z:+m.z})}
   else if(m.t==='puno')o.ataque=0
@@ -613,6 +771,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  let faseGolpe=-1,vPrevia=0
  function chocar(dt){
   enSala.length=0
+  // En Pavlodar los jugadores se atraviesan: no bloquean calles ni dañan al conductor.
+  if(SIN_PVP){empuje=null;return}
   if(!yo){empuje=null;return}
   const libre=(x,z)=>!(piso.libre?.(x,z,.29)??false)
   if(empuje){
@@ -688,6 +848,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   tiro(x,y,z,tx,ty,tz){if(yo&&performance.now()-ultimoTiro>35&&(ultimoTiro=performance.now()))enviar({t:'tiro',x:+x.toFixed(2),y:+y.toFixed(2),z:+z.toFixed(2),tx:+tx.toFixed(2),ty:+ty.toFixed(2),tz:+tz.toFixed(2)})},
   actualizar(dt,propio){
    reloj+=dt;estado=propio
+   if(!autoHecho&&esPavlodar&&autoPermitido)autoConectar()
    // Avisar a la sala cuando uno cae, para que los demás lo vean tumbado
    if(yo&&salud.muerto&&!caido){caido=true;enviar({t:'cae'})}
    if(!salud.muerto)caido=false
@@ -700,7 +861,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    if(yo&&fase>=0&&(faseGolpe<0||fase<faseGolpe))enviar({t:'puno'})
    faseGolpe=fase
    actualizarPartida(dt)
-   if(abrirChat.hidden===!!yo){abrirChat.hidden=!yo;if(!yo)cerrarChat()}
+   const chatVisible=!!yo||enGracia()
+   if(abrirChat.hidden===chatVisible){abrirChat.hidden=!chatVisible;if(!chatVisible)cerrarChat()}
    const k=1-Math.exp(-dt*10),fino=1-Math.exp(-dt*22),ya=performance.now()/1000
    // El reloj avanza con los cuadros, no con el instante en que corre este código.
    tiempo+=dt;tiempo=Math.abs(ya-tiempo)>.25?ya:tiempo+(ya-tiempo)*.04

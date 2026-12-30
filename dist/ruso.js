@@ -1,5 +1,12 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "Conectando…":"Подключение…",
+ "Fuera de línea":"Не в сети",
+ "Jugadores en la ciudad":"Игроки в городе",
+ "Desconectarse":"Отключиться",
+ "Conectarse":"Подключиться",
+ "{nombre} entró en la ciudad":"{nombre} появился в городе",
+ "El servidor cerró tu conexión por mandar demasiados mensajes":"Сервер закрыл соединение: слишком много сообщений",
 "Pavlodar":"Павлодар",
 "Pavlodar / Kazajistán":"Павлодар / Казахстан",
 "Explora Pavlodar en 3D a pie, en carro o en moto y trabaja en taxi o domicilios. Gratis, desde el navegador y sin instalar nada.":"Исследуй Павлодар в 3D пешком, на машине или мотоцикле, работай в такси и доставке. Бесплатно, прямо в браузере, без установки.",

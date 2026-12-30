@@ -1,5 +1,12 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "Conectando…":"Қосылуда…",
+ "Fuera de línea":"Желіде жоқ",
+ "Jugadores en la ciudad":"Қаладағы ойыншылар",
+ "Desconectarse":"Ажырату",
+ "Conectarse":"Қосылу",
+ "{nombre} entró en la ciudad":"{nombre} қалаға кірді",
+ "El servidor cerró tu conexión por mandar demasiados mensajes":"Сервер қосылымды жапты: хабарламалар тым көп",
   "Bogotown · Recorrido 3D por Bogotá": "Bogotown · Богота бойынша 3D саяхат",
   "Ocultar controles": "Басқаруды жасыру",
   "Vista limpia": "Таза көрініс",
