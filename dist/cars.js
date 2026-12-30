@@ -1823,6 +1823,7 @@ export function revestirAuto(q,clave,color,num,taxi=false,publico=false){
  if(esModeloErtis(clave)){
   const ok=revestirAuto(q,'logan2',color,num,false,publico)
   if(!ok)return false
+  q.pokrytie='glynec'
   aplicarErtis(q,clave)
   return true
  }

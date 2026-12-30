@@ -64,7 +64,7 @@ export function migrarAvtopark(estado,{leer,guardar}){
   zanyato.delete(a.id)
   if(r.tipo==='zamena'){
    const f=r.ficha
-   const novaya=normalizarAutoGuardado({id:f.id,nombre:f.nombre,motor:f.motor,color:a.color??f.color,placa:a.placa,velocidadMaxKmh:f.velocidadMaxKmh,rendimiento:f.rendimiento,base:f.base,compradoEn:a.compradoEn})
+   const novaya=normalizarAutoGuardado({id:f.id,nombre:f.nombre,motor:f.motor,color:a.color??f.color,placa:a.placa,velocidadMaxKmh:f.velocidadMaxKmh,rendimiento:f.rendimiento,base:f.base,compradoEn:a.compradoEn,pokrytie:a.pokrytie})
    if(novaya){
     itog.push(novaya)
     zanyato.add(novaya.id)

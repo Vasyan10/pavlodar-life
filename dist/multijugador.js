@@ -26,6 +26,7 @@ import {doble,glifo,segun} from './leyendas.js'
 import {esPavlodar} from './pavlodarMundo.js'
 import {crearVoz,TECLA_VOZ} from './voz.js'
 import {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas,autoConexionPermitida,servidoresDisponibles} from './redConfig.js'
+import {primenitPokrytie,pokrytieIzVe,dobavitPokrytieVe} from './kraskaAvto.js'
 export {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas}
 
 const opciones=new URLSearchParams(globalThis.location?.search||'')
@@ -499,7 +500,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(c.tm)return 'c/dual/c8102e/TM 001/0'
   if(c.ride)return 'm/'+(c.spec??c.id??3)
   if(c.personalId===AUTO_DUENO.id)return claveVehiculoDueno()
-  if(c.ertisId)return 'c/'+c.ertisId+'/'+(c.pintura?.color?.getHexString?.()||'d8d8d5')+'/'+(c.num||'')+'/'+(c.taxi?1:0)
+  if(c.ertisId)return dobavitPokrytieVe('c/'+c.ertisId+'/'+(c.pintura?.color?.getHexString?.()||'d8d8d5')+'/'+(c.num||'')+'/'+(c.taxi?1:0),c.pokrytie)
   const color=(c.pintura?.color?.getHex()??0xd8d8d5).toString(16)
   return c.sport?'s/'+color:'c/'+(c.real||'logan2')+'/'+color+'/'+(c.num||'BOG 093')+'/'+(c.taxi?1:0)
  }
@@ -736,6 +737,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  }
  function montar(ve){
   const [clase,a,b,placa,taxi]=ve.split('/')
+  const pokrytieVe=pokrytieIzVe(ve)
   if(clase==='m'){
    const q=monturaAjena(Number(a)|0)
    return q&&{obj:q.obj,montura:q,contorno:MOTO_CHOQUE,mover(x,z,g,n){q.nivel=n;Object.assign(q,{x,z,a:g});pose(q)},soltar(){quitarMonturaAjena(q)}}
@@ -747,8 +749,10 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   const esGrandeur=clase==='c'&&a===AUTO_DUENO.id
   const modeloReal=esGrandeur?AUTO_DUENO.base:a
   const num=esPlacaKz(placa)||/^[A-Z]{2,3} \d{3}$/.test(placa)?placa:'BOG 093'
-  if(clase==='s'||!revestirAuto(q,modeloReal,tinte,num,taxi==='1'))revestirAuto(q,'logan2',tinte,num)
+  q.pokrytie=pokrytieVe
+    if(clase==='s'||!revestirAuto(q,modeloReal,tinte,num,taxi==='1'))revestirAuto(q,'logan2',tinte,num)
   else if(esGrandeur)decorarGrandeur(q,true)
+  primenitPokrytie(q,pokrytieVe)
   return {obj:q.obj,auto:q,contorno:q.contorno,provisional:clase==='s',mover(x,z,g,n){q.nivel=n;ubicarAuto(q,x,z,g)},soltar(){q.obj.visible=false;q.x=q.z=1e5;libres.push(q)}}
  }
  function vehiculoDe(o){

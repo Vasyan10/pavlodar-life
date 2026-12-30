@@ -127,6 +127,15 @@ def main():
             elif os.path.isfile(dest_traffic):
                 # Сломанный traffic.glb убран из источника: удаляем ранее импортированный.
                 os.remove(dest_traffic)
+        # Заглушка из имени папки («23-tucson») или пустое имя в spec.json не должно
+        # затирать уже импортированные настоящие метаданные при повторном импорте.
+        prev = existing.get(idc) or {}
+        prev_nombre = prev.get('nombre') if isinstance(prev.get('nombre'), str) else ''
+        if (not nombre or re.match(r'^\d{1,2}-', nombre)) and prev_nombre and not re.match(r'^\d{1,2}-', prev_nombre):
+            for k in ('nombre', 'anio', 'autor', 'fuente'):
+                if k in prev and k not in entry:
+                    entry[k] = prev[k]
+            entry['nombre'] = prev_nombre
         existing[idc] = entry
         imported.append((idc, nombre or name, os.path.getsize(car), os.path.getsize(traffic) if os.path.isfile(traffic) else 0))
 

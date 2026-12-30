@@ -109,6 +109,7 @@ import {calentarFuentes} from './fuentes.js'
 import {bebes} from './bebes.js'
 import {vendedores} from './vendedores.js'
 import {calleViva} from './calleViva.js'
+import {primenitPokrytie,pokrytieIzVe} from './kraskaAvto.js'
 const opciones=new URLSearchParams(location.search)
 if(esPavlodar){
  document.title='Pavlodar Life · '+tr('Mapa de Pavlodar')
@@ -728,6 +729,7 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
   q.deGaraje=false;q.personalId=null;q.rendimiento=esGr?AUTO_DUENO.rendimiento:rendimientoPersonal(auto.pid,auto.ve)
   q.salud=100;q.desplazado=false;q.tomado=false;q.apoyo=0;q.vuelco=null;q.bahia=false;q.inclinacionVial=undefined;q.contacto=0
   decorarGrandeur(q,esGr)
+  q.pokrytie=pokrytieIzVe(auto.ve);primenitPokrytie(q)
   q.nivel=auto.n||0;ubicarAuto(q,auto.x,auto.z,auto.a);q.obj.visible=true
   p.seat=q;p.x=q.x;p.z=q.z;p.a=q.a;p.v=0;p.steer=0;p.aim=0;p.pitch=0;piso.instalar?.(false,q.nivel||0)
   ultimoAuto=q;ruidos.puerta(q,true);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()

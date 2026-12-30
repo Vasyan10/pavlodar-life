@@ -208,6 +208,7 @@ export function normalizarAutoGuardado(raw){
   base,
   usado:!!(cat?.usado??raw.usado),
   compradoEn:raw.compradoEn||null,
+  pokrytie:raw.pokrytie==='mat'?'mat':'glynec',
  }
 }
 

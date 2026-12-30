@@ -10,6 +10,7 @@ import {telefono,tactil} from './telefono.js'
 import {AUTO_DUENO,esApodoDueno,ordenarParkovki,elegirLugarParkovka,normalizarAutoGuardado,generarPlacaKz} from './garajeConfig.js'
 import {migrarAvtopark as migrarAvtoparkBase} from './avtoparkMigracion.js'
 import {PARKOVKI_PAVLODAR} from './parkovkiDatos.js'
+import {primenitPokrytie} from './kraskaAvto.js'
 
 const CLAVE_GARAJE='garaje'
 export const LIMITE_AUTOS_GARAGE=5
@@ -290,6 +291,8 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
 
   q.deGaraje=true
   q.personalId=auto.id
+  q.pokrytie=auto.pokrytie==='mat'?'mat':'glynec'
+  primenitPokrytie(q)
   q.rendimiento=auto.rendimiento||null
   q.salud=100;q.desplazado=false;q.tomado=false;q.apoyo=0;q.vuelco=null;q.bahia=false;q.inclinacionVial=undefined;q.contacto=0
   decorarGrandeur(q,auto.id===AUTO_DUENO.id)
@@ -328,6 +331,8 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   }
   q.deGaraje=true
   q.personalId=auto.id
+  q.pokrytie=auto.pokrytie==='mat'?'mat':'glynec'
+  primenitPokrytie(q)
   q.rendimiento=auto.rendimiento||null
   q.salud=100;q.desplazado=false;q.tomado=false;q.apoyo=0;q.vuelco=null;q.bahia=false;q.inclinacionVial=undefined;q.contacto=0
   decorarGrandeur(q,false)
@@ -346,7 +351,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   if(!spec||!spec.id||spec.id===AUTO_DUENO.id)return {ok:false,motivo:'invalido'}
   if(tieneAuto(spec.id))return {ok:false,motivo:'ya_tiene'}
   const placa=generarPlacaKz(apodoActual()+':'+spec.id)
-  const entrada=normalizarAutoGuardado({...spec,placa,compradoEn:new Date().toISOString()})
+  const entrada=normalizarAutoGuardado({...spec,placa,compradoEn:new Date().toISOString(),pokrytie:spec.pokrytie==='mat'?'mat':'glynec'})
   if(!entrada)return {ok:false,motivo:'invalido'}
   const q=entrega?entregarAutoEn(entrada,entrega):null
   if(entrega&&!q)return {ok:false,motivo:'sin_cupo'}
