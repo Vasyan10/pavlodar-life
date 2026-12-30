@@ -80,6 +80,7 @@ import {ropa} from './ropa.js'
 import {casas,llegadaCasa,puertaVisita} from './casas.js'
 import {salud} from './salud.js'
 import {multijugador} from './multijugador.js'
+import {garaje} from './garaje.js'
 import {enemigos} from './enemigos.js'
 import {sonidos} from './sonidos.js'
 import {tableroTM} from './tableroBus.js'
@@ -674,6 +675,17 @@ centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parque
 }})
 const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
+const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:stop,activo:esPavlodar,soltarAuto:q=>{
+ if(ultimoAuto===q)ultimoAuto=null
+ if(p.seat===q){
+  p.v=0;p.steer=0;p.aim=0;p.seat=null
+  let bx=q.x-1.8*cos(q.a),bz=q.z-1.8*sin(q.a)
+  if(blocked(bx,bz,.31,null,true,q.nivel||0)){bx=q.x+1.8*cos(q.a);bz=q.z+1.8*sin(q.a)}
+  if(blocked(bx,bz,.31,null,true,q.nivel||0)){bx=q.x;bz=q.z}
+  p.x=bx;p.z=bz;piso.bajar(q);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
+ }
+}})
+
 const mecanica=taller({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),auto:()=>ultimoAuto,reparar:c=>desgasteAutos.reparar(c),ley,alPagar:()=>ruidos.compra()})
 let ultimoAuto=null
 // Con una misión o un turno en marcha el mapa solo muestra lo de ese encargo.
@@ -705,7 +717,8 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
  try{
  await Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)])
  await traerAvioneta(x,z)
- if(reinicio){camello.fallar();escuela.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
+ if(reinicio){garajeJuego.limpiar();camello.fallar();escuela.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
+
  let encontrado=false
  const libreLlegada=(X,Z)=>{
   // Se llega a pie: el andén del tablero también sirve.
@@ -1111,7 +1124,7 @@ function updateUI(){
  botonPito.hidden=!on||!!p.seat.avion
  botonPito.textContent=p.seat?.tipo==='bike'||p.seat?.tipo==='ebike'?tr('Timbre'):p.seat?.real==='ambulancia'?tr('Sirena'):tr('Pito')
  const espacio=tr('Espacio'),camara=tr('Cámara')
- const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span><kbd>${espacio}</kbd><span>${tr('Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
+ const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span><kbd>${espacio}</kbd><span>${tr(esPavlodar?'Freno de mano':'Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
  // Cada glifo viaja con su texto; «menos» es lo que se quita primero si no cabe.
  const punta=(boton,texto,menos)=>'<span class="par'+(menos?' menos':'')+'">'+boton.split(' ').map(glifo).join('')+texto+'</span>'
  const teclas=p.seat?.avion?`<kbd>W S</kbd><span>${tr('Potencia')}</span><kbd>A D</kbd><span>${tr('Timón')}</span><kbd>↓ ↑</kbd><span>${tr('Subir y bajar la nariz')}</span><kbd>← →</kbd><span>${tr('Alabeo')}</span><kbd>${espacio}</kbd><span>${tr('Frenos')}</span><kbd>C</kbd><span>${camara}</span>`:controles+(on&&raton?.activa?'<kbd>Esc</kbd>'+tr('Pausa'):`<kbd>${tr('Clic')}</kbd>`+tr(on?'Mirar':'Atacar'))
@@ -1178,6 +1191,14 @@ pad.onpointerdown=e=>{zonaPad=null;stick=e.pointerId;seguirDedo(pad,stick,pad.on
 pad.onpointermove=stickMove
 // Si otro dedo ya tomó la palanca, soltar el primero no la frena.
 pad.onlostpointercapture=e=>{if(e.pointerId!==stick)return;right=fwd=0;stick=null;$('#stick').style.transform='none'}
+// Ручник на сенсорном экране: та же клавиша Space, что и на клавиатуре.
+const botonMano=$('#hand')
+if(botonMano){
+ botonMano.hidden=!esPavlodar
+ if(esPavlodar)botonMano.textContent=tr('Freno de mano')
+ botonMano.onpointerdown=e=>{seguirDedo(botonMano,e.pointerId,botonMano.onlostpointercapture);keys.Space=true;botonMano.classList.add('held')}
+ botonMano.onlostpointercapture=()=>{keys.Space=false;botonMano.classList.remove('held')}
+}
 for(let [id,code] of [['go','KeyW'],['back','KeyS']]){
  let b=$('#'+id);b.onpointerdown=e=>{seguirDedo(b,e.pointerId,b.onlostpointercapture);keys[code]=true;b.classList.add('held')}
  b.onlostpointercapture=()=>{keys[code]=false;b.classList.remove('held')}
