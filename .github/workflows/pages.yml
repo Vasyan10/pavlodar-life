@@ -28,6 +28,7 @@ jobs:
           node source/prueba_hora_kazajstan.mjs
           node source/prueba_pavlodar_direcciones.mjs
           node source/prueba_pavlodar_monturas.mjs
+          node source/prueba_pavlodar_anchura.mjs
           node source/prueba_pavlodar_arcos.mjs
           node source/prueba_pavlodar_senales.mjs
           node source/prueba_pavlodar_direccion.mjs
