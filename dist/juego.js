@@ -803,6 +803,8 @@ function comer(puesto){
  jugadorSalud.curar(c.vida);ruidos.compra()
  say(tr('Compraste {comida} · +{vida} de vida',{comida:tr(c.nombre),vida:c.vida}));return true
 }
+// Районы, п. 1: навесы на 5 выбранных АЗС и продавцы еды в 5 магазинах.
+if(esPavlodar)import('./rayonyTochki.js').then(m=>m.rayonyTochki({gente,arsenal,say,zdorovie:jugadorSalud,pokupka:()=>ruidos.compra()})).catch(e=>console.warn('rayonyTochki',e))
 const tienda=armeria({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),alComprar:()=>ruidos.compra()})
 const jugador=accion({T,scene,camera,p,contacto,altura,bloqueo:blocked,piso,say,sonido:(i,id)=>id?ruidos.disparo(id):i===-1?ruidos.vacio():ruidos.gesto(i),
  habilitado:()=>!paused&&!viajando&&!hogar.ocupado&&!escuela.ocupado&&!clean&&!jugadorSalud.muerto&&cargaInicial.hidden&&!document.hidden,
