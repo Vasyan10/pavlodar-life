@@ -14,6 +14,7 @@ function nueva({licencia=true,taxi=0}={}){
  const camello={totales:{taxi}}
  let выдано=0
  const ctx=vm.createContext({
+  puedeTrabajarConLicencia:()=>true,avisoLicenciaTrabajo:()=>'',salirOficinaTrabajo:()=>true,textoLicenciaTrabajo:s=>s,
   umbralTrabajoAbierto:abierto,PEDIDOS_TAXI_GRUZ:20,pedidosTaxi:()=>camello.totales.taxi,
   prueba:false,pruebaSalto:false,tieneLicencia:()=>licencia,
   turno:false,decir:null,tr:s=>s,say(){},cerrar(){},ocupado:()=>false,camello,

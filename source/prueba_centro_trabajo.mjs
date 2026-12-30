@@ -1,3 +1,5 @@
+import * as licenciasPrueba from './licencias_trabajo_prueba.mjs'
+licenciasPrueba.concederLicenciasPrueba()
 // Centro de empleo y turnos de taxi en Pavlodar: ubicación, catálogo, traducciones y contrato del ciclo.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'

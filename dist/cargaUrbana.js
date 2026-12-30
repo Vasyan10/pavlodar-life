@@ -9,6 +9,7 @@ import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {doble,glifo} from './leyendas.js'
 import {umbralTrabajoAbierto} from './umbralesTrabajo.js'
+import {puedeTrabajarConLicencia,avisoLicenciaTrabajo,estadoLicenciaTrabajoTexto,finLicenciaTrabajo,textoLicenciaTrabajo,pintarBloqueLicenciaTrabajo,posicionDespachadorTrabajo,salirOficinaTrabajo} from './licenciasTrabajo.js'
 
 export const PLATAFORMA_GRUZ={
  id:'gruzPloshadka',
@@ -205,7 +206,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  const guardar=()=>guardarPartida('carga',JSON.stringify(totales))
 
  const estilo=document.createElement('style')
- estilo.textContent='#cargaPanel{left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,92vw);pointer-events:auto;background:#0c171cf2;border:1px solid #e0a03080;border-radius:18px;padding:15px 17px;box-shadow:0 12px 38px #000a;font-size:14px;line-height:1.4;z-index:12;color:#fff}'
+ estilo.textContent='#cargaPanel{max-height:82vh;overflow:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,92vw);pointer-events:auto;background:#0c171cf2;border:1px solid #e0a03080;border-radius:18px;padding:15px 17px;box-shadow:0 12px 38px #000a;font-size:14px;line-height:1.4;z-index:12;color:#fff}'
   +'#cargaPanel header{display:flex;justify-content:space-between;align-items:center;gap:10px}'
   +'#cargaPanel h3{margin:0;font-size:18px;color:#ffd089}'
   +'#cargaPanel p{margin:8px 0}'
@@ -232,9 +233,8 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   nombre:'Диспетчер',
   modelo:0,
   persona:'oficina05',
-  x:PLATAFORMA_GRUZ.x+4,
-  z:PLATAFORMA_GRUZ.z,
   a:PLATAFORMA_GRUZ.a,
+  ...posicionDespachadorTrabajo('carga',{x:PLATAFORMA_GRUZ.x+4,z:PLATAFORMA_GRUZ.z}),
   color:0xe0a030,
   etiqueta:PLATAFORMA_GRUZ.nombre+', '+PLATAFORMA_GRUZ.direccion,
   alHablar(){abrir()}
@@ -256,6 +256,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  }
 
  function elegirPedido(){
+  if(!puedeTrabajarConLicencia('carga')){terminar(finLicenciaTrabajo());return}
   const x=camion?.x??p.x, z=camion?.z??p.z
   const pedido=elegirPedidoGruz(PUNTOS_GRUZ,x,z,historial)
   if(!pedido){
@@ -296,11 +297,13 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  function арендовать(){
   if(turno){say(tr('Ya estás en un turno de carga urbana'));cerrar();return}
   if(!tieneLicencia()){say(tr('Para carga urbana se requiere licencia de conducir'));cerrar();return}
+  if(!puedeTrabajarConLicencia('carga')){say(avisoLicenciaTrabajo('carga'));return}
   if(!puertaAbierta()){
    say(tr('La carga urbana se abre después de {n} pedidos de taxi. Ahora: {m}',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()}))
    cerrar();return
   }
   if(ocupado()||camello?.activo){say(tr('Termina primero el trabajo actual'));cerrar();return}
+  if(!salirOficinaTrabajo()){say(textoLicenciaTrabajo('salida'));return}
   const nivel=NIVEL_CAMION[0]
   const q=parqueo.prestar({modelo:nivel.modelo,color:0xd97706,placa:'KZ 153 GR'})
   if(!q){
@@ -346,6 +349,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    +'<p>'+estado+'</p>'
    +'<p>'+tr('Viajes completados: {n}',{n:totales.entregas})+'</p>'
    +accion
+  pintarBloqueLicenciaTrabajo(caja,'carga',{jugador:p,say})
   caja.querySelector('.salir').onclick=cerrar
   const rent=caja.querySelector('[data-rent]')
   if(rent)rent.onclick=арендовать
@@ -397,6 +401,8 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   const dist=meta?Math.round(Math.hypot(meta.x-p.x,meta.z-p.z))+' м':''
   hudTurno.innerHTML='<b>'+tr('Carga urbana')+'</b><div>'+obj+'</div><div>'+dist+' · '+pesos(turnoPago)+' · '+tr('viajes: {n}',{n:totales.entregas})+'</div>'
    +(pedidoFijo?'<div>'+tr('Pedido: {km} km por carretera · {plata} después del alquiler',{km:(pedidoFijo.ruta/1000).toFixed(1),plata:pesos(pedidoFijo.bruta-Math.round(pedidoFijo.bruta*arriendo))})+'</div>':'')
+   +'<div>'+estadoLicenciaTrabajoTexto('carga')+'</div>'
+   +(puedeTrabajarConLicencia('carga')?'':'<div>'+textoLicenciaTrabajo('terminar')+'</div>')
    +'<button data-fin="1">'+tr('Terminar turno')+'</button>'
   hudTurno.querySelector('[data-fin]').onclick=e=>{e.stopPropagation();terminar()}
  }
