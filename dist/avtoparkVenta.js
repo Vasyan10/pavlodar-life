@@ -17,7 +17,9 @@ export function modeloListo(id){
 
 export function fichaAvtopark(a){
  const m=AVTOPARK_MODELOS[a.id]||{}
- const nombreBase=typeof m.nombre === 'string' && m.nombre.trim() ? m.nombre.trim() : a.nombre
+ const nombreSpec=typeof m.nombre === 'string' ? m.nombre.trim() : ''
+ // Имя вида «04-granta» — заглушка из имени папки, берём название из каталога.
+ const nombreBase=nombreSpec && !/^\d{1,2}-/.test(nombreSpec) ? nombreSpec : a.nombre
  const anio=Number.isInteger(m.anio) ? m.anio : a.anio
  const nombre=/\b(19|20)\d{2}\b/.test(nombreBase) ? nombreBase : nombreBase+' '+anio
  return {
@@ -59,12 +61,11 @@ export function clasesConЗаменой(){
  return s
 }
 
-// Старые 6 снимаются, когда в их классе есть готовая новая машина. ERTIS — с первой партией.
+// 31.12 01:03 владелец: снять с продажи и с площадки все ERTIS и все 6 старых сразу,
+// как только в продаже есть хотя бы одна новая машина автопарка.
 export function antiguoSnyat(id){
  if(!hayPrimeraPartiya())return false
- if(ERTIS_EN_VENTA.includes(id))return true
- if(ANTIGUOS_6.includes(id))return clasesConЗаменой().has(CLASE_ANTIGUOS[id])
- return false
+ return ERTIS_EN_VENTA.includes(id)||ANTIGUOS_6.includes(id)
 }
 
 const PUESTOS_NOVYH=[
@@ -74,20 +75,32 @@ const PUESTOS_NOVYH=[
  {x:39022.0,z:37345.5,heading:-1.57},
 ]
 
-// До 4 выставочных новых машин: по одной из разных готовых классов, затем добор по цене.
+// Площадка: новые машины занимают места старых (западный ряд, 6 мест) и места ERTIS (восточный ряд, 4 места).
+const PUESTOS_ZAPAD=[
+ {x:39010.45,z:37327.71,heading:1.5388},
+ {x:39010.57,z:37331.21,heading:1.5388},
+ {x:39010.68,z:37334.70,heading:1.5388},
+ {x:39010.79,z:37338.20,heading:1.5388},
+ {x:39010.90,z:37341.70,heading:1.5388},
+ {x:39010.95,z:37345.16,heading:1.5388},
+]
+const PUESTOS_PLOSHCHADKI=[...PUESTOS_ZAPAD,...PUESTOS_NOVYH]
+
+// Выставочные новые: сначала по одной из разных готовых классов (дешёвые классы видны), затем добор по цене.
 export function vystavkaNovyh(){
  const listos=[...avtoparkListos()].sort((a,b)=>a.precio-b.precio)
  const elegidos=[]
  for(const c of CLASES_AVTOPARK){
   const enClase=listos.filter(f=>f.clase===c.id)
-  if(enClase.length)elegidos.push(enClase[Math.floor((enClase.length-1)/2)])
-  if(elegidos.length===4)break
+  if(enClase.length)elegidos.push(enClase[0])
+  if(elegidos.length===PUESTOS_PLOSHCHADKI.length)break
  }
  for(const f of listos){
-  if(elegidos.length===4)break
+  if(elegidos.length===PUESTOS_PLOSHCHADKI.length)break
   if(!elegidos.includes(f))elegidos.push(f)
  }
- return elegidos.map((f,i)=>({...f,puesto:PUESTOS_NOVYH[i]}))
+ elegidos.sort((a,b)=>a.precio-b.precio)
+ return elegidos.map((f,i)=>({...f,puesto:PUESTOS_PLOSHCHADKI[i]}))
 }
 
 export function salonActual(base){
@@ -110,12 +123,9 @@ export function zamenaDlya(id,precioViejo,yaEst){
  const clase=CLASE_ANTIGUOS[id]
  if(!clase||!antiguoSnyat(id))return null
  const candidatos=avtoparkListos().filter(f=>f.clase===clase&&!yaEst.has(f.id))
- if(!candidatos.length){
-  const hayClase=avtoparkListos().some(f=>f.clase===clase)
-  // Класс ещё без замены: старая машина остаётся, если её сняли только вместе с ERTIS? ERTIS снимается сразу.
-  // Если в классе есть готовые, но все уже есть у игрока — возврат. Если готовых нет — возврат (для ERTIS).
-  if(ERTIS_EN_VENTA.includes(id)||hayClase)return {tipo:'vozvrat',suma:precioViejo}
-  return null
+  if(!candidatos.length){
+  // Нет новой машины того же класса (или все уже есть у игрока): возврат цены один раз.
+  return {tipo:'vozvrat',suma:precioViejo}
  }
  let mejor=candidatos[0]
  for(const f of candidatos){

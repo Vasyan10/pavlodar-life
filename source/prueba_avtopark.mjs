@@ -58,15 +58,15 @@ async function escenario(modelos){
  const ids=gc.AUTOS_SALON.map(a=>a.id)
  assert.ok(!ids.some(id=>id.startsWith('dealer_ertis')),'ERTIS сняты с первой партией')
  assert.ok(!ids.includes('dealer_camry_25')&&!ids.includes('dealer_camry_35'),'Camry сняты: бизнес заменён')
- assert.ok(ids.includes('dealer_cobalt_15')&&ids.includes('dealer_used_nexia_15')&&ids.includes('dealer_sonata_20'),'остальные старые остаются')
+ assert.ok(!ids.some(id=>id.startsWith('dealer_')),'все 6 старых сняты вместе с ERTIS (владелец 01:03)')
  assert.equal(ids.filter(id=>id.startsWith('avto-')).length,3)
- assert.ok(gc.AUTOS_SALON.filter(a=>a.puesto).length<=4)
+ assert.ok(gc.AUTOS_SALON.filter(a=>a.puesto).length<=10)
  assert.equal(gc.buscarAutoCatalogo('avto-33').nombre,'lexus-gs350 2013')
  assert.ok(gc.enVenta('avto-31')&&!gc.enVenta('dealer_ertis_16_aqsu'))
  const owned=new Set()
  assert.equal(venta.zamenaDlya('dealer_ertis_17_sunkar',15000000,owned).ficha.id,'avto-33')
  assert.equal(venta.zamenaDlya('dealer_ertis_16_aqsu',450000,owned).tipo,'vozvrat')
- assert.equal(venta.zamenaDlya('dealer_cobalt_15',2450000,owned),null)
+ assert.equal(venta.zamenaDlya('dealer_cobalt_15',2450000,owned).tipo,'vozvrat','нет новой машины класса норм: возврат')
  assert.equal(venta.zamenaDlya('dealer_camry_35',8250000,new Set(['avto-31','avto-33','avto-40'])).tipo,'vozvrat')
 }
 
@@ -101,16 +101,16 @@ async function escenario(modelos){
  const st=JSON.parse(raw)
  console.log('после миграции',raw)
  const ids=st.autos.map(a=>a.id).sort()
- assert.deepEqual(ids,['avto-31','avto-33','dealer_cobalt_15'])
+ assert.deepEqual(ids,['avto-31','avto-33'])
  assert.equal(st.autos.find(a=>a.id==='avto-33').placa,'111 AAA 14','номер сохраняется')
- assert.equal(st.vozvrat,450000,'возврат Aqsu')
+ assert.equal(st.vozvrat,450000+2450000,'возврат Aqsu и Cobalt')
  assert.ok(st.respaldoAvtopark&&st.respaldoAvtopark.includes('dealer_ertis_17_sunkar'),'резервная копия')
  assert.equal(st.pribory['avto-33'].km,12,'пробег перенесён')
  // повторная миграция ничего не меняет
  const estado2={...st,autos:st.autos}
  assert.equal(migrarAvtopark(estado2,io),false)
- assert.equal(JSON.parse(raw).autos.length,3)
- assert.equal(JSON.parse(raw).vozvrat,450000,'возврат не дублируется')
+ assert.equal(JSON.parse(raw).autos.length,2)
+ assert.equal(JSON.parse(raw).vozvrat,450000+2450000,'возврат не дублируется')
 }
 
 // Сервер: reembolso

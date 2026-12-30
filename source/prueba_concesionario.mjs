@@ -11,7 +11,8 @@ import {AUTOS_SALON,AUTO_DUENO,buscarAutoCatalogo,rendimientoPersonal,generarPla
  else{
   assert.ok(!AUTOS_SALON.some(a=>a.id.startsWith('dealer_ertis')),'ERTIS сняты с продажи после первой партии автопарка')
   for(const a of AUTOS_SALON)assert.ok(!antiguoSnyat(a.id),'снятая машина не продаётся: '+a.id)
-  assert.ok(AUTOS_SALON.filter(a=>a.puesto).length<=4,'не больше 4 новых выставочных')
+  assert.ok(AUTOS_SALON.filter(a=>a.puesto).length<=10,'не больше 10 выставочных мест (6 старых + 4 ERTIS)')
+  assert.ok(!AUTOS_SALON.some(a=>a.id.startsWith('dealer_')),'все старые и ERTIS сняты с продажи')
  }
 }
 assert.ok(!AUTOS_SALON.some(a=>a.id===AUTO_DUENO.id||/grandeur/i.test(a.nombre)),'Grandeur не продаётся')
@@ -33,7 +34,7 @@ for(const [id,[precio,kmh]] of Object.entries(esperados)){
  assert.ok(Array.isArray(a.rendimiento)&&a.rendimiento[0]>0,'rendimiento у '+id)
  assert.deepEqual(rendimientoPersonal(id,'c/'+a.base+'/ffffff/'+a.placaSalon+'/0'),a.rendimiento)
 }
-const usada=AUTOS_SALON.find(a=>a.usado)
+const usada=buscarAutoCatalogo('dealer_used_nexia_15')
 assert.ok(usada&&usada.precio===250000&&usada.velocidadMaxKmh<=150,'подержанная за 250 000 ₸ и <= 150 км/ч')
 assert.ok(esPlacaKz(generarPlacaKz('tester:dealer_used_nexia_15')),'генератор номеров KZ')
 
