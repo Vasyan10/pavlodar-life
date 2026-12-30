@@ -11,6 +11,7 @@ import {adaptarMisiones} from './pavlodarJugable.js'
 //  seguir   seguir a un carro del tráfico sin perderlo ni pegarse
 // Opciones: limite (total), sinChoques y domicilio (paga según el carro).
 import {puntoMini} from './personajes.js'
+import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {traffic} from './cars.js'
 import {tr,habla} from './idioma.js'
@@ -84,17 +85,17 @@ const MORADO=0xb05cff,DESTINO=0x64f5e0
 
 export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
  let guardado={}
- try{guardado=JSON.parse(localStorage.getItem(CLAVE))||{}}catch{}
+ try{guardado=JSON.parse(leerPartida('misiones'))||{}}catch{}
  let hechas=new Set((Array.isArray(guardado.hechas)?guardado.hechas:[]).filter(id=>MISIONES.some(m=>m.id===id)))
  if(hechas.size>=MISIONES.length)hechas.clear()
  let actual=null,paso=0,reloj=0,total=0,aviso=false,charla=null,pendientes=null,seguido=null,lejos=0
  // Cuántas veces se empezó, se terminó y se dejó cada misión en este navegador (para pruebas con gente).
  let embudo={}
- try{embudo=JSON.parse(localStorage.getItem(EMBUDO))||{}}catch{}
+ try{embudo=JSON.parse(leerPartida('embudo'))||{}}catch{}
  function anotar(id,campo){
   const e=embudo[id]||(embudo[id]={inicios:0,logros:0,fallos:0})
   e[campo]++
-  try{localStorage.setItem(EMBUDO,JSON.stringify(embudo))}catch{}
+  guardarPartida('embudo',JSON.stringify(embudo))
  }
  const api={sucio:true}
 
@@ -152,7 +153,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
  const flecha=new T.Mesh(new T.ConeGeometry(.7,1.4,4),new T.MeshBasicMaterial({color:0xff4d3d,fog:false}))
  flecha.rotation.x=Math.PI;flecha.visible=false;scene.add(flecha)
 
- function guardar(){try{localStorage.setItem(CLAVE,JSON.stringify({hechas:[...hechas]}))}catch{}}
+ function guardar(){guardarPartida('misiones',JSON.stringify({hechas:[...hechas]}))}
  const lugar=k=>typeof k==='string'?LUGARES[k]:k
  // Lugares activos del paso (para marcadores, minimapa y mapa grande)
  function destinos(){
