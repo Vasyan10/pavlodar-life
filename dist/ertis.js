@@ -2,6 +2,7 @@
 // Грузит GLB по требованию с кешированием прототипа; поддерживает детальные и облегчённые (traffic) версии.
 // Координаты исходника: +Z вперёд, +Y вверх, ноль на земле; обёртка разворачивает на Math.PI под систему игры (-Z вперёд).
 import {T} from './render.js'
+import {AVTOPARK_MODELOS} from './avtoparkModelos.js'
 
 const BASE_URL='./modelos/ertis/'
 
@@ -41,19 +42,75 @@ const MODELOS_PROPIOS=new Map([
  })],
 ])
 
+// Автопарк: модели avtoNN (N = 01..50, без 32) из dist/avtoparkModelos.js. Ключ загрузчика — spec.modelo каталога.
+const MODELOS_AVTOPARK=new Map()
+for(const [idCatalogo,m] of Object.entries(AVTOPARK_MODELOS||{})){
+ if(!m||typeof m.modelo!=='string'||!m.archivo)continue
+ if(m.modelo==='grandeur2017'||MODELOS_PROPIOS.has(m.modelo))continue
+ MODELOS_AVTOPARK.set(m.modelo,Object.freeze({
+  id:m.modelo,
+  idCatalogo,
+  nombre:m.nombre||idCatalogo,
+  clase:m.clase||'',
+  url:m.archivo,
+  // Без traffic.glb машина продаётся, но в трафик не идёт: тяжёлую car.glb туда не подставляем.
+  urlTrafico:typeof m.archivoTrafico==='string'&&m.archivoTrafico&&m.archivoTrafico!==m.archivo?m.archivoTrafico:null,
+  radioRueda:Number(m.radioRueda)>0?Number(m.radioRueda):0.34,
+  largo:Number(m.largo)>0?Number(m.largo):4.6,
+  ancho:Number(m.ancho)>0?Number(m.ancho):1.9,
+  alto:Number(m.alto)>0?Number(m.alto):1.5,
+  volteado:!!m.volteado,
+  gta:m.gta!==false,
+ }))
+}
+
 export function esModeloErtis(id){
- return typeof id==='string'&&(ERTIS_POR_ID.has(id)||MODELOS_PROPIOS.has(id))
+ return typeof id==='string'&&(ERTIS_POR_ID.has(id)||MODELOS_PROPIOS.has(id)||MODELOS_AVTOPARK.has(id))
 }
 
 export function obtenerSpecErtis(id){
- return ERTIS_POR_ID.get(id)||MODELOS_PROPIOS.get(id)||null
+ return ERTIS_POR_ID.get(id)||MODELOS_PROPIOS.get(id)||MODELOS_AVTOPARK.get(id)||null
+}
+
+export function modelosAvtopark(){
+ return [...MODELOS_AVTOPARK.keys()]
+}
+
+// Машины автопарка, у которых есть traffic.glb: только их можно ставить в трафик.
+export function modelosAvtoparkTrafico(){
+ return [...MODELOS_AVTOPARK.values()].filter(m=>m.urlTrafico).map(m=>m.id)
+}
+
+export function hayTraficoAvtopark(id){
+ const m=MODELOS_AVTOPARK.get(id)
+ return !!(m&&m.urlTrafico)
 }
 
 export function urlModeloErtis(id,{trafico=false}={}){
  const spec=obtenerSpecErtis(id)
  if(!spec)return ''
- if(spec.url)return spec.url
+ if(spec.url){
+  if(trafico&&MODELOS_AVTOPARK.has(id)&&!spec.urlTrafico)return ''
+  return trafico&&spec.urlTrafico?spec.urlTrafico:spec.url
+ }
  return BASE_URL+(trafico?spec.archivoTrafico:spec.archivo)
+}
+
+
+// Материалы конвертированных GTA V моделей (как у Azera владельца): металл без карты окружения
+// в движке игры выглядит тёмным и пятнистым, поэтому металл приглушается, а стекло остаётся прозрачным.
+function podgotovitMaterialGta(m){
+ if(!m||m.userData?.gtaGotov)return
+ m.userData={...m.userData,gtaGotov:true}
+ if(typeof m.metalness==='number'&&m.metalness>0.45&&!m.metalnessMap){
+  const steklo=m.transparent||/glass|lens|стекл/i.test(m.name||'')
+  if(!steklo){
+   m.metalness=0.45
+   if(typeof m.roughness==='number')m.roughness=Math.max(m.roughness,0.28)
+  }
+ }
+ if(m.transparent&&m.opacity<1)m.depthWrite=false
+ m.needsUpdate=true
 }
 
 let promesaLoader=null
@@ -73,10 +130,12 @@ async function cargarPrototipo(id,trafico){
   const url=urlModeloErtis(id,{trafico})
   if(!url)throw new Error('Modelo ERTIS desconocido: '+id)
   p=obtenerLoader().then(loader=>loader.loadAsync(url)).then(gltf=>{
+   const spec=obtenerSpecErtis(id)
    gltf.scene.traverse(o=>{
     if(!o.isMesh)return
     o.castShadow=false
     o.receiveShadow=true
+    if(spec?.gta)for(const m of [].concat(o.material||[]))podgotovitMaterialGta(m)
    })
    return gltf.scene
   }).catch(err=>{

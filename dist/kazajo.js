@@ -1134,5 +1134,6 @@ export default {
  'Propietario verificado: Hyundai Grandeur disponible en el garaje':'Иесі расталды: Hyundai Grandeur гаражда қолжетімді',
  'Demasiados intentos. Espera unos minutos.':'Тым көп әрекет. Бірнеше минут күтіңіз.',
  'Código no configurado en el servidor':'Серверде код бапталмаған',
-
+ "Все":"Барлығы",
+ "Автосалон обновил автопарк: возврат {plata}":"Автосалон автопаркін жаңартты: қайтарым {plata}",
 };
