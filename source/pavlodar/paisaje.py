@@ -302,7 +302,7 @@ def construir_na_berezhnaya_centro(proj: dict, map_source: Path) -> dict[str, di
     for z in (39800.0, 39814.0, 39828.0):
         skameyka(nizh_s, z, +1, NIZH_W)
     for z in (39932.0, 39944.0, 39960.0, 39974.0, 39988.0):
-        skameyka(nizh_s, z, -1, NIZH_W)
+        # Западная сторона нижней аллеи занята ограждением — скамейки только с востока.
         skameyka(nizh_s, z, +1, NIZH_W)
     for z in (39800.0, 39816.0, 39840.0, 39848.0, 39862.0, 39934.0, 39950.0, 39966.0):
         skameyka(verh_s, z, +1, VERH_W)
@@ -425,7 +425,160 @@ def construir_na_berezhnaya_centro(proj: dict, map_source: Path) -> dict[str, di
                 gz += 8.2
             gx += 8.2
 
+    # Кустарники не должны стоять внутри прохода перголы.
+    for c in celdas.values():
+        c["arbustos"] = [a for a in c["arbustos"] if all(
+            dist_seg(a[0], a[1], pg["x0"], pg["z0"], pg["x1"], pg["z1"]) >= pg["w"] * 0.5 + 1.0 for pg in pergolas_def)]
+        c["bancas"] = [b for b in c["bancas"] if all(
+            dist_polilinea(b[0], b[1], br["pts"]) >= 1.3 for br in barandas_def)]
+
     return {k: v for k, v in celdas.items() if any(v.values())}
+
+
+
+PARK_POLY_ID = 1189375468
+PARK_PATHS = {
+    1375034234: 2.4,
+    1188400908: 2.4,
+    1375034235: 2.4,
+    1557622972: 2.4,
+    1557622973: 2.4,
+}
+
+
+def stroit_park_vlyublennyh(proj: dict, map_source: Path) -> dict[str, dict]:
+    """Парк влюблённых (OSM way 1189375468).
+
+    Дорожки парка уже нарисованы игрой по OSM (красные дорожки зон типа 5), поэтому
+    свою плитку здесь не кладём — иначе получится двойное покрытие. Ставим скамейки,
+    фонари, арки-сердца и скульптуру пары рядом с линиями дорожек OSM.
+    """
+    ox, oz = proj["offset_x"], proj["offset_z"]
+    olon, olat = proj["origin_lon"], proj["origin_lat"]
+    mlon, mlat = proj["meters_per_degree_lon"], proj["meters_per_degree_lat"]
+
+    def to_xz(lon, lat):
+        return (ox + (lon - olon) * mlon, oz - (lat - olat) * mlat)
+
+    geo = json.loads((map_source / "osm-embankment.geojson").read_text(encoding="utf-8"))
+    park = None
+    paths = []
+    for f in geo.get("features", []):
+        pr = f.get("properties") or {}
+        gm = f.get("geometry") or {}
+        if pr.get("osm_id") == PARK_POLY_ID and gm.get("type") == "Polygon":
+            park = [to_xz(c[0], c[1]) for c in gm["coordinates"][0]]
+        if pr.get("osm_id") in PARK_PATHS and gm.get("type") == "LineString":
+            paths.append({"osm": pr["osm_id"], "w": PARK_PATHS[pr["osm_id"]],
+                          "pts": [list(to_xz(c[0], c[1])) for c in gm["coordinates"]]})
+    if park is None or len(paths) != len(PARK_PATHS):
+        raise SystemExit("нет контура парка или дорожек Парка влюблённых в map-source/osm-embankment.geojson")
+
+    # Круглое здание на юге парка (игровые данные, id 2075034236): центр и радиус с запасом.
+    zdanie = (39792.3, 40182.2, 15.5)
+
+    def v_zdanii(x, z, m=1.0):
+        return math.hypot(x - zdanie[0], z - zdanie[1]) < zdanie[2] + m
+
+    def na_dorozhke(x, z, m):
+        return any(dist_polilinea(x, z, p["pts"]) < p["w"] * 0.5 + m for p in paths)
+
+    def v_parke(x, z, m=1.0):
+        return en_poligono(x, z, park) and dist_borde_poligono(x, z, park) >= m
+
+    celdas: dict[str, dict] = {}
+
+    def bolsa(cid):
+        if cid not in celdas:
+            celdas[cid] = {"bancas": [], "fonari": [], "arki": [], "skulptury": [], "derevyaPark": []}
+        return celdas[cid]
+
+    zanyato: list[tuple[float, float]] = []
+
+    def svobodno(x, z, r):
+        return all(math.hypot(x - a, z - b) >= r for a, b in zanyato)
+
+    def vyborka(line, shag, sdvig):
+        """Точки вдоль ломаной через shag метров, начиная с sdvig."""
+        out = []
+        ostatok = sdvig
+        for i in range(1, len(line)):
+            ax, az = line[i - 1]
+            bx, bz = line[i]
+            L = math.hypot(bx - ax, bz - az)
+            if L < 1e-6:
+                continue
+            t = ostatok
+            while t <= L:
+                f = t / L
+                out.append((ax + (bx - ax) * f, az + (bz - az) * f, (bx - ax) / L, (bz - az) / L))
+                t += shag
+            ostatok = t - L
+        return out
+
+    # Скамейки и фонари у края дорожек, лицом к дорожке.
+    for p in paths:
+        for x, z, ux, uz in vyborka(p["pts"], 17.0, 6.0):
+            for stor in (1, -1):
+                nx, nz = uz * stor, -ux * stor
+                bx, bz = x + nx * (p["w"] * 0.5 + 1.1), z + nz * (p["w"] * 0.5 + 1.1)
+                if v_parke(bx, bz, 1.2) and not v_zdanii(bx, bz) and not na_dorozhke(bx, bz, 0.9) and svobodno(bx, bz, 4.0):
+                    bolsa(celda_de(bx, bz))["bancas"].append([r1(bx), r1(bz), r1(math.atan2(-nx, -nz))])
+                    zanyato.append((bx, bz))
+                    break
+        for x, z, ux, uz in vyborka(p["pts"], 21.0, 14.0):
+            for stor in (-1, 1):
+                nx, nz = uz * stor, -ux * stor
+                fx, fz = x + nx * (p["w"] * 0.5 + 0.9), z + nz * (p["w"] * 0.5 + 0.9)
+                if v_parke(fx, fz, 0.8) and not v_zdanii(fx, fz, 0.5) and not na_dorozhke(fx, fz, 0.6) and svobodno(fx, fz, 3.0):
+                    bolsa(celda_de(fx, fz))["fonari"].append([r1(fx), r1(fz)])
+                    zanyato.append((fx, fz))
+                    break
+
+    # Арки-сердца над дорожками (фото 01). Место вдоль дорожки приблизительное.
+    def tochka_na(osm, dolya):
+        p = next(q for q in paths if q["osm"] == osm)
+        pts = p["pts"]
+        dliny = [math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) for i in range(1, len(pts))]
+        cel = sum(dliny) * dolya
+        for i, L in enumerate(dliny, 1):
+            if cel <= L or i == len(dliny):
+                f = cel / L if L else 0
+                ax, az = pts[i - 1]
+                bx, bz = pts[i]
+                return ax + (bx - ax) * f, az + (bz - az) * f, math.atan2(bx - ax, bz - az), p["w"]
+            cel -= L
+
+    for osm, dolya in ((1375034235, 0.80), (1188400908, 0.62)):
+        x, z, ang, w = tochka_na(osm, dolya)
+        bolsa(celda_de(x, z))["arki"].append({"x": r1(x), "z": r1(z), "ang": r1(ang), "w": r1(w + 1.2), "osm": osm})
+
+    # Скульптура пары (фото 04) на газоне у кольцевой дорожки. Место приблизительное.
+    for sx, sz in ((39784.0, 40152.0), (39750.0, 40120.0), (39800.0, 40150.0), (39770.0, 40160.0)):
+        if v_parke(sx, sz, 3.0) and not v_zdanii(sx, sz, 2.0) and not na_dorozhke(sx, sz, 3.0):
+            bolsa(celda_de(sx, sz))["skulptury"].append([r1(sx), r1(sz), 0.0])
+            zanyato.append((sx, sz))
+            break
+
+    # Сосны и ели парка (фото 02) на газонах, в стороне от дорожек и существующих деревьев игры.
+    rng = random.Random(1189375468)
+    xs = [q[0] for q in park]
+    zs = [q[1] for q in park]
+    posadki: list[tuple[float, float]] = []
+    gx = min(xs) + 4.0
+    while gx < max(xs) - 3.0:
+        gz = min(zs) + 4.0
+        while gz < max(zs) - 3.0:
+            x = gx + rng.uniform(-2.0, 2.0)
+            z = gz + rng.uniform(-2.0, 2.0)
+            if (v_parke(x, z, 3.0) and not v_zdanii(x, z, 2.0) and not na_dorozhke(x, z, 3.2)
+                    and svobodno(x, z, 3.5) and all(math.hypot(x - a, z - b) >= 9.0 for a, b in posadki)
+                    and rng.random() < 0.7):
+                posadki.append((x, z))
+                bolsa(celda_de(x, z))["derevyaPark"].append([r1(x), r1(z), r1(rng.uniform(7.0, 11.0)), 2 if rng.random() < 0.6 else 0])
+            gz += 10.0
+        gx += 10.0
+    return celdas
 
 
 def main() -> None:
@@ -442,6 +595,10 @@ def main() -> None:
         old.unlink()
 
     celdas = construir_na_berezhnaya_centro(man["projection"], args.map_source)
+    for cid, dannye in stroit_park_vlyublennyh(man["projection"], args.map_source).items():
+        cel = celdas.setdefault(cid, {})
+        for k, v in dannye.items():
+            cel.setdefault(k, []).extend(v)
     indice = {}
     resumen = {}
     for cid in sorted(celdas):

@@ -99,6 +99,56 @@ const vse = [...dir ? [] : []]
 let fontCount = 0
 for (const f of readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'indice.json')) fontCount += (JSON.parse(readFileSync(new URL(f, dir), 'utf8')).fuentes || []).length
 assert.equal(fontCount, 4, 'должно быть 4 фонтана')
+
+// Скамейки не должны стоять в ограждениях, кусты — в проходе перголы.
+const barandy = [], pergoly = []
+for (const f of readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'indice.json')) {
+ const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8'))
+ barandy.push(...(d.barandas || [])); pergoly.push(...(d.pergolas || []))
+}
+for (const f of readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'indice.json')) {
+ const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8'))
+ for (const b of d.bancas || []) for (const r of barandy) {
+  const dd = dline(b[0], b[1], r.pts)
+  if (dd < 1.2) problemy.push(f + ' скамейка (' + b[0] + ',' + b[1] + ') в ограждении, ' + dd.toFixed(2) + ' м')
+ }
+ for (const a of d.arbustos || []) for (const pg of pergoly) {
+  const dd = dseg(a[0], a[1], [pg.x0, pg.z0], [pg.x1, pg.z1])
+  if (dd < pg.w / 2 + 0.6) problemy.push(f + ' куст (' + a[0] + ',' + a[1] + ') в проходе перголы, ' + dd.toFixed(2) + ' м')
+ }
+}
+
+// Парк влюблённых: объекты у дорожек OSM, внутри контура, не на дорожках; своей плитки в парке нет.
+const parkF = geo.features.find(f => (f.properties || {}).osm_id === 1189375468)
+assert.ok(parkF, 'нет контура Парка влюблённых')
+const parkPoly = parkF.geometry.coordinates[0].map(toXZ)
+const parkIds = [1375034234, 1188400908, 1375034235, 1557622972, 1557622973]
+const parkPaths = geo.features.filter(f => parkIds.includes((f.properties || {}).osm_id)).map(f => ({id: f.properties.osm_id, pts: f.geometry.coordinates.map(toXZ)}))
+assert.equal(parkPaths.length, 5, 'нет дорожек Парка влюблённых в geojson')
+let parkObj = 0, arki = 0
+for (const f of readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'indice.json')) {
+ const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8'))
+ for (const s of d.senderos || []) for (const q of s.pts) if (vnutri(q[0], q[1], parkPoly)) problemy.push(f + ' своя плитка внутри Парка влюблённых, где дорожки уже рисует игра')
+ const tochkiParka = [
+  ...(d.bancas || []).filter(b => vnutri(b[0], b[1], parkPoly)).map(b => ['скамейка', b[0], b[1], 0.5]),
+  ...(d.fonari || []).map(b => ['фонарь', b[0], b[1], 0.3]),
+  ...(d.derevyaPark || []).map(b => ['дерево', b[0], b[1], 0.8]),
+  ...(d.skulptury || []).map(b => ['скульптура', b[0], b[1], 1.2]),
+ ]
+ for (const [kind, x, z, r] of tochkiParka) {
+  parkObj++
+  if (!vnutri(x, z, parkPoly)) problemy.push(f + ' ' + kind + ' парка вне контура (' + x + ',' + z + ')')
+  for (const pp of parkPaths) { const dd = dline(x, z, pp.pts); if (dd < 1.2 + r) problemy.push(f + ' ' + kind + ' парка на дорожке ' + pp.id + ' (' + x + ',' + z + ') ' + dd.toFixed(2)) }
+  if (Math.hypot(x - 39792.3, z - 40182.2) < 15.5 + r * 0.5) problemy.push(f + ' ' + kind + ' парка в здании')
+ }
+ for (const a of d.arki || []) {
+  arki++
+  const pp = parkPaths.find(q => q.id === a.osm)
+  assert.ok(pp && dline(a.x, a.z, pp.pts) < 0.6, 'арка парка не на дорожке OSM ' + a.osm)
+ }
+}
+assert.ok(parkObj >= 20, 'мало объектов Парка влюблённых: ' + parkObj)
+assert.ok(arki >= 1, 'нет арок Парка влюблённых')
 if (problemy.length) { console.error(problemy.slice(0, 40).join('\n')); console.error('всего проблем:', problemy.length) }
 assert.equal(problemy.length, 0, 'объекты ландшафта перекрывают проходы, велодорожки или фонтаны')
 console.log('OK raskladka: проверено объектов', n, 'проходов', prohody.length, 'велодорожек', velo.length, 'фонтанов', fontCount)
