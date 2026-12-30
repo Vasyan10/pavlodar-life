@@ -14,6 +14,7 @@ import {puntoMini} from './personajes.js'
 import {MISION_INICIAL,progresoInicial,completarLlegadaInicial} from './inicio.js'
 import {distancia} from './cartografia.js'
 import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
+import {estacionBiciCercana,tieneLicenciaGuardada} from './courierBici.js'
 import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {traffic} from './cars.js'
@@ -238,13 +239,21 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
  }
 
  let ultimoPanel=''
+ let licenciaVista=false,licenciaHora=-Infinity
+ function pistaReparto(){
+  if(!inicio)return ''
+  const ahora=performance.now()
+  if(ahora-licenciaHora>1000){licenciaHora=ahora;licenciaVista=tieneLicenciaGuardada()}
+  if(licenciaVista)return ''
+  return '<div class="meta" style="display:block">🚲 '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)})+'</div>'
+ }
  function pintar(dist){
   let html
   if(!actual&&inicial){
    const d=dist??Math.hypot(inicial.lugar.x-p.x,inicial.lugar.z-p.z)
-   html=`<b>${tr(MISION_INICIAL.titulo)}</b><div class="obj">${texto(inicial)}</div><div class="meta"><span>${distancia(d)}</span></div>`
+   html=`<b>${tr(MISION_INICIAL.titulo)}</b><div class="obj">${texto(inicial)}</div><div class="meta"><span>${distancia(d)}</span></div>`+pistaReparto()
   }else if(!actual){
-   html=`<b>${tr('Misiones')}</b><div class="obj"><span class="morado">● ${tr('{n} encargos en los puntos morados',{n:MISIONES.filter(m=>!hechas.has(m.id)).length})}</span></div>`
+   html=`<b>${tr('Misiones')}</b><div class="obj"><span class="morado">● ${tr('{n} encargos en los puntos morados',{n:MISIONES.filter(m=>!hechas.has(m.id)).length})}</span></div>`+pistaReparto()
   }else{
    const s=actual.pasos[paso]
    const seg=total>0?total:(s.limite||s.duracion)?reloj:null
@@ -264,10 +273,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
     if(completarLlegadaInicial()){
      inicial=null;if(!actual)colocarMetas()
      anotar(MISION_INICIAL.id,'logros');alCompletar?.(MISION_INICIAL.id)
-     const marcado=marcarLugar('centroTrabajo')
-     say(marcado
-      ?tr('Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}. Ruta marcada.',{lugar:etiquetaLugar('centroTrabajo')})
-      :tr('Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}.',{lugar:etiquetaLugar('centroTrabajo')}))
+     say(tr('Llegaste al АвтоЦОН. Habla con el examinador en la entrada para rendir el examen y obtener tu licencia de conducir.'))
     }
    }else if(!actual){
     const k=1+.12*Math.sin(now/260)
