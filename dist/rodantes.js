@@ -1,6 +1,7 @@
 import {enCampoNpc,fijarAlfaNpc,limpiarTransicionNpc,esperarSalidaNpc,avanzarTransicionNpc} from './transicionNpc.js'
 import {factorAutosTiempo} from './horaKazajstan.js'
 import {esPavlodar} from './pavlodarMundo.js'
+import {enAutodromo,cruzaAutodromo} from './zonaAutodromo.js'
 import {cierre} from './calzadaCerrada.js'
 // Tráfico ligero. Los circuitos se comparten con los carros, pero cada piloto
 // decide su velocidad y su posición lateral. El jugador conserva sus monturas.
@@ -275,7 +276,7 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
   }
   if(q.activo){
    const dx=q.x-p.x,dz=q.z-p.z
-   if(q.salidaNpc||dx*dx+dz*dz>245**2||q!==p.seat&&cierre.dentro&&cierre.dentro(q.x,q.z)&&(estreno!==cierre.revision||dx*dx+dz*dz>70**2||!enVista(dx,dz))||!enVista(dx,dz)&&dx*dx+dz*dz>(q.fuera!==fuera?75:126)**2){
+   if((esPavlodar&&q!==p.seat&&enAutodromo(q.x,q.z))||q.salidaNpc||dx*dx+dz*dz>245**2||q!==p.seat&&cierre.dentro&&cierre.dentro(q.x,q.z)&&(estreno!==cierre.revision||dx*dx+dz*dz>70**2||!enVista(dx,dz))||!enVista(dx,dz)&&dx*dx+dz*dz>(q.fuera!==fuera?75:126)**2){
     if(devolverVista(q)){
      if(q.vuelco)restaurar(q)
      q.activo=q.obj.visible=false;q.ruta=null
@@ -346,6 +347,14 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
   const paso=dt*(bici?.87:min(2.12,.65+q.marcha*.28))
   const lado=q.lateral+min(paso,max(-paso,meta-q.lateral))
   const a=q.A,u=sin(a),v=cos(a),x=q.X+v*lado,z=q.Z+u*lado
+  if(esPavlodar&&(nuevo?enAutodromo(x,z):cruzaAutodromo(q.x,q.z,x,z))){
+   if(nuevo)continue
+   q.marcha=0
+   if(devolverVista(q)){
+    q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--;limpiarTransicionNpc(q)
+   }
+   continue
+  }
   if(nuevo&&hypot(x-p.x,z-p.z)<(inicial?9:155)&&(inicial||enVista(x-p.x,z-p.z)))continue
   // En la ciclovía la gente es otra: ni motos ni bicicletas del tráfico.
   if(cierre.dentro&&cierre.dentro(x,z)&&(nuevo||!cierre.dentro(q.x,q.z))){q.marcha=0;q.bloqueado=m.reloj+.12;continue}
@@ -370,6 +379,7 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
      const pasoLat=dt*(bici?1.2:2.2),sigLat=q.lateral+min(pasoLat,max(-pasoLat,q.hueco-q.lateral))
      const X=q.X+v*sigLat,Z=q.Z+u*sigLat
      if(!bloqueo(X,Z,.38,null,true,0,false,consulta)){
+      if(esPavlodar&&cruzaAutodromo(q.x,q.z,X,Z)){q.marcha=0;continue}
       q.x=X;q.z=Z;q.lateral=sigLat;q.marcha=.25;pose(q);continue
      }
     }

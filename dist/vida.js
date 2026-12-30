@@ -5,6 +5,7 @@ import {altura} from './relieve.js'
 import {densidadZona} from './movilidad.js'
 import {factorPeatonesTiempo} from './horaKazajstan.js'
 import {esPavlodar} from './pavlodarMundo.js'
+import {enAutodromo,intervaloAutodromo} from './zonaAutodromo.js'
 import {HITOS} from './pavlodarDatos.js'
 import {SENDEROS_PAVLODAR} from './senderosPavlodar.js'
 import {invasionTM} from './carrilTM.js'
@@ -1469,7 +1470,27 @@ function cruzaPoperek(x,z,u,v){
  }
  return false
 }
+// Сохраняем части пешеходных маршрутов за пределами автодрома.
 function recortarPoperek(ruta){
+ return recortarVias(ruta).flatMap(q=>{
+  if(!esPavlodar||q.guion)return [q]
+  const corte=intervaloAutodromo(q.x,q.z,q.u,q.v)
+  if(!corte)return [q]
+  const L=Math.hypot(q.u-q.x,q.v-q.z)
+  if(L<.2)return []
+  const margen=.4/L
+  const partes=[]
+  for(const [a,b] of [[0,corte[0]-margen],[corte[1]+margen,1]]){
+   if((b-a)*L<5.5)continue
+   const parte={...q,x:q.x+(q.u-q.x)*a,z:q.z+(q.v-q.z)*a,
+    u:q.x+(q.u-q.x)*b,v:q.z+(q.v-q.z)*b,len:(b-a)*L}
+   if(q.pisos)parte.desde=(q.desde||0)+a*L
+   partes.push(parte)
+  }
+  return partes
+ })
+}
+function recortarVias(ruta){
  if(!esPavlodar||!ruta.length||!viasPavl.length)return ruta
  const salida=[]
  for(const q of ruta){
@@ -1919,6 +1940,10 @@ export function vida(p,dt,now,vecinas,inicial=false){
   if(!q.conductor&&!q.guion&&q.len&&q.ritmo<1)t+=(t>.5?-1:1)*.25*(1-q.ritmo)**2/q.len
   let x=q.x+(q.u-q.x)*t,z=q.z+(q.v-q.z)*t
   if(q.reaccion||q.dx||q.dz){desplazar(q,x,z,dt);x+=q.dx||0;z+=q.dz||0}
+  if(esPavlodar&&enAutodromo(x,z)){
+   if(q.g)retirar(q)
+   continue
+  }
   const rx=x-p.x,rz=z-p.z,d2=rx*rx+rz*rz,frente=rx*dx+rz*dz
   // Un cupo separado para los peatones a espalda del jugador evita que
   // desaparezcan del vidrio o desplacen a quienes están delante de él.
@@ -1990,6 +2015,7 @@ export function vida(p,dt,now,vecinas,inicial=false){
   if(!q.reaccion&&!q.guion&&ocupado(q)){
    if(!cederPaso(q,dt)){if(q.g)ocultarPeaton(q);continue}
   }else q.demora=0
+  if(esPavlodar&&enAutodromo(q.px,q.pz)){if(q.g)retirar(q);continue}
   visibles.push(q);q.admitido=true
   const sigue=q.g?.visible
   if(!q.g)crear(q)
