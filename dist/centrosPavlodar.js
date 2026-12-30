@@ -10,11 +10,11 @@
 // Предположения: высоты в метрах, ширина пролётов и экрана, остальные стены,
 // вход с востока по точке из HITOS.
 //
-// Модель рисуется поверх обычной коробки из edificios.js (её не трогаем, пока
-// не вышел City Centre): стены отодвинуты наружу на FUERA, крыша выше коробки.
-// Уровни детализации: 2 вблизи (сетка стекла, ступени, колонны), 1 средний,
-// 0 дальний (крупные плоскости и главная вывеска). Сейчас locales.js вызывает
-// только уровень 2, вдали видна обычная коробка.
+// Модели заменяют обычную коробку из edificios.js: стены отодвинуты наружу на
+// FUERA, крыша выше прежней коробки. Столкновения остаются по контурам зданий.
+// Вблизи (уровень 2) подробную модель рисует locales.js через comerciosPavlodar.js.
+// На среднем и дальнем уровнях (1 и 0) edificios.js рисует простую коробку цвета
+// фасада и крупную вывеску «ЦУМ».
 import {T,mats} from './render.js'
 
 export const TSUM=2033043091,NUEVO_TSUM=2003478866
@@ -305,5 +305,23 @@ export function dibujarCentro(b,id,ring,nivel){
  const modelo={azul,bronce}[FACHADA[id]]
  if(!modelo||ring.length<3)return false
  modelo(b,id,ring,nivel)
+ return true
+}
+
+// Средний и дальний вид: стены цвета главного фасада, крыша и одна вывеска.
+export function dibujarCentroLejos(b,id,ring,nivel){
+ if(!centroPropio(id)||ring.length<3||nivel>=2)return false
+ const bronce=id===TSUM,H=bronce?18.4:16.4,color=bronce?0x5e4636:0x27509a
+ const cont=contorno(ring,FUERA),F=fachadas(cont)
+ techo(b,cont,H,bronce?0x7d8083:0x85898c)
+ for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,color)
+ if(bronce){
+  const oeste=hacia(F,-1,0)
+  if(oeste){
+   letreros()
+   const s=(3+oeste.L-9.5)/2,w=Math.min(22,oeste.L-4),h=w*ATLAS.tsum[3]/ATLAS.tsum[2]
+   pincel(b,oeste).letrero(s-w/2,s+w/2,12.3-h/2,12.3+h/2,.2,ATLAS.tsum)
+  }
+ }
  return true
 }
