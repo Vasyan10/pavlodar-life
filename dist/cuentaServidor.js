@@ -88,7 +88,7 @@ export function iniciarCuentaServidor({red,alEstado}={}){
   try{
    const arr=JSON.parse(r.valor)
    if(!Array.isArray(arr))return []
-   return arr.filter(x=>x&&typeof x.opId==='string'&&(x.tipo==='ingreso'||x.tipo==='gasto')&&Number.isSafeInteger(x.monto)&&x.monto>0).slice(-MAX_COLA)
+   return arr.filter(x=>x&&typeof x.opId==='string'&&(x.tipo==='ingreso'||x.tipo==='gasto'||x.tipo==='reembolso')&&Number.isSafeInteger(x.monto)&&x.monto>0).slice(-MAX_COLA)
   }catch{return []}
  }
 
@@ -99,7 +99,7 @@ export function iniciarCuentaServidor({red,alEstado}={}){
 
  function sumaPendiente(){
   let s=0
-  for(const item of cola)s+=item.tipo==='ingreso'?item.monto:-item.monto
+  for(const item of cola)s+=item.tipo==='gasto'?-item.monto:item.monto
   return s
  }
 
@@ -250,7 +250,7 @@ export function iniciarCuentaServidor({red,alEstado}={}){
  arsenal.alMovimiento?.(({tipo,monto})=>{
   if(estadoAlmacen().modo!=='cuenta')return
   const entero=Math.floor(Number(monto))
-  if((tipo!=='ingreso'&&tipo!=='gasto')||!Number.isSafeInteger(entero)||entero<=0)return
+  if((tipo!=='ingreso'&&tipo!=='gasto'&&tipo!=='reembolso')||!Number.isSafeInteger(entero)||entero<=0)return
   const meta=leerMetaServidor().datos
   // Si la cuenta aún no se ha migrado ni está migrando, el movimiento ya está incluido en arsenal.plata.
   if(!meta?.migrado&&!migracionEnVuelo)return

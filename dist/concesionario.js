@@ -2,7 +2,8 @@
 import {tr} from './idioma.js'
 import {registrarLugar,marcarLugar} from './lugaresJuego.js'
 import {AVTOSALON_ASTER} from './avtosalonAster.js'
-import {AUTOS_SALON,buscarAutoCatalogo} from './garajeConfig.js'
+import {AUTOS_SALON,buscarAutoCatalogo,enVenta} from './garajeConfig.js'
+import {CLASES_AVTOPARK} from './avtoparkCatalogo.js'
 import {pesos} from './arsenal.js'
 import {avisoSinLicencia} from './accesoVehiculo.js'
 
@@ -45,7 +46,8 @@ export function concesionario({
  }
 
  let abierto=false
- let elegidoId=AUTOS_SALON[AUTOS_SALON.length-1].id
+ let elegidoId=AUTOS_SALON[AUTOS_SALON.length-1]?.id||''
+ let vkladka='vse'
  let comprando=false
  let cargados=false
  const exhibicion=[]
@@ -83,6 +85,16 @@ export function concesionario({
    #menuSalon .btnComprar:hover{background:#22a36a}
    #menuSalon .btnComprar:disabled{background:#ffffff1a;color:#93a6a1;cursor:default}
    #menuSalon .aviso{padding:8px 14px 0;color:#f5c26b;font-size:12px}
+   #menuSalon .vkladki{display:flex;gap:6px;overflow-x:auto;padding:8px 14px 2px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;flex:0 0 auto}
+   #menuSalon .vkladka{flex:0 0 auto;border:1px solid #ffffff26;background:#ffffff0d;color:#d5e2de;border-radius:999px;padding:6px 12px;font-weight:600;font-size:12.5px;cursor:pointer;white-space:nowrap}
+   #menuSalon .vkladka.activo{background:#38bdf833;border-color:#38bdf8;color:#fff}
+   #menuSalon .lista{min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+   @media (max-width:520px),(max-height:480px){
+    #menuSalon{width:96vw;max-height:92dvh;border-radius:12px}
+    #menuSalon header{padding:9px 12px}
+    #menuSalon .card{padding:8px 9px}
+    #menuSalon .btnComprar{padding:8px 10px}
+   }
   `
   document.head.appendChild(st)
  }
@@ -147,7 +159,7 @@ export function concesionario({
  function comprar(id){
   if(comprando)return {ok:false,motivo:'ocupado'}
   const auto=buscarAutoCatalogo(id)
-  if(!auto)return {ok:false,motivo:'invalido'}
+  if(!auto||!enVenta(id))return {ok:false,motivo:'invalido'}
   if(garaje?.tieneAuto?.(auto.id)){
    say?.(tr('Ya tienes este vehículo en el garaje'))
    return {ok:false,motivo:'ya_tiene'}
@@ -195,7 +207,11 @@ export function concesionario({
   if(!caja)return
   const saldo=arsenal?.plata??0
   const conLic=!!tieneLicencia()
-  const orden=[...AUTOS_SALON].sort((a,b)=>a.precio-b.precio)
+  const klassOf=a=>a.clase||({dealer_used_nexia_15:'bich',dealer_cobalt_15:'norm',dealer_sonata_20:'komfort',dealer_k5_25:'komfort',dealer_camry_25:'biznes',dealer_camry_35:'biznes',dealer_ertis_16_aqsu:'bich',dealer_ertis_02_saryarqa:'norm',dealer_ertis_03_alatau:'komfort',dealer_ertis_17_sunkar:'biznes'}[a.id])||''
+  const clasesVidnye=CLASES_AVTOPARK.filter(c=>AUTOS_SALON.some(a=>klassOf(a)===c.id))
+  if(vkladka!=='vse'&&!clasesVidnye.some(c=>c.id===vkladka))vkladka='vse'
+  const orden=[...AUTOS_SALON].filter(a=>vkladka==='vse'||klassOf(a)===vkladka).sort((a,b)=>a.precio-b.precio)
+  const vkladki=clasesVidnye.length?'<div class="vkladki" role="tablist"><button type="button" class="vkladka'+(vkladka==='vse'?' activo':'')+'" data-vkladka="vse">'+esc(tr('Все'))+'</button>'+clasesVidnye.map(c=>'<button type="button" class="vkladka'+(vkladka===c.id?' activo':'')+'" data-vkladka="'+esc(c.id)+'">'+esc(c.nombre)+'</button>').join('')+'</div>':''
   const avisoLic=!conLic
    ?`<div class="aviso">${esc(tr('Para comprar y conducir un vehículo necesitas licencia de conducir (АвтоЦОН, ул. Космонавтов, 2)'))}</div>`
    :''
@@ -225,14 +241,26 @@ export function concesionario({
     <button type="button" class="cerrar" aria-label="${esc(tr('Cerrar'))}">×</button>
    </header>
    ${avisoLic}
+   ${vkladki}
    <div class="lista">${cards}</div>
   `
   caja.querySelector('.cerrar').onclick=cerrar
+  for(const b of caja.querySelectorAll('.vkladka')){
+   b.onclick=()=>{
+    vkladka=b.dataset.vkladka||'vse'
+    pintar()
+    const nueva=caja.querySelector('.lista')
+    if(nueva)nueva.scrollTop=0
+   }
+  }
   for(const el of caja.querySelectorAll('.card')){
    el.onclick=e=>{
     if(e.target.closest('.btnComprar'))return
     elegidoId=el.dataset.auto
+    const y=caja.querySelector('.lista')?.scrollTop||0
     pintar()
+    const lista=caja.querySelector('.lista')
+    if(lista)lista.scrollTop=y
    }
   }
   for(const b of caja.querySelectorAll('.btnComprar')){

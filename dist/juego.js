@@ -756,6 +756,14 @@ const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:sto
  }
 }})
 
+// Возврат/доплата за снятые с продажи машины автосалона (миграция автопарка в garaje.js).
+if(esPavlodar){
+ const vozvratAvtopark=garajeJuego.zabratVozvrat?.()||0
+ if(vozvratAvtopark>0){
+  arsenal.reembolsar(vozvratAvtopark)
+  say?.(tr('Автосалон обновил автопарк: возврат {plata}',{plata:pesos(vozvratAvtopark)}))
+ }
+}
 const salon=concesionario({p,hud:$('#hud'),say,arsenal,garaje:garajeJuego,liberar:stop,activo:esPavlodar,
  tieneLicencia:()=>escuela.tieneLicencia(),
  crearExhibicion:(auto,spot)=>{
