@@ -706,7 +706,7 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
   decorarGrandeur(q,false);q.rendimiento=null;q.deGarajeAjeno=false;q.autoPropioDueno=null
   parqueo?.quitar?.(q)
  },
- alPasajero:(subio,q)=>{ruidos.puerta(q,subio);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()},
+ alPasajero:(subio,q)=>{ruidos.puerta(q,subio);jugador.reiniciar();suavizado.invalidar();hood=false;if(!subio)vistaPasajeroOnline();uiTime=-1e4;updateUI()},
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
 const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:stop,activo:esPavlodar,soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
@@ -773,7 +773,7 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
  camello.fallar();escuela.fallar();ultimoAuto=null
  ley.limpiar()
  if(p.seat?.ride){p.seat.tomado=false;p.seat.ocultaCapo=false}
- if(p.seat&&!p.seat.pool&&!traffic.includes(p.seat))p.seat.obj.visible=true
+ if(p.seat&&!p.seat.pasajeroOnline&&!p.seat.pool&&!traffic.includes(p.seat)&&p.seat.obj)p.seat.obj.visible=true
  garajeJuego.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar()
  suavizado.invalidar()
  Object.assign(p,{x,z,a,pitch,seat:null,aim:0,steer:0,v:0,bob:0,height:1.955})
@@ -1138,10 +1138,26 @@ function cabinaPropia(dt){
   import('./cabinaBus.js').then(m=>{cabina=m.cabinaBus({T,scene,mats,persona:()=>realistas.length?personaDe(ropero.puesta):0,compilar:g=>renderer.compileAsync(g,camera,scene)})}).catch(e=>console.warn('Cabina del bus',e))
  }
  // Los ojos van fijos al bus, que se apoya más alto que el terreno y cabecea; si no, la cámara queda en el pecho.
- if(q&&hood)camera.position.set(...q.bus.ojo).applyQuaternion(q.obj.quaternion).add(q.obj.position)
+ if(q&&hood&&q.obj?.quaternion&&q.obj?.position)camera.position.set(...q.bus.ojo).applyQuaternion(q.obj.quaternion).add(q.obj.position)
  cabina?.actualizar(q&&hood?q:null,p,dt,!!q)
 }
-function switchCam(){if(p.seat?.avion){p.seat.cambiarVista();return}if(!p.seat){jugador.alternar();return}if(p.seat){suavizado.invalidar();hood=!hood;p.aim=p.pitch=0;if(p.seat.ride||p.seat.tm)p.seat.ocultaCapo=hood;p.seat.obj.visible=!hood}}
+// Vista desde el interior del vehículo del otro jugador.
+let ocultoPasajero=null
+function vistaPasajeroOnline(){
+ const q=p.seat,obj=q?.pasajeroOnline&&hood?q.obj:null
+ if(ocultoPasajero&&ocultoPasajero.obj!==obj){
+  const antes=ocultoPasajero;ocultoPasajero=null
+  // No volver a mostrar un modelo devuelto a la reserva de otros jugadores.
+  if(antes.q.obj===antes.obj)antes.obj.visible=antes.visible
+ }
+ if(obj){
+  const redVisible=q.visibilidadRemota
+  if(!ocultoPasajero)ocultoPasajero={q,obj,visible:redVisible??obj.visible}
+  else if(redVisible!==undefined)ocultoPasajero.visible=redVisible
+  obj.visible=false
+ }
+}
+function switchCam(){if(p.seat?.avion){p.seat.cambiarVista();return}if(!p.seat){jugador.alternar();return}if(p.seat){suavizado.invalidar();hood=!hood;p.aim=p.pitch=0;if(p.seat.ride||p.seat.tm)p.seat.ocultaCapo=hood;if(p.seat.pasajeroOnline)vistaPasajeroOnline();else if(p.seat.obj)p.seat.obj.visible=!hood}}
 $('#speed').style.pointerEvents='auto';$('#speed').onclick=switchCam;$('#action').onclick=use
 const botonPito=document.createElement('button')
 botonPito.className='round'
@@ -1570,7 +1586,7 @@ function tick(now){
   medirFase?.('Cuadras')
   camera.position.y+=altura(camera.position.x,camera.position.z)
   jugador.animar(dt)
-  if(p.seat&&hood)camera.rotation.x+=p.seat.obj.rotation.x
+  if(p.seat&&hood){const inclinacion=p.seat.obj?.rotation?.x;if(Number.isFinite(inclinacion))camera.rotation.x+=inclinacion}
   cabinaPropia(dt)
   const prioritaria=actualizarNucleo(p.x,p.z)
   horizonte(hour,dt)
@@ -1660,7 +1676,9 @@ function tick(now){
   precarga?.avanzar(prioritaria,anticipando)
   // El suavizado y la oclusión siguen a lo que avanza con la cámara.
   // En la cámara de capó no se ve: buscarlo costaba en toda la pantalla.
-  const carroPropio=hood?null:p.seat?.obj
+  vistaPasajeroOnline()
+  const modeloPropio=hood?null:p.seat?.obj
+  const carroPropio=modeloPropio?.matrixWorld?.decompose?modeloPropio:null
   if(carroPropio&&p.seat.avion)suavizado.propio(p.seat.vista?null:carroPropio,5.7,1.5,4.1,1.45,1)
   else if(carroPropio){const q=p.seat,moto=q.tipo==='bike'||q.tipo==='moto';suavizado.propio(carroPropio,moto?.55:q.semiancho||1.05,moto?.9:.77,q.semilargo||(moto?1.25:2.45),moto?.91:.74,q.centroZ||0)}
   else suavizado.propio(jugador.estado.visible?jugador.figura:null,.62,.9,.62,1,0,true)

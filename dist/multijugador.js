@@ -738,7 +738,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   const num=esPlacaKz(placa)||/^[A-Z]{2,3} \d{3}$/.test(placa)?placa:'BOG 093'
   if(clase==='s'||!revestirAuto(q,modeloReal,tinte,num,taxi==='1'))revestirAuto(q,'logan2',tinte,num)
   else if(esGrandeur)decorarGrandeur(q,true)
-  return {obj:q.obj,contorno:q.contorno,provisional:clase==='s',mover(x,z,g,n){q.nivel=n;ubicarAuto(q,x,z,g)},soltar(){q.obj.visible=false;q.x=q.z=1e5;libres.push(q)}}
+  return {obj:q.obj,auto:q,contorno:q.contorno,provisional:clase==='s',mover(x,z,g,n){q.nivel=n;ubicarAuto(q,x,z,g)},soltar(){q.obj.visible=false;q.x=q.z=1e5;libres.push(q)}}
  }
  function vehiculoDe(o){
   const ve=o.vj||o.as||autosPropios.estaConduciendoPropio(o.id)?'':(o.meta.s?o.ve:'')
@@ -991,7 +991,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     o.g.visible=o.lejos<LEJOS*(volando?4:1)
     o.g.position.set(a.x,pie,a.z)
     const movil=vehiculoDe(o)
-    if(movil){movil.obj.visible=o.lejos<530;if(movil.obj.visible)movil.mover(a.x,a.z,a.a,a.n)}
+    if(movil){movil.visible=o.lejos<530;movil.obj.visible=movil.visible;if(movil.visible)movil.mover(a.x,a.z,a.a,a.n)}
     // Disparo: la misma fase de ataque que usa el jugador local
     const arma=ARMAS[m.m]||ARMAS[0]
     if(o.ataque>=0){o.ataque+=dt/Math.max(arma.cadencia,.08);if(o.ataque>=1)o.ataque=-1}
