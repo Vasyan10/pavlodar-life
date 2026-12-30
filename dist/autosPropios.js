@@ -150,7 +150,7 @@ export function crearAutosPropios({
   if(!box){
    box=document.createElement('div')
    box.id='autosPropiosHud'
-   box.style.cssText='position:fixed;right:14px;top:92px;pointer-events:none;z-index:12;padding:6px 11px;border-radius:11px;background:#0c171cd9;border:1px solid #4fc3ff55;color:#eef6f8;font:600 12px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;box-shadow:0 4px 16px #0006'
+   box.style.cssText='position:fixed;left:14px;top:126px;pointer-events:none;z-index:12;padding:6px 11px;border-radius:11px;background:#0c171cd9;border:1px solid #4fc3ff55;color:#eef6f8;font:600 12px/1.35 system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;box-shadow:0 4px 16px #0006'
    hud.appendChild(box)
   }
   box.innerHTML=html
