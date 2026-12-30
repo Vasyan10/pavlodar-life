@@ -727,5 +727,12 @@ export default {
  "y 1 parada más":"және тағы 1 аялдама",
  "y {n} paradas más":"және тағы {n} аялдама",
  "Última parada":"Соңғы аялдама",
- "Próxima: {parada}":"Келесі: {parada}"
+ "Próxima: {parada}":"Келесі: {parada}",
+ "El servidor en línea aún no está activo. El modo de un jugador funciona con normalidad.":"Онлайн-сервер әлі іске қосылмаған. Жеке ойын әдеттегідей жұмыс істейді.",
+ "Ciudad: Pavlodar":"Қала: Павлодар",
+ "No se pudo conectar al servidor en línea. Puedes seguir jugando solo.":"Онлайн-серверге қосылу мүмкін болмады. Жеке режимде ойнауды жалғастыра аласың.",
+ "Sin conexión · reintentando…":"Байланыс жоқ · қайта қосылу…",
+ "Cuenta: {nombre}":"Аккаунт: {nombre}",
+ "¡Le diste de baja a {nombre}!":"Сен {nombre} ойыншысын жеңдің!",
+ "¡Ganaste la partida!":"Сен раундты жеңдің!",
 };

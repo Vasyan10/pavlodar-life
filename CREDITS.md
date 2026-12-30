@@ -54,3 +54,5 @@ El acceso opcional a 2GIS se comprueba con source/pavlodar/dgis.py. La clave só
 Los accesos de misiones, comercios y viviendas se calculan junto a lugares de Pavlodar, fuera de edificios y calzadas. Sus personajes y encargos son ficción. Los semáforos son una simulación inferida de los cruces de la red vial, no un inventario oficial de instalaciones. Distribución de carriles de Kutúzov: tres por sentido según la indicación del usuario. Los escaparates, balcones, acabados y materiales se reutilizan del motor original sobre las huellas de Pavlodar.
 
 Логотип Pavlodar Life (`dist/logo-pavlodar*.svg`) создан `source/pavlodar/logo.py` из контуров шрифта Anton, © The Anton Project Authors, SIL Open Font License 1.1. Оригинальный логотип Bogotown (`dist/logo*.svg`) и авторство Хулиана Нуньеса сохранены.
+
+Сервер онлайн-режима (`servidor/src/plaza.js`, `servidor/src/index.js`) адаптирован из открытого репозитория Bogotown (`juliannunezbarrero/bogotown`), © 2026 Julián Núñez and Bogotown contributors, лицензия MIT.
