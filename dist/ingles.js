@@ -1155,5 +1155,19 @@ export default {
  "Por seguridad, escribe el código solo en este campo oculto":"For security, enter the code only in this masked field",
  "m":"m",
  "km":"km",
- "Cancelar":"Cancel"
-}
+ "Cancelar":"Cancel",
+ "Taxi en tu auto":"Taxi in your own car",
+ "Toca para empezar el turno":"Tap to start the shift",
+ "K para empezar el turno":"K to start the shift",
+ "Cruceta ↓ para empezar el turno":"D-pad ↓ to start the shift",
+ "Primero postúlate: {lugar}":"Get hired first: {lugar}",
+ "Turno de taxi en tu propio auto. Sin auto de servicio ni alquiler.":"Taxi shift in your own car. No service car and no rental fee.",
+ "Tu auto fue retirado: se acabó el turno de taxi":"Your car was taken away: the taxi shift is over",
+ "Taxi en tu auto: pulsa K o toca el aviso para empezar el turno.":"Taxi in your own car: press K or tap the notice to start the shift.",
+ "Trabajar en tu auto":"Work in your own car",
+ "Taxi en tu propio auto":"Taxi in your own car",
+ "Trabaja de taxista en tu propio auto, sin auto de servicio ni alquiler.":"Work as a taxi driver in your own car, with no service car and no rental fee.",
+ "Ya estás en un turno de taxi en tu auto.":"You are already on a taxi shift in your own car.",
+ "Primero llama a tu auto: /car o el botón del garaje en el teléfono.":"Call your car first: /car or the garage button in the phone.",
+ "Taxi en tu auto · Sube a tu auto para empezar el turno":"Taxi in your own car · Get into your car to start the shift"
+};

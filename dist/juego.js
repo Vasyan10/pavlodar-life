@@ -693,7 +693,7 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
   const placa=partes[3]||'697 AKJ 14'
   const q=parqueo?.prestar?.({modelo,color:Number.isFinite(color)?color:0x0d0e11,placa,taxi:false,publico:false})
   if(!q)return null
-  q.rendimiento=esGr?AUTO_DUENO.rendimiento:null
+  q.deGaraje=false;q.personalId=null;q.rendimiento=esGr?AUTO_DUENO.rendimiento:null
   q.salud=100;q.desplazado=false;q.tomado=false;q.apoyo=0;q.vuelco=null;q.bahia=false;q.inclinacionVial=undefined;q.contacto=0
   decorarGrandeur(q,esGr)
   q.nivel=auto.n||0;ubicarAuto(q,auto.x,auto.z,auto.a);q.obj.visible=true

@@ -249,7 +249,7 @@ export function crearAutosPropios({
   pendiente=null
   p.seat=seatObj
   p.x=pos.x;p.z=pos.z;p.a=pos.a;p.v=pos.v||0;p.vy=0;p.steer=0;p.aim=0
-  piso?.ponerBase?.(pos.n)
+  if((piso?.offset||0)!==(pos.n||0))piso?.instalar?.(false,pos.n||0)
   alCambiarPasajero?.(true,seatObj)
   say?.(auto.conductorId
    ?tr('Subiste de pasajero con {nombre}',{nombre:obtenerOtros().get(auto.conductorId)?.nombre||auto.nombre||tr('otro jugador')})
@@ -565,7 +565,7 @@ export function crearAutosPropios({
    s.conductorId=auto.conductorId||null
    s.obj=obtenerObj3D(auto)
    p.x=pos.x;p.z=pos.z;p.a=pos.a;p.v=pos.v||0
-   piso?.ponerBase?.(pos.n)
+   if((piso?.offset||0)!==(pos.n||0))piso?.instalar?.(false,pos.n||0)
   }
   pintarHud()
   publicarGlobal()
