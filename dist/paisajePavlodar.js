@@ -230,6 +230,22 @@ function naDorozhkeIgry(x,z,zony){
  return false
 }
 
+// d[4] — края проезжей части; тротуар идёт на 2,57 м в сторону (−v, u), как в ciudad.js.
+function trotuaryPobedy(d){
+ const out=[]
+ for(const line of d?.[4]||[]){
+  if(!Array.isArray(line))continue
+  for(let i=1;i<line.length;i++){
+   const a=line[i-1],b=line[i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)
+   if(l<.02)continue
+   const nx=-dz/l,nz=dx/l
+   out.push([[a[0]-nx*.1,a[1]-nz*.1],[b[0]-nx*.1,b[1]-nz*.1],
+             [b[0]+nx*2.7,b[1]+nz*2.7],[a[0]+nx*2.7,a[1]+nz*2.7]])
+  }
+ }
+ return out
+}
+
 function construirEnGrupo(datos,d,n,g){
  if(!datos||n<1||g.userData.paisajePostroen)return
  g.userData.paisajePostroen=true
@@ -500,8 +516,16 @@ function construirEnGrupo(datos,d,n,g){
  }
 
  // 10. Центральный сквер. Покрытие вырезается при загрузке по дорогам, зданиям и дорожкам игры.
- if(datos.skverPokrov?.length){
-  const pokrov=datos.skverPokrov
+ const parki=[]
+ if(datos.skverPokrov?.length)parki.push(datos)
+ if(datos.pobedaPokrov?.length){
+  const q={}
+  for(const k of Object.keys(datos))if(k.startsWith('pobeda'))q['skver'+k.slice(6)]=datos[k]
+  q.esPobeda=true
+  parki.push(q)
+ }
+ for(const park of parki){
+  const pokrov=park.skverPokrov
   let ax=Infinity,az=Infinity,bx=-Infinity,bz=-Infinity
   for(const [x,z,w,l] of pokrov){ax=Math.min(ax,x-w/2);az=Math.min(az,z-l/2);bx=Math.max(bx,x+w/2);bz=Math.max(bz,z+l/2)}
   const obst=[]
@@ -519,7 +543,8 @@ function construirEnGrupo(datos,d,n,g){
    const r=v[3],lim=v[0]/100+.1
    if(r)for(let k=1;k<r.length;k++)dobavit([r[k-1],r[k]],'via',lim)
   }
-  for(const f of datos.skverFontan||[])dobavit(f.pts,'poly')
+  for(const f of park.skverFontan||[])dobavit(f.pts,'poly')
+  if(park.esPobeda)for(const q of trotuaryPobedy(d))dobavit(q,'poly')
 
   const segRect=(a,b,x0,z0,x1,z1)=>{
    let t0=0,t1=1
@@ -560,7 +585,7 @@ function construirEnGrupo(datos,d,n,g){
   })
 
   const ox=(ax+bx)/2,oz=(az+bz)/2
-  const poverhnosti=[[],[]]
+  const poverhnosti=park.esPobeda?[[],[],[]]:[[],[]]
   const zanyato=(o,x,z)=>o.tipo==='via'
    ?distSeg2(x,z,o.pts[0][0],o.pts[0][1],o.pts[1][0],o.pts[1][1])<o.lim*o.lim
    :enPoligono(x,z,o.pts)
@@ -602,22 +627,25 @@ function construirEnGrupo(datos,d,n,g){
    for(let i=1;i<norm.length;i+=3)norm[i]=1
    geo.setAttribute('normal',new T.BufferAttribute(norm,3))
    geo.computeBoundingSphere()
-   const mesh=new T.Mesh(geo,kind?R.mat.ploshchadSkvera:R.mat.gazonSkvera)
+   const material=park.esPobeda?[R.mat.gazonSkvera,R.mat.terracota,R.mat.ploshchadSkvera][kind]:(kind?R.mat.ploshchadSkvera:R.mat.gazonSkvera)
+   const mesh=new T.Mesh(geo,material)
    mesh.position.set(ox,0,oz)
    mesh.receiveShadow=n>0
    mesh.matrixAutoUpdate=false;mesh.updateMatrix()
-   mesh.name=kind?'skver-ploshchad':'skver-gazon'
+   mesh.name=park.esPobeda?(kind?'pobeda-ploshchad':'pobeda-gazon'):(kind?'skver-ploshchad':'skver-gazon')
    mesh.userData.esPaisaje=true
    g.add(mesh)
   })
 
+  const trotuary=park.esPobeda?trotuaryPobedy(d):[]
+  const naTrotuare=(x,z)=>trotuary.some(q=>enPoligono(x,z,q))
   const ochistit=(x,z,r,mVia=1,mEd=.8)=>{
-   if(r<=0)return libre(x,z,mVia,mEd)&&!naDorozhkeIgry(x,z,zony)
+   if(r<=0)return libre(x,z,mVia,mEd)&&!naDorozhkeIgry(x,z,zony)&&!naTrotuare(x,z)
    const pts=[[x,z],[x+r,z],[x-r,z],[x,z+r],[x,z-r]]
-   return pts.every(([a,b])=>libre(a,b,mVia,mEd)&&!naDorozhkeIgry(a,b,zony))
+   return pts.every(([a,b])=>libre(a,b,mVia,mEd)&&!naDorozhkeIgry(a,b,zony)&&!naTrotuare(a,b))
   }
   const st=[],sh=[]
-  for(const [x,z,h,tipo] of datos.skverDerevya||[]){
+  for(const [x,z,h,tipo] of park.skverDerevya||[]){
    if(!ochistit(x,z,.6,2.4,2.2)||cercaArbol(x,z,5.5,arbolesBase))continue
    const y=altura(x,z)
    if(tipo===2){
@@ -628,6 +656,11 @@ function construirEnGrupo(datos,d,n,g){
    }else if(tipo===1){
     bTronco.push(mat4(x,y+h*.25,z,.40,h*.50,.40))
     bAlamo.push(mat4(x,y+h*.60,z,h*.30,h*.80,h*.30,x+z))
+   }else if(park.esPobeda&&tipo===3){
+    bPobelka.push(mat4(x,y+h*.30,z,.34,h*.60,.34))
+    const rad=h*.43
+    bCopa1.push(mat4(x,y+h*.65,z,rad,rad*1.15,rad,x*.5))
+    bHierro.push(mat4(x,y+1.3,z,.29,.07,.29))
    }else{
     bTronco.push(mat4(x,y+h*.25,z,.38,h*.50,.38))
     const rad=h*.56
@@ -636,14 +669,14 @@ function construirEnGrupo(datos,d,n,g){
    }
   }
   // Типовые фонари и скамейки: на аэрофото 2021 года их вид неразличим.
-  for(const [x,z] of datos.skverFonari||[]){
+  for(const [x,z] of park.skverFonari||[]){
    if(!ochistit(x,z,.25,.8,.6)||cercaArbol(x,z,1,arbolesBase))continue
    const y=altura(x,z)
    st.push(mat4(x,y+2.1,z,.13,4.2,.13))
    sh.push(mat4(x,y+4.35,z,.48,.50,.48))
    tverdoe(x,z,.2,.2,0)
   }
-  for(const [x,z,ang] of datos.skverSkameyki||[]){
+  for(const [x,z,ang] of park.skverSkameyki||[]){
    const c=Math.cos(ang),s=Math.sin(ang)
    if(!ochistit(x,z,0,1,.8)||cercaArbol(x,z,1.4,arbolesBase))continue
    if(![-.9,.9].every(u=>[-.28,.28].every(v=>ochistit(x+c*u+s*v,z-s*u+c*v,0,1,.8))))continue
@@ -652,7 +685,7 @@ function construirEnGrupo(datos,d,n,g){
    bMadera.push(mat4(x-s*.24,y+.76,z-c*.24,1.8,.36,.07,ang,-.18,0))
    for(const u of [-.72,.72])bHierro.push(mat4(x+c*u,y+.22,z-s*u,.08,.44,.48,ang))
   }
-  for(const [x,z] of datos.skverKlumby||[]){
+  for(const [x,z] of park.skverKlumby||[]){
    if(!ochistit(x,z,.45,.8,.8))continue
    const y=altura(x,z)
    bTierra.push(mat4(x,y+.18,z,1,.06,1))
@@ -661,7 +694,7 @@ function construirEnGrupo(datos,d,n,g){
   crearInst(R.geo.cyl,R.mat.hierro,st,false,n>0,g)
   crearInst(R.geo.esfera,R.mat.shar,sh,false,false,g)
 
-  for(const f of datos.skverFontan||[]){
+  for(const f of park.skverFontan||[]){
    const p=f.pts
    if(!libre(f.x,f.z,.8,.8))continue
    let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
@@ -714,6 +747,152 @@ function construirEnGrupo(datos,d,n,g){
     }
     flush(x1)
    }
+  }
+ }
+
+ // 11. Парк Победы: Обелиск Славы и Вечный огонь по фото.
+ // Упрощённая модель; размеры приблизительны. Без выдуманных надписей.
+ for(const m of datos.pobedaMemorial||[]){
+  if(g.children.some(o=>o.name==='pobeda-obelisk'))continue
+  const c=Math.cos(m.ang),s=Math.sin(m.ang)
+  const pt=(u,v)=>[m.x+c*u+s*v,m.z-s*u+c*v]
+  const memorialTrotuary=trotuaryPobedy(d)
+  const free=(u0,u1,v0,v1,requirePath=true)=>{
+   for(let u=u0;u<=u1+.001;u+=Math.max(.5,(u1-u0)/Math.ceil((u1-u0)/1))){
+    for(let v=v0;v<=v1+.001;v+=Math.max(.5,(v1-v0)/Math.ceil((v1-v0)/1))){
+     const [x,z]=pt(u,v)
+     if(!libre(x,z,.5,.5)||cercaArbol(x,z,.8,arbolesBase))return false
+     if(requirePath&&naDorozhkeIgry(x,z,zony))return false
+     if(memorialTrotuary.some(q=>enPoligono(x,z,q)))return false
+    }
+   }
+   return true
+  }
+  if(!free(-5,5,-6,6))continue
+  R.mat.pobedaBeton??=new T.MeshLambertMaterial({color:0xb8b5aa})
+  R.mat.pobedaGranit??=new T.MeshLambertMaterial({color:0x70473d})
+  R.mat.pobedaGranitSvetlyy??=new T.MeshLambertMaterial({color:0x8b766c})
+  R.mat.pobedaBronza??=new T.MeshLambertMaterial({color:0xa88b55})
+  R.mat.pobedaPlamya??=new T.MeshBasicMaterial({color:0xffa52e})
+  R.mat.pobedaPlamyaYadro??=new T.MeshBasicMaterial({color:0xffe28a})
+  const parts=new Map()
+  const tri=(name,a,b,c0,inside)=>{
+   const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2]
+   const vx=c0[0]-a[0],vy=c0[1]-a[1],vz=c0[2]-a[2]
+   const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx
+   const mx=(a[0]+b[0]+c0[0])/3-inside[0],my=(a[1]+b[1]+c0[1])/3-inside[1],mz=(a[2]+b[2]+c0[2])/3-inside[2]
+   if(!parts.has(name))parts.set(name,[])
+   const out=parts.get(name)
+   if(nx*mx+ny*my+nz*mz<0)out.push(a,c0,b)
+   else out.push(a,b,c0)
+  }
+  const solid=(name,bottom,top)=>{
+   const all=[...bottom,...top]
+   const center=[0,1,2].map(k=>all.reduce((sum,p)=>sum+p[k],0)/all.length)
+   const n0=bottom.length
+   for(let i=1;i<n0-1;i++){tri(name,bottom[0],bottom[i],bottom[i+1],center);tri(name,top[0],top[i],top[i+1],center)}
+   for(let i=0;i<n0;i++){
+    const j=(i+1)%n0
+    tri(name,bottom[i],bottom[j],top[j],center)
+    tri(name,bottom[i],top[j],top[i],center)
+   }
+  }
+  // Объём между двумя прямоугольниками; y — относительно основания.
+  const blok=(name,u,v,y,du,dv,h,tu=du,tv=dv,shiftU=0,shiftV=0)=>{
+   const ring=(a,b,yy,w,l)=>[[a-w/2,yy,b-l/2],[a+w/2,yy,b-l/2],[a+w/2,yy,b+l/2],[a-w/2,yy,b+l/2]]
+   solid(name,ring(u,v,y,du,dv),ring(u+shiftU,v+shiftV,y+h,tu,tv))
+  }
+  const ang=m.ang
+  const collision=(u,v,du,dv)=>{const [x,z]=pt(u,v);tverdoe(x,z,du,dv,ang)}
+
+  // Две низкие ступени и главный коричневый гранитный постамент.
+  blok('pobedaGranit',0,0,.12,9.6,11.2,.22)
+  blok('pobedaGranit',0,0,.34,8.8,10.4,.18)
+  blok('pobedaGranit',0,0,.52,6.8,8.6,.72)
+  blok('pobedaGranitSvetlyy',0,0,1.24,6.9,8.7,.10)
+  collision(0,0,9.6,11.2)
+
+  // Два высоких сужающихся бетонных пилона с узким просветом.
+  for(const side of [-1,1]){
+   const h=side<0?31.5:31.0
+   blok('pobedaBeton',0,side*2.55,1.34,2.25,3.75,h,.40,.20,0,-side*1.60)
+  }
+  // Низкая бронзовая плита между пилонами и Вечным огнём.
+  blok('pobedaBronza',3.0,0,1.34,.65,4.6,.30,.40,4.3)
+
+  // Вечный огонь на оси перед восточной стороной обелиска.
+  if(free(5.2,8.8,-1.8,1.8)){
+   const fu=7.0
+   blok('pobedaGranitSvetlyy',fu,0,.12,3.0,3.0,.28)
+   const ring=(r,y)=>Array.from({length:10},(_,i)=>{
+    const a=i*Math.PI/5,rr=i%2?r*.43:r
+    return [fu+Math.cos(a)*rr,y,Math.sin(a)*rr]
+   })
+   const outer=ring(1.40,.40),inner=ring(1.36,.54),ridge=ring(.30,.86)
+   for(let i=0;i<10;i++){
+    const j=(i+1)%10
+
+    // Каждый сектор звезды выпуклый; отдельные грани ориентируем по нормали.
+    const up=(a,b,d)=>tri('pobedaBronza',a,b,d,[(a[0]+b[0]+d[0])/3,-10,(a[2]+b[2]+d[2])/3])
+    up(inner[i],inner[j],ridge[j]);up(inner[i],ridge[j],ridge[i])
+
+
+    const inward=[fu,.47,0]
+    tri('pobedaBronza',outer[i],outer[j],inner[j],inward)
+    tri('pobedaBronza',outer[i],inner[j],inner[i],inward)
+   }
+   const bowl=(name,y0,y1,r0,r1,off=0)=>{
+    const rr=(r,y,o)=>Array.from({length:8},(_,i)=>[fu+o+Math.cos(i*Math.PI/4)*r,y,Math.sin(i*Math.PI/4)*r])
+    solid(name,rr(r0,y0,0),rr(r1,y1,off))
+   }
+   bowl('hierro',.80,.96,.40,.43)
+   bowl('pobedaPlamya',.94,1.48,.29,.15,.04)
+   bowl('pobedaPlamya',1.48,1.95,.15,.01,-.04)
+   bowl('pobedaPlamyaYadro',.96,1.48,.17,.015,0)
+   collision(fu,0,3,3)
+  }
+
+  // Ряд низких гранитных стел вдоль северной стороны мемориальной площади.
+  if(free(7,25,-13.6,-12.0)){
+   blok('pobedaGranit',16,-12.8,.12,18,1.5,.18)
+   const heights=[2.25,1.85,1.45,1.25,1.08,.96,.86,.76]
+   for(let i=0;i<heights.length;i++){
+    const u=8.1+i*2.05,h=heights[i]
+    blok('pobedaGranit',u,-12.8,.30,1.9,.85,h,i===0?1.35:.85,.65)
+    if(i<2||i===4||i===6){
+     const cy=.30+h*.48,r=i===0?.43:.25
+     for(let k=0;k<10;k++){
+      const a0=Math.PI/2+k*Math.PI/5,a1=Math.PI/2+(k+1)*Math.PI/5
+      const r0=k%2?r*.42:r,r1=(k+1)%2?r*.42:r
+      const point=(rad,ang,out=0)=>{
+       const yy=cy+Math.sin(ang)*rad
+       return [u+Math.cos(ang)*rad,yy,-12.8+.425+.018]
+      }
+      const A=[u,cy,-12.8+.443],B=point(r0,a0),C=point(r1,a1)
+      tri('pobedaBronza',A,B,C,[u,cy,-13.5])
+     }
+    }
+   }
+   collision(16,-12.8,18,1.5)
+  }
+
+  for(const [name,verts] of parts){
+   const pos=[]
+   for(const [u,y,v] of verts){
+    const [x,z]=pt(u,v)
+    pos.push(x-m.x,altura(x,z)+y,z-m.z)
+   }
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+   geo.computeVertexNormals();geo.computeBoundingSphere()
+   const mesh=new T.Mesh(geo,R.mat[name])
+   mesh.position.set(m.x,0,m.z)
+   mesh.name=name==='pobedaBeton'?'pobeda-obelisk':'pobeda-'+(name.startsWith('pobeda')?name.slice(6).toLowerCase():name)
+   mesh.castShadow=n>0&&!name.includes('Plamya')
+   mesh.receiveShadow=n>0
+   mesh.matrixAutoUpdate=false;mesh.updateMatrix()
+   mesh.userData.esPaisaje=true
+   g.add(mesh)
   }
  }
 
