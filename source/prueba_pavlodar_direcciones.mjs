@@ -124,6 +124,37 @@ assert.deepEqual(
  assert.deepEqual(Object.fromEntries([...anchos].sort()),{'1056/0/6':28,'352/1/2':1,'528/1/3':98},'anchura y carriles del проспект Нурсултана Назарбаева')
 }
 
+// Дороги не должны становиться уже, чем до #6 (a5ac2de9). Точка: [x, z, полуширина в см, полосы].
+{
+ const anteriores=jsonBin(leer('../map-source/pavlodar_widths_before6.json.gz'))
+ const distancia=(p,linea)=>{
+  let mejor=Infinity
+  for(let i=1;i<linea.length;i++){
+   const [x,z]=linea[i-1],[X,Z]=linea[i],dx=X-x,dz=Z-z,l2=dx*dx+dz*dz
+   const t=l2?Math.max(0,Math.min(1,((p[0]-x)*dx+(p[1]-z)*dz)/l2)):0
+   mejor=Math.min(mejor,Math.hypot(x+t*dx-p[0],z+t*dz-p[1]))
+  }
+  return mejor
+ }
+ let comprobados=0
+ for(const [id,puntos] of Object.entries(anteriores)){
+  const vias=datos.get(id)?.[0]||[]
+  for(const p of puntos){
+   const coinciden=vias.filter(v=>distancia(p,v[3])<.15)
+   assert.ok(coinciden.length,'нет дороги в '+id+': '+p)
+   const ancho=Math.max(...coinciden.map(v=>v[0])),carriles=Math.max(...coinciden.map(v=>v[7]))
+   assert.ok(ancho>=p[2]&&carriles>=p[3],'дорога сузилась в '+id+': '+JSON.stringify({p,ancho,carriles}))
+   comprobados++
+  }
+ }
+ // 15 фрагментов, суженных в #6: Каирбаева и две безымянные односторонние дороги.
+ for(const [id,x,z] of [["156_156",40017.36,39767.54],["157_156",40192.05,39757.35],["158_156",40368.73,39744.66],["180_195",46153.99,49761.19],["180_195",46151.19,49742.04],["181_194",46379.87,49593.39],["181_194",46365.77,49582.94],["181_195",46249.21,49704.63],["181_195",46231.87,49691.86],["182_192",46686.34,49147.81],["182_192",46679.01,49147.06],["182_193",46599,49293.2],["182_193",46584.3,49293.1],["182_194",46491.02,49462.76],["182_194",46482.45,49448.01]]){
+  const coinciden=datos.get(id)[0].filter(v=>distancia([x,z],v[3])<.15)
+  assert.ok(coinciden.some(v=>v[0]>=352&&v[7]>=2&&v[4]===1),'не восстановлен односторонний фрагмент '+id+' '+[x,z])
+ }
+ console.log('Ширина дорог проверена: '+comprobados+' прежних фрагментов, сужений нет')
+}
+
 // Destinos, misiones, tiendas y paradas conservados de main 3ff2841.
 const huella=x=>sha(JSON.stringify(x))
 assert.equal(huella(SERVICIOS),'c3c3c7eefcbbc6b57bf57b34341a9adf97e72dd813bb5c6eb73463d9532d5930','los destinos existentes han cambiado')
