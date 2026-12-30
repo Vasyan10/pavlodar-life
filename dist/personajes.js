@@ -337,7 +337,7 @@ export function personajes({T,scene,p,altura}){
  let abierto=null,cerca=null
  function abrir(d){if(abierto&&abierto!==d)abierto.cerrar();abierto=d}
  function soltar(d){if(abierto===d)abierto=null}
- // E a pie: confirma lo abierto o habla con el más cercano. true si se usó.
+ // F a pie: confirma lo abierto o habla con el más cercano. true si se usó.
  function hablar(){
   if(p.seat)return false
   if(abierto){abierto.e();return true}
