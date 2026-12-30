@@ -63,8 +63,8 @@ function выполнитьЗаказ(g){
  g.mover(d);g.tick()
 }
 
-// 1. Ставки такси с учётом бонусов: 1730 + 1,5 ₸/м, 800 м с бонусами около 5000 ₸.
-assert.match(leer('dist/trabajos.js'),/export const TARIFA_TAXI=\{base:1730,metro:1\.5,referencia:800\}/)
+// 1. Ставки такси только за километр: 800–2000 ₸/км.
+assert.match(leer('dist/trabajos.js'),/export const TARIFA_TAXI=\{base:0,metro:1\.4,referencia:800,minKm:800,maxKm:2000,pasoKm:100\}/)
 assert.match(leer('dist/trabajos.js'),/taxi:\{nombre:'Taxista',base:TARIFA_TAXI\.base,metro:TARIFA_TAXI\.metro,/)
 
 // 2. До устройства в Region своя машина (в том числе Grandeur) только отправляет в таксопарк.
@@ -118,10 +118,10 @@ assert.match(leer('dist/trabajos.js'),/taxi:\{nombre:'Taxista',base:TARIFA_TAXI\
  assert.equal(pagos.length,до+1)
  assert.equal(g.api.totales.taxi,taxiДо+1,'заказ на своей машине идёт в общий счётчик такси')
  assert.equal(g.api.totales.viajes,viajesДо+1)
- // Оплата по ставке такси: (1730 + 1,5 × путь) с надбавками не больше ×1,2×1,5 и округлением до 50.
+ // Оплата по ставке такси за километр, без надбавок.
  const путь=Math.hypot(s.destino?.x??0,0)
  const оплата=pagos.at(-1)
- assert.ok(оплата>=1700&&оплата<=(1730+1.5*3000)*1.2*1.5+100,'оплата вне диапазона ставки такси: '+оплата+' '+путь)
+ assert.ok(оплата>=100&&оплата<=2*3000+100,'оплата вне диапазона ставки такси: '+оплата+' '+путь)
  // Завершение: двойное нажатие, машина остаётся у игрока.
  g.api.alternar();assert.equal(g.api.activo,true)
  g.api.alternar();assert.equal(g.api.activo,false)
@@ -171,8 +171,20 @@ assert.match(leer('dist/trabajos.js'),/taxi:\{nombre:'Taxista',base:TARIFA_TAXI\
   g.p.seat=c;g.tick();g.api.alternar()
   assert.equal(g.api.activo,false,'смена не должна начаться: '+JSON.stringify(c))
  }
- g.p.seat=calle();g.tick()
- assert.ok(g.mensajes.at(-1).includes('Para trabajar de taxista'),'уличная машина по-прежнему отправляет в Region')
+ g.p.seat=calle();g.tick();g.api.alternar()
+ assert.equal(g.api.contratadoTaxi(),true)
+ assert.equal(g.api.activo,false)
+ assert.match(g.mensajes.at(-1),/Ya trabajas en Region/)
+ assert.match(g.mensajes.at(-1),/\/car/)
+ assert.doesNotMatch(g.mensajes.at(-1),/postúlate/)
+ g.p.seat=servicio();g.tick();g.api.alternar()
+ assert.equal(g.api.activo,false)
+ assert.match(g.mensajes.at(-1),/Ya trabajas en Region/)
+ const nuevo=disco
+ disco=null
+ const h=sesion();h.p.seat=calle();h.api.alternar()
+ assert.match(h.mensajes.at(-1),/Para trabajar de taxista/,'неустроенный водитель отправляется в Region')
+ disco=nuevo
  // Купленная в салоне машина тоже подходит.
  g.p.seat=propia('cobalt');g.api.alternar()
  assert.equal(g.api.estado().propio,true)
@@ -221,6 +233,9 @@ assert.match(leer('dist/juego.js'),/e\.code==='KeyK'/)
  context.__garaje={estado:()=>({autoActivo:car})}
 assert.equal(g2.api.empezarPropioDesdeCentro(),true)
  assert.equal(g2.api.estado().fase,'abordar')
+ g2.tick()
+ assert.match(g2.panel.innerHTML,/Sube a tu propio auto \(\d+ s\)/)
+ assert.doesNotMatch(g2.panel.innerHTML,/vehículo asignado/)
  g2.p.seat=car;g2.tick()
  assert.equal(g2.api.estado().fase,'recoger')
  g2.api.terminar()
@@ -235,5 +250,51 @@ assert.equal(g2.api.empezarPropioDesdeCentro(),true)
 }
 assert.match(leer('dist/centroTrabajo.js'),/data-propio/)
 assert.equal((await import('../dist/ruso.js')).default['Trabajar en tu auto'],'Работать на своей машине')
+
+// 13. Оплата такси: расстояние между точками, зафиксированное при посадке пассажира.
+{
+ disco=null;context.__garaje=undefined
+ const суммы=[]
+ for(const объезд of [false,true]){
+  const g=sesion();g.p.seat=propia();context.__garaje={estado:()=>({autoActivo:g.p.seat})}
+  assert.equal(g.api.empezarPropioDesdeCentro(),true)
+  let s=g.api.estado()
+  s.destino.x0=s.destino.x=s.origen.x+800
+  s.destino.z0=s.destino.z=s.origen.z
+  s.destino.fijo=false
+  g.mover(s.origen);g.tick()
+  s=g.api.estado()
+  assert.equal(s.fase,'llevar')
+  assert.equal(s.recorrido,800)
+  const тариф=s.tarifaKm
+  g.p.seat.odometro=123456
+  if(объезд){
+   // Длинный объезд и последующее уточнение точки назначения не меняют оплату.
+   for(const [dx,dz] of [[0,300],[400,300],[400,-200]]){
+    g.mover({x:s.origen.x+dx,z:s.origen.z+dz});g.p.v=10;g.tick(1)
+   }
+   assert.equal(g.api.estado().recorrido,800)
+  }
+  s.destino.fijo=true;s.destino.x=s.origen.x+830
+  g.mover(s.destino);g.tick()
+  assert.equal(pagos.at(-1),Math.round(тариф*800/1000),'оплата за 800 м, зафиксированные при посадке')
+  суммы.push(pagos.at(-1)/тариф)
+  context.__garaje=undefined
+ }
+ assert.ok(Math.abs(суммы[0]-.8)<.001&&Math.abs(суммы[1]-.8)<.001)
+
+ // Служебная машина: панель по-прежнему просит сесть в служебный автомобиль.
+ const g=sesion()
+ assert.equal(g.api.empezarDesdeCentro('taxi',servicio()),true)
+ g.tick()
+ assert.match(g.panel.innerHTML,/Sube al vehículo asignado/)
+ g.api.terminar()
+
+ for(const lang of ['ruso','ingles','kazajo']){
+  const dic=(await import('../dist/'+lang+'.js')).default
+  for(const k of ['Sube a tu propio auto ({n} s)','No subiste a tu propio auto','Ya trabajas en Region. En este carro no se puede empezar un turno de taxi. Usa tu propio auto (/car) o el del taxipark: {lugar}.'])
+   assert.ok(dic[k]?.trim(),lang+': '+k)
+ }
+}
 
 console.log('Такси на своей машине: устройство, смена, счётчик, ставки и крайние случаи проверены')

@@ -15,6 +15,7 @@
 import {Economia} from './economia.js'
 import {Empresas} from './empresas.js'
 import {capacidadVehiculo} from './asientos.js'
+import {crearAutosPropios,limpiarAp,limpiarAs} from './autosPropios.js'
 export {capacidadVehiculo}
 export const CUPO=50,LARGO=1024,MAX_NOMBRE=20,SALA_PAVLODAR='pavlodar'
 export const APODO_DUENO='Vasyan',AUTO_DUENO_ID='grandeur2017'
@@ -135,6 +136,7 @@ export class Mesa{
   this.economia=new Economia({almacen:opciones?.almacen,ahora:this.ahora})
   this.empresas=new Empresas({economia:this.economia,almacen:opciones?.almacen,ahora:this.ahora})
   this._pendiente=Promise.resolve()
+  this.autos=crearAutosPropios(this,{esVehiculoDueno,CUPO})
  }
  encolarAsync(fn){
   const tarea=this._pendiente.then(fn).catch(()=>{})
@@ -148,9 +150,9 @@ export class Mesa{
   let j=this.gente.get(ws)
   if(!j){
    const att=ws.deserializeAttachment()||{}
-   const {id,nombre='',f=null,secreto=null,expulsado=false,dueno=false,vj=null,cuentaAuth=false,apodoNorm=''}=att
+   const {id,nombre='',f=null,secreto=null,expulsado=false,dueno=false,vj=null,ap=null,as=null,cuentaAuth=false,apodoNorm=''}=att
    const vjLimpio=Array.isArray(vj)&&typeof vj[0]==='string'&&Number.isInteger(vj[1])&&vj[1]>=1?[vj[0],vj[1]]:null
-   this.gente.set(ws,j={ws,id,nombre,d:null,f,secreto,expulsado,dueno:!!dueno,vj:vjLimpio,cuentaAuth:!!cuentaAuth,apodoNorm,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!att.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
+   this.gente.set(ws,j={ws,id,nombre,d:null,f,secreto,expulsado,dueno:!!dueno,vj:vjLimpio,ap:limpiarAp(ap),as:limpiarAs(as),cuentaAuth:!!cuentaAuth,apodoNorm,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!att.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
   }
   return j
  }
@@ -160,7 +162,8 @@ export class Mesa{
   const secreto=crypto.randomUUID()
   ws.serializeAttachment({id,nombre:'',secreto})
   this.recordar(ws)
-  ws.send(JSON.stringify({t:'hola',v:2,id,secreto,cupo:CUPO,jugadores:todos.filter(w=>w!==ws).map(w=>this.recordar(w)).filter(j=>j.nombre&&!j.expulsado).map(j=>({id:j.id,nombre:j.nombre,d:j.d,f:j.f,...(j.vj?{vj:j.vj}:{})}))}))
+  const autos=this.autos.listaParaHola(todos,ws)
+  ws.send(JSON.stringify({t:'hola',v:2,id,secreto,cupo:CUPO,...(autos.length?{autos}:{}),jugadores:todos.filter(w=>w!==ws).map(w=>this.recordar(w)).filter(j=>j.nombre&&!j.expulsado).map(j=>({id:j.id,nombre:j.nombre,d:j.d,f:j.f,...(j.vj?{vj:j.vj}:{}),...(j.as?{as:j.as}:{})}))}))
  }
  // Returns false when the connection must be closed for flooding.
  frenar(j){
@@ -172,7 +175,7 @@ export class Mesa{
  }
  mandar(j,texto){if(j.expulsado)return;try{j.ws.send(texto)}catch{}}
  guardar(j){
-  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.dueno?{dueno:true}:{}),...(j.vj?{vj:j.vj}:{}),...(j.cuentaAuth?{cuentaAuth:true,apodoNorm:j.apodoNorm}:{}),...(j.expulsado?{expulsado:true}:{})})
+  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.dueno?{dueno:true}:{}),...(j.vj?{vj:j.vj}:{}),...(j.ap?{ap:j.ap}:{}),...(j.as?{as:j.as}:{}),...(j.cuentaAuth?{cuentaAuth:true,apodoNorm:j.apodoNorm}:{}),...(j.expulsado?{expulsado:true}:{})})
  }
  pasajerosDe(driverId,todos){
   const lista=[]
@@ -304,7 +307,7 @@ export class Mesa{
    if(!j.nombre||!Array.isArray(m.d)||m.d.length!==DATOS||!m.d.every(Number.isFinite))return true
    // La primera posición y la de parada llegan a todos: quien está lejos y quieto no vuelve a enviar.
    if(!j.d)j.aTodos=true
-   j.d=m.d;j.nuevo=true
+   j.d=m.d;j.nuevo=true;this.autos.alMover(j,todos)
    this.empresas.actualizarPosicion(j,todos,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
    const t=this.ahora()
    // Flush on the 5 Hz cadence, or immediately on a stop confirmation (q:1) rate-limited per player
@@ -333,8 +336,10 @@ export class Mesa{
      if(w===ws)continue
      const o=this.recordar(w)
      if(o.expulsado||o.id!==a.id||!o.secreto||o.secreto!==a.secreto)continue
-     this.sacarPasajeros(o.id,'conductor_salio',todos.filter(x=>x!==w))
-     o.vj=null;o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
+     const restoEv=todos.filter(x=>x!==w)
+     this.sacarPasajeros(o.id,'conductor_salio',restoEv)
+     this.autos.alSalir(o,restoEv)
+     o.vj=null;o.ap=null;o.as=null;o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
      this.guardar(o);this.gente.delete(w)
      if(o.nombre)this.avisar(o,JSON.stringify({t:'sale',de:o.id}),todos.filter(x=>x!==w&&x!==ws))
      try{w.close(1000,'Reconectado')}catch{}
@@ -355,12 +360,15 @@ export class Mesa{
   if(m.t==='voz')return this.voz(j,m,todos)
   if(m.t==='vs')return this.senal(j,m,todos)
   if(m.t==='vj')return this.viaje(j,m,todos)
+  if(m.t==='ap')return this.autos.recibir(j,m,todos)
   if(m.t==='f'){
    const prevVe=j.f?.ve||''
    let ve=typeof m.ve==='string'?m.ve.slice(0,40):''
-   if(esVehiculoDueno(ve)&&!j.dueno)ve=''
+   if(esVehiculoDueno(ve)&&!j.dueno&&!this.autos.puedeConducirDueno(j,todos))ve=''
    j.f={ve,b:Number.isSafeInteger(m.b)&&m.b>=0?m.b:0,v:Number.isInteger(m.v)&&m.v>=0&&m.v<=100?m.v:100}
    if(ve&&j.vj)this.bajarPasajero(j,'conduce',todos)
+   if(ve&&j.as&&j.as[1]>=1)this.autos.bajarUno(j,'conduce',todos)
+   if(prevVe&&prevVe!==ve&&j.as&&j.as[1]===0)this.autos.bajarUno(j,ve?'cambio':'bajo',todos)
    if(prevVe&&prevVe!==ve)this.sacarPasajeros(j.id,ve?'cambio_vehiculo':'conductor_salio',todos)
    this.guardar(j)
    this.avisar(j,JSON.stringify({t:'f',de:j.id,...j.f}),todos)
@@ -447,8 +455,8 @@ export class Mesa{
   if(ws.deserializeAttachment()?.expulsado){this.gente.delete(ws);return}
   const j=this.gente.get(ws)??this.recordar(ws)
   const resto=todos.filter(w=>w!==ws)
-  if(j.nombre)this.sacarPasajeros(j.id,'conductor_salio',resto)
-  j.vj=null
+  if(j.nombre){this.sacarPasajeros(j.id,'conductor_salio',resto);this.autos.alSalir(j,resto)}
+  j.vj=null;j.ap=null;j.as=null
   this.gente.delete(ws)
   this.empresas.alSalir(j,resto,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
   if(j.nombre)this.avisar(j,JSON.stringify({t:'sale',de:j.id}),resto)

@@ -23,15 +23,17 @@ import {distancia} from './cartografia.js'
 import {segun} from './leyendas.js'
 import {hospitalPara} from './urgencias.js'
 
-// Ставки ceny.json включают бонусы. Такси: 800 м с чаевыми и средним бонусом серии за 20 заказов — около 5 000 ₸.
-export const TARIFA_TAXI={base:1730,metro:1.5,referencia:800}
-// Мотокурьер: нужны права и маршруты длиннее. По той же оценке около 100 000 ₸/ч,
+// Такси: фиксированной оплаты, бонуса серии и чаевых нет. Ставка за км выбирается для каждого заказа.
+export const TARIFA_TAXI={base:0,metro:1.4,referencia:800,minKm:800,maxKm:2000,pasoKm:100}
+// Мотокурьер: нужны права и маршруты длиннее. По той же оценке около 40 000 ₸/ч,
 // больше велокурьера и меньше такси.
-export const PAGO_REPARTO_MOTO=Object.freeze({base:600,metro:1,multaTarde:.5,propina:150})
+export const PAGO_REPARTO_MOTO=Object.freeze({base:230,metro:.39,multaTarde:.5,propina:58})
 // Аренда служебной машины: 10% удерживается с каждой выплаты, без предоплаты (рекомендация ceny.json,
 // потому что смену можно закончить в любое время). На своей машине аренды нет.
 export const ARRIENDO_VEHICULO=.1
-export function tarifaTexto(tipo,vehiculo=null){
+export function tarifaTexto(tipo,vehiculo=null,tarifaKm=null){
+ if(tipo==='taxi')return tarifaKm?tr('Pago: {tarifa} por km, sin tarifa fija',{tarifa:pesos(tarifaKm)}):
+  tr('Pago: {min}–{max} por km, depende del pedido',{min:pesos(TARIFA_TAXI.minKm),max:pesos(TARIFA_TAXI.maxKm)})
  const c=tipo==='taxi'?TARIFA_TAXI:tipo==='domicilio'?(vehiculo&&!esBici(vehiculo)?PAGO_REPARTO_MOTO:PAGO_REPARTO):null
  if(!c)return ''
  return tr('Pago: {base} + {metro} por km',{base:pesos(c.base),metro:pesos(c.metro*1000)})
@@ -216,14 +218,19 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(cfg===repartoBicicleta)destino.bici=true
   if(!destino.fijo)ajustar(destino)
   fase='recoger';golpes=0;ajuste=0
+  if(t==='taxi'){
+   const {minKm,maxKm,pasoKm}=TARIFA_TAXI
+   destino.tarifaKm=minKm+pasoKm*Math.min((maxKm-minKm)/pasoKm,Math.floor(Math.random()*((maxKm-minKm)/pasoKm+1)))
+  }
   cliente=azar(clientes);ocultar()
   const a=anden(origen)
   if(a)parar(cliente,a.x,a.z)
   colocar(origen)
-  say(tr('{oficio} · {tarea} a {n} m',{oficio:tr(cfg.nombre),tarea:tr(cfg.recoger),n:Math.round(Math.hypot(origen.x-p.x,origen.z-p.z))}))
+  say(tr('{oficio} · {tarea} a {n} m',{oficio:tr(cfg.nombre),tarea:tr(cfg.recoger),n:Math.round(Math.hypot(origen.x-p.x,origen.z-p.z))})+(t==='taxi'?' · '+tarifaTexto('taxi',carro,destino.tarifaKm):''))
  }
  function recoger(){
   const cfg=oficio()
+  // Оплата фиксируется при посадке по расстоянию между точками посадки и назначения, не по одометру.
   fase='llevar';reloj=0;recorrido=Math.hypot(destino.x-origen.x,destino.z-origen.z)
   // Domicilios: el tiempo sale de la distancia y de lo que corre el vehículo.
   limite=cfg.reloj?(cfg===repartoBicicleta?DISTANCIAS_BICI.tiempoBase+recorrido/DISTANCIAS_BICI.velocidad:24+recorrido/(carro.tipo==='moto'||t==='ambulancia'?7.5:4.2)):0
@@ -238,19 +245,19 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   destino.pagado=true
   const cfg=oficio()
   const tarifaReparto=t==='domicilio'?(esBici(carro)?PAGO_REPARTO:PAGO_REPARTO_MOTO):null
-  let pago=tarifaReparto?tarifaReparto.base+tarifaReparto.metro*recorrido:cfg.base+cfg.metro*recorrido,nota=''
+  let pago=t==='taxi'?destino.tarifaKm*recorrido/1000:tarifaReparto?tarifaReparto.base+tarifaReparto.metro*recorrido:cfg.base+cfg.metro*recorrido,nota=''
   if(t==='app'&&carro.sport){pago*=1.5;nota=' · '+tr('viaje de lujo')}
   if(cfg.reloj){
    if(reloj>limite){pago*=tarifaReparto?tarifaReparto.multaTarde:.5;nota=' · '+tr(cfg.tarde||'llegó frío: media paga')}
    else if(reloj<limite*.7){pago+=tarifaReparto?tarifaReparto.propina:3000;nota=' · '+tr(cfg.rapido||'propina por rápido')}
   }else{
    if(golpes){pago*=Math.max(.4,1-.15*golpes);nota=' · '+tr('menos por los golpes')}
-   else if(reloj<12+recorrido/9){pago*=1.2;nota=' · '+tr('propina')}
+   else if(t!=='taxi'&&reloj<12+recorrido/9){pago*=1.2;nota=' · '+tr('propina')}
   }
   racha++
-  const bono=Math.min(.5,.1*(racha-1))
-  // Такси и курьер округляются до 50 ₸, как в ceny.json; остальные работы — как раньше, до 100 ₸.
-  const paso=t==='taxi'||t==='domicilio'?50:100
+  const bono=t==='taxi'?0:Math.min(.5,.1*(racha-1))
+  // Такси и курьер округляются до 1 ₸; остальные работы — как раньше, до 100 ₸.
+  const paso=t==='taxi'||t==='domicilio'?1:100
   pago=Math.round(pago*(1+bono)/paso)*paso
   const alquiler=vehiculoAlquilado()?Math.round(pago*ARRIENDO_VEHICULO):0
   pago-=alquiler
@@ -307,6 +314,8 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
     return say(repartoBici?avisoLic+' '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)}):avisoLic)
    }
    const lugar=etiquetaLugar('centroTrabajo')
+   if(totales.taxista&&(tipo==='app'||tipo==='taxi'))
+    return say(tr('Ya trabajas en Region. En este carro no se puede empezar un turno de taxi. Usa tu propio auto (/car) o el del taxipark: {lugar}.',{lugar}))
    const marcado=marcarLugar('centroTrabajo')
    const aviso=tr(marcado?'Para trabajar de taxista, postúlate aquí: {lugar}. Ruta marcada.':'Para trabajar de taxista, postúlate aquí: {lugar}.',{lugar})
    return say(repartoBici&&!tieneLicencia()?aviso+' '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)}):aviso)
@@ -392,10 +401,10 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    const cfg=oficio(),llevar=fase==='llevar'
    const resta=llevar&&limite?Math.ceil(limite-reloj):null
    const tiempo=resta===null?'':`<span class="tiempo${resta<=12?' apurado':''}">⏱ ${resta<0?tr('tarde'):Math.floor(resta/60)+':'+String(resta%60).padStart(2,'0')}</span>`
-   const obj=fase==='abordar'?tr('Sube al vehículo asignado ({n} s)',{n:Math.max(1,Math.ceil(45-fuera))}):fase==='pausa'?tr('Buscando el siguiente viaje…'):fuera>0?tr('Vuelve al vehículo ({n} s)',{n:Math.ceil(15-fuera)}):
+   const obj=fase==='abordar'?tr(propio?'Sube a tu propio auto ({n} s)':'Sube al vehículo asignado ({n} s)',{n:Math.max(1,Math.ceil(45-fuera))}):fase==='pausa'?tr('Buscando el siguiente viaje…'):fuera>0?tr('Vuelve al vehículo ({n} s)',{n:Math.ceil(15-fuera)}):
     llevar?tr('{tarea} a {d}',{tarea:tr(cfg.llevar),d:nombreDe(destino)}):tr(cfg.recoger)
    const aviso=confirmar>0?`<div class="aviso">${tr(esReparto()?'Pulsa de nuevo para terminar el reparto. El pedido sin entregar no se paga.':'Pulsa de nuevo para terminar el turno')}</div>`:''
-   html=`<b>${propio?'🚕 '+tr('Taxi en tu auto'):tr(cfg.nombre)}${racha?' · '+tr('racha {n}',{n:racha}):''}</b><div class="obj">${obj}</div>${aviso}<div class="meta"><span>${dist!=null?distancia(dist):''}</span>${tiempo}<span>${pesos(turno.ganado)}</span></div>${vehiculoAlquilado()?`<div class="meta"><span>${tr('Alquiler 10%: retenido {plata}',{plata:pesos(turno.alquiler||0)})}</span></div>`:(t==='taxi'||t==='domicilio')&&!turno.viajes?`<div class="meta"><span>${tarifaTexto(t,carro)}</span></div>`:''}`
+   html=`<b>${propio?'🚕 '+tr('Taxi en tu auto'):tr(cfg.nombre)}${racha&&t!=='taxi'?' · '+tr('racha {n}',{n:racha}):''}</b><div class="obj">${obj}</div>${aviso}<div class="meta"><span>${dist!=null?distancia(dist):''}</span>${tiempo}<span>${pesos(turno.ganado)}</span></div>${t==='taxi'&&destino&&(fase==='recoger'||fase==='llevar')?`<div class="meta"><span>${tarifaTexto(t,carro,destino.tarifaKm)}</span></div>`:''}${vehiculoAlquilado()?`<div class="meta"><span>${tr('Alquiler 10%: retenido {plata}',{plata:pesos(turno.alquiler||0)})}</span></div>`:t==='domicilio'&&!turno.viajes?`<div class="meta"><span>${tarifaTexto(t,carro)}</span></div>`:''}`
   }
   if(!t&&ver&&html&&p.seat&&!p.seat.pasajeroOnline&&(alVolantePropio()&&soloCentro||tipoDe(p.seat)==='domicilio'||tipoDe(p.seat)==='taxi'&&!soloCentro)){
    const tipoTarifa=alVolantePropio()&&soloCentro?'taxi':tipoDe(p.seat)
@@ -418,7 +427,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    if(p.seat===carro){fuera=0;nuevoViaje();if(t)pintar();return}
    fuera+=dt
    const dist=Math.hypot(carro.x-p.x,carro.z-p.z)
-   if(fuera>45||dist>65)return terminar(tr('No subiste al vehículo asignado'))
+   if(fuera>45||dist>65)return terminar(tr(propio?'No subiste a tu propio auto':'No subiste al vehículo asignado'))
    colocar({x:carro.x,z:carro.z})
    pintar(dist)
    return
@@ -488,7 +497,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  api.infoPago=tipo=>{
   const tarifa=tarifaTexto(tipo)
   if(!tarifa)return ''
-  const alquiler=tr('Alquiler del vehículo: 10% de cada pago, sin adelanto. En un turno medio de 1 hora es unos {plata}.',{plata:pesos(100000*ARRIENDO_VEHICULO)})
+  const alquiler=tr('Alquiler del vehículo: 10% de cada pago, sin adelanto. En un turno medio de 1 hora es unos {plata}.',{plata:pesos(47000*ARRIENDO_VEHICULO)})
   const saldo=Number(arsenal.plata||0)<=0?' '+tr('No tienes dinero: aun así puedes alquilar, el alquiler se descuenta solo de los pagos.'):''
   return '<small>'+tarifa+'</small><small>'+alquiler+saldo+'</small>'
  }
@@ -509,7 +518,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  api.totales=totales
  // Para pruebas: en qué va el turno.
  api.contratadoTaxi=()=>!!totales.taxista
- api.estado=()=>({tipo:t,propio,asignado,confirmar:confirmar>0,reintentos,encomienda,fase,origen,destino,racha,turno,limite,reloj,carro:carro?{x:carro.x,z:carro.z,deTrabajo:carro.deTrabajo||null,salud:carro.salud}:null,cliente:cliente?.ver?[cliente.x,cliente.z]:null})
+ api.estado=()=>({tipo:t,recorrido,tarifaKm:t==='taxi'?destino?.tarifaKm??null:null,propio,asignado,confirmar:confirmar>0,reintentos,encomienda,fase,origen,destino,racha,turno,limite,reloj,carro:carro?{x:carro.x,z:carro.z,deTrabajo:carro.deTrabajo||null,salud:carro.salud}:null,cliente:cliente?.ver?[cliente.x,cliente.z]:null})
  globalThis.__camello=api
  return api
 }

@@ -62,10 +62,10 @@ function выполнитьЗаказ(g){
  g.mover(d);g.tick()
 }
 
-const r50=n=>Math.round(n/50)*50
+const r50=n=>Math.round(n)
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 
-assert.deepEqual({...PAGO_REPARTO},{base:500,metro:.8,multaTarde:.5,propina:100})
+assert.deepEqual({...PAGO_REPARTO},{base:234,metro:.372,multaTarde:.5,propina:47})
 
 // Прогнать заказ и вернуть путь и сумму.
 function заказ(g,ожидание=0){
@@ -75,11 +75,13 @@ function заказ(g,ожидание=0){
  g.mover(s.origen);g.tick()
  assert.equal(g.api.estado().fase,'llevar')
  const st=g.api.estado(),путь=dist(st.origen,st.destino)
+ assert.equal(st.tarifaKm,s.tarifaKm,'ставка не меняется во время заказа')
  if(ожидание)g.tick(ожидание)
+ assert.equal(g.api.estado().tarifaKm,st.tarifaKm)
  const n=pagos.length
  g.mover(st.destino);g.tick()
  assert.equal(pagos.length,n+1,'одна выплата за заказ')
- return {путь,оплата:pagos.at(-1)}
+ return {путь,оплата:pagos.at(-1),тариф:st.tarifaKm}
 }
 
 // Велокурьер: 20 смен по 20 заказов, все заказы быстрые (чаев заслуживают почти всегда).
@@ -89,11 +91,11 @@ function заказ(g,ожидание=0){
   const g=sesion()
   g.p.seat={ride:true,tipo:'bike',x:g.p.x,z:g.p.z,salud:100,courier:'bicisInicio'}
   g.tick()
-  assert.match(g.panel.innerHTML,/Pago: 500 ₸ . 800 ₸ por km/)
+  assert.match(g.panel.innerHTML,/Pago: 234 ₸ . 372 ₸ por km/)
   g.api.alternar()
   for(let i=0;i<20;i++){
    const {путь,оплата}=заказ(g)
-   assert.equal(оплата,r50((500+.8*путь+100)*(1+Math.min(.5,.1*i))),'оплата курьера без аренды')
+   assert.equal(оплата,r50((234+.372*путь+47)*(1+Math.min(.5,.1*i))),'оплата курьера без аренды')
    сумма+=оплата;число++;всегоПуть+=путь
   }
   assert.doesNotMatch(g.panel.innerHTML,/Alquiler/)
@@ -101,7 +103,7 @@ function заказ(g,ожидание=0){
  const средняя=сумма/число
  // 56 с: оценка по физике игры с учётом подачи, выдачи и паузы 2,6 с.
  const вЧас=средняя*3600/56
- assert.ok(вЧас>=72000&&вЧас<=78000,'доход велокурьера в час '+вЧас+' ₸, средняя оплата '+средняя)
+ assert.ok(вЧас>=34000&&вЧас<=36200,'доход велокурьера в час '+вЧас+' ₸, средняя оплата '+средняя)
  console.log('Курьер: средняя оплата '+Math.round(средняя)+' ₸, средний путь '+Math.round(всегоПуть/число)+' м, заказов '+число)
 }
 
@@ -111,7 +113,7 @@ function заказ(g,ожидание=0){
  g.p.seat={ride:true,tipo:'bike',x:g.p.x,z:g.p.z,salud:100,courier:'bicisInicio'}
  g.api.alternar()
  const {путь,оплата}=заказ(g,1000)
- assert.equal(оплата,r50((500+.8*путь)*.5))
+ assert.equal(оплата,r50((234+.372*путь)*.5))
 }
 
 // Аренда при нулевом балансе: смена начинается, 10% удерживается из каждой выплаты, баланс не уходит в минус.
@@ -119,7 +121,7 @@ function заказ(g,ожидание=0){
  deps.arsenal.plata=0
  const g=sesion()
  const info=g.api.infoPago('taxi')
- assert.match(info,/Pago: 1730 ₸ . 1500 ₸ por km/)
+ assert.match(info,/Pago: 800 ₸–2000 ₸ por km, depende del pedido/)
  assert.match(info,/10%/)
  assert.match(info,/No tienes dinero/)
  assert.equal(deps.arsenal.plata,0)
@@ -129,8 +131,8 @@ function заказ(g,ожидание=0){
  assert.match(g.panel.innerHTML,/Alquiler 10%: retenido 0 ₸/)
  let аренда=0
  for(let i=0;i<3;i++){
-  const {путь,оплата}=заказ(g)
-  const брутто=r50((1730+1.5*путь)*1.2*(1+Math.min(.5,.1*i)))
+  const {путь,оплата,тариф}=заказ(g)
+  const брутто=Math.round(тариф*путь/1000)
   const удержание=Math.round(брутто*.1)
   аренда+=удержание
   assert.equal(оплата,брутто-удержание)
@@ -157,8 +159,8 @@ function заказ(g,ожидание=0){
  const g=sesion()
  g.p.seat=propia();g.api.alternar()
  assert.equal(g.api.estado().propio,true)
- const {путь,оплата}=заказ(g)
- assert.equal(оплата,r50((1730+1.5*путь)*1.2))
+ const {путь,оплата,тариф}=заказ(g)
+ assert.equal(оплата,Math.round(тариф*путь/1000))
  assert.equal(g.api.estado().turno.alquiler||0,0)
  assert.doesNotMatch(g.panel.innerHTML,/Alquiler/)
  assert.doesNotMatch(g.mensajes.at(-1),/Alquiler/)
@@ -184,7 +186,7 @@ assert.match(srcTrabajos,/const ENCOMIENDA={nombre:'Conductor de ambulancia',bas
  centroTrabajo({hud,say(){},gente,parqueo:{},camello:g.api,activo:true})
  gente.lista[0].alHablar()
  const caja=hud.children[0]
- assert.match(caja.innerHTML,/1730 ₸/)
+ assert.match(caja.innerHTML,/800 ₸–2000 ₸/)
  assert.match(caja.innerHTML,/10%/)
  assert.match(caja.innerHTML,/sin adelanto|No tienes dinero|без|предоплат/i)
 }
@@ -200,30 +202,30 @@ const sessionAmbulance=soloCentro=>{
 // Мотокурьер: отдельная ставка за более длинные доставки, требование прав сохраняется.
 {
  const c=context.PAGO_REPARTO_MOTO
- assert.deepEqual({...c},{base:600,metro:1,multaTarde:.5,propina:150})
+ assert.deepEqual({...c},{base:230,metro:.39,multaTarde:.5,propina:58})
  let сумма=0,число=0
  for(let смена=0;смена<10;смена++){
   const g=sesion()
   g.p.seat={ride:true,tipo:'moto',modelo:'Honda PCX 160',x:g.p.x,z:g.p.z,salud:100}
   g.tick()
-  assert.match(g.panel.innerHTML,/Pago: 600 ₸ . 1000 ₸ por km/)
+  assert.match(g.panel.innerHTML,/Pago: 230 ₸ . 390 ₸ por km/)
   g.api.alternar()
-  assert.match(g.panel.innerHTML,/Pago: 600 ₸ . 1000 ₸ por km/)
+  assert.match(g.panel.innerHTML,/Pago: 230 ₸ . 390 ₸ por km/)
   for(let i=0;i<20;i++){
    const {путь,оплата}=заказ(g)
-   assert.equal(оплата,r50((600+1*путь+150)*(1+Math.min(.5,.1*i))),'оплата мотокурьера')
+   assert.equal(оплата,r50((230+.39*путь+58)*(1+Math.min(.5,.1*i))),'оплата мотокурьера')
    сумма+=оплата;число++
   }
  }
  const мотоЧас=сумма/число*3600/69
- assert.ok(мотоЧас>78000&&мотоЧас<150000,'доход мотокурьера в час '+мотоЧас)
+ assert.ok(мотоЧас>36200&&мотоЧас<46776*.9,'доход мотокурьера в час '+мотоЧас)
  console.log('Мотокурьер: средняя оплата '+Math.round(сумма/число)+' ₸')
 
  const поздний=sesion()
  поздний.p.seat={ride:true,tipo:'moto',x:поздний.p.x,z:поздний.p.z,salud:100}
  поздний.api.alternar()
  const {путь,оплата}=заказ(поздний,1000)
- assert.equal(оплата,r50((600+путь)*.5))
+ assert.equal(оплата,r50((230+.39*путь)*.5))
 
  const без=sesion({licencia:false})
  без.p.seat={ride:true,tipo:'moto',x:без.p.x,z:без.p.z,salud:100}
@@ -233,35 +235,68 @@ const sessionAmbulance=soloCentro=>{
  const e=sesion()
  e.p.seat={ride:true,tipo:'ebike',x:e.p.x,z:e.p.z,salud:100}
  e.tick()
- assert.match(e.panel.innerHTML,/Pago: 500 ₸ . 800 ₸ por km/)
+ assert.match(e.panel.innerHTML,/Pago: 234 ₸ . 372 ₸ por km/)
  e.api.alternar()
  const v=заказ(e)
- assert.equal(v.оплата,r50(500+.8*v.путь+100))
+ assert.equal(v.оплата,r50(234+.372*v.путь+47))
 }
 
-// Такси: 800 м с чаевыми и бонусом серии в среднем около 5000 ₸ за 20 заказов.
+// Такси: только ставка за км, выбранная для заказа и показанная игроку; без серии и чаевых.
 {
  const g=sesion()
  g.p.seat=propia();g.api.alternar()
- let сумма=0
- for(let i=0;i<20;i++){
+ const ставки=new Set()
+ let сумма=0,расстояние=0
+ for(let i=0;i<60;i++){
   let s=g.api.estado()
   if(s.fase==='pausa'){g.tick(3);s=g.api.estado()}
   assert.equal(s.fase,'recoger')
+  const тариф=s.tarifaKm
+  assert.ok(тариф>=800&&тариф<=2000,'тариф '+тариф)
+  assert.equal(тариф%100,0)
+  ставки.add(тариф)
+  const текст='Pago: '+тариф+' ₸ por km, sin tarifa fija'
+  assert.ok(g.panel.innerHTML.includes(текст),g.panel.innerHTML)
+  assert.ok(g.mensajes.some(m=>m.includes(текст)))
+  assert.doesNotMatch(g.panel.innerHTML,/racha /)
+  const длина=i%2?1600:800
   s.destino.fijo=true
-  s.destino.x=s.origen.x+800;s.destino.z=s.origen.z
+  s.destino.x=s.origen.x+длина;s.destino.z=s.origen.z
   g.mover(s.origen);g.tick()
   assert.equal(g.api.estado().fase,'llevar')
-  g.tick(20)
+  assert.equal(g.api.estado().tarifaKm,тариф)
+  assert.ok(g.panel.innerHTML.includes(текст))
+  // Чередуем быструю и медленную поездки: оплата зависит только от расстояния.
+  g.tick(i%3===0?1000:i%3===1?20:1)
+  const столкновение=i===59
+  if(столкновение)g.api.choque(10)
+  const ожидалось=Math.round(тариф*длина/1000*(столкновение?.85:1))
+  s=g.api.estado()
+  // Дальний пункт в тесте может оставаться на месте; фиксируем его.
+  s.destino.fijo=true
   g.mover(s.destino);g.tick()
-  assert.equal(pagos.at(-1),r50((1730+1.5*800)*1.2*(1+Math.min(.5,.1*i))))
-  const taxiЧас=pagos.at(-1)*3600/91
-  const велоЧас=r50((500+.8*265+100)*(1+Math.min(.5,.1*i)))*3600/56
-  assert.ok(велоЧас<taxiЧас*.9,'велокурьер получает в час меньше арендованного такси')
-  сумма+=pagos.at(-1)
+  assert.equal(pagos.at(-1),ожидалось,'оплата такси за км, заказ '+i)
+  assert.doesNotMatch(g.mensajes.at(-1),/propina|racha/)
+  if(!столкновение){сумма+=pagos.at(-1);расстояние+=тариф*длина/1000}
  }
- assert.ok(Math.abs(сумма/20-5000)<=5000*.02,'такси 800 м: '+сумма/20)
- console.log('Такси 800 м с бонусами: '+Math.round(сумма/20)+' ₸')
+ assert.ok(ставки.size>=5,'у разных заказов разные ставки')
+ assert.ok(Math.abs(сумма-расстояние)<=60,'округление до 1 ₸')
+ console.log('Такси: ставки заказов '+[...ставки].sort((a,b)=>a-b).join(', ')+' ₸/км')
+}
+
+// Соотношения часового дохода из ceny.json.
+{
+ const {MALLS_GRUZCHIK,PAGO_GRUZCHIK,pagoCaja}=await import('../dist/datosGruzchik.js')
+ let сумма=0,время=0
+ for(const t of MALLS_GRUZCHIK[0].destinos){
+  сумма+=pagoCaja(t.d)
+  время+=t.d/PAGO_GRUZCHIK.velocidadCarga+Math.max(0,t.d-6.4)/5.25
+ }
+ const такси=46776,грузчик=сумма/время*3600
+ const среднее=c=>Array.from({length:20},(_,i)=>c*(1+Math.min(.5,.1*i))).reduce((a,b)=>a+b,0)/20
+ const курьер=среднее(PAGO_REPARTO.base+PAGO_REPARTO.metro*265+PAGO_REPARTO.propina)*3600/55.5
+ assert.ok(Math.abs(курьер/такси-.75)<.02,'курьер / такси: '+курьер/такси)
+ assert.ok(Math.abs(грузчик/такси-.51)<.02,'грузчик / такси: '+грузчик/такси)
 }
 
 // В Павлодаре нельзя начать работу на скорой с улицы.
