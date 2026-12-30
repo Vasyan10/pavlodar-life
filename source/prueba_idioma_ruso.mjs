@@ -60,6 +60,7 @@ const gruposKK={
  'ropa':['ropa.js','ropero.js'],
  'casas y garaje':['casas.js'],
  'dinero, multas, policía':['economia.js','policia.js','salud.js'],
+ 'inicio de sesión y registro':['pantallaCuenta.js','cuentas.js','almacenCuenta.js'],
  'misiones y trabajos':['misiones.js','trabajos.js','pavlodarJugable.js'],
 }
 const LITERAL_KK=/\b(?:tr|habla)\(\s*(?:'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\$])*)`)/g
@@ -73,7 +74,7 @@ for(const [grupo,archivos] of Object.entries(gruposKK))for(const f of archivos){
  }
 }
 // Textos de Pavlodar que se traducen al prepararlos, y el título de la armería.
-for(const t of ['Armería de {nombre}','Armería','Chaleco antibalas','Subametralladora','Ropa de Pavlodar','Vivienda en Pavlodar','Conoce Pavlodar: camina hasta {lugar} y vuelve a disfrutar de la ciudad.'])
+for(const t of ['Armería de {nombre}','Armería','Chaleco antibalas','Subametralladora','Ropa de Pavlodar','Vivienda en Pavlodar','Entrar','Crear cuenta','Conoce Pavlodar: camina hasta {lugar} y vuelve a disfrutar de la ciudad.'])
  if(!(t in kazajo))faltanKK.push('prioritario: '+t)
 assert.deepEqual([...new Set(faltanKK)],[],'faltan traducciones al kazajo')
 const marcasKK=s=>[...s.matchAll(/\{\w+\}|<\/?\w+/g)].map(m=>m[0]).sort().join()
