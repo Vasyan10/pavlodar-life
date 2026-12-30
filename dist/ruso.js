@@ -1320,6 +1320,8 @@ export default {
  "Primero llama a tu auto: /car o el botón del garaje en el teléfono.":"Сначала вызовите свою машину: /car или кнопка гаража в телефоне.",
  "Taxi en tu auto · Sube a tu auto para empezar el turno":"Такси на своей машине · Сядьте в свою машину, чтобы начать смену",
  "Pago: {base} + {metro} por km":"Оплата: {base} + {metro} за км",
+ "Pago: {tarifa} por km, sin tarifa fija":"Оплата: {tarifa} за км, без фиксированной ставки",
+ "Pago: {min}–{max} por km, depende del pedido":"Оплата: {min}–{max} за км, зависит от заказа",
  "Alquiler 10%: −{plata}":"Аренда 10%: −{plata}",
  "Alquiler retenido: {plata}":"Удержано за аренду: {plata}",
  "Alquiler 10%: retenido {plata}":"Аренда 10%: удержано {plata}",

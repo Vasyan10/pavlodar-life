@@ -131,10 +131,10 @@ const bici=()=>({ride:true,tipo:'bike',x:39991,z:39984,salud:100,courier:'bicisI
   let esperado=PAGO_REPARTO.base+PAGO_REPARTO.metro*ruta
   if(i===2)esperado*=PAGO_REPARTO.multaTarde
   else if(i!==1)esperado+=PAGO_REPARTO.propina
-  esperado=Math.round(esperado*(1+Math.min(.5,.1*i))/50)*50
+  esperado=Math.round(esperado*(1+Math.min(.5,.1*i)))
   assert.equal(pagos[pagos.length-1],esperado)
  }
- assert.deepEqual({...PAGO_REPARTO},{base:500,metro:.8,multaTarde:.5,propina:100})
+ assert.deepEqual({...PAGO_REPARTO},{base:234,metro:.372,multaTarde:.5,propina:47})
 
  // Прежнее время на подтверждение истекает.
  g.api.alternar();assert.equal(g.api.estado().confirmar,true)

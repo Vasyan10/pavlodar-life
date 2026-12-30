@@ -981,6 +981,8 @@ export default {
  "Primero llama a tu auto: /car o el botón del garaje en el teléfono.":"Алдымен өз көлігіңізді шақырыңыз: /car немесе телефондағы гараж түймесі.",
  "Taxi en tu auto · Sube a tu auto para empezar el turno":"Өз көлігіңізбен такси · Ауысымды бастау үшін өз көлігіңізге отырыңыз",
  "Pago: {base} + {metro} por km":"Төлем: {base} + км үшін {metro}",
+ "Pago: {tarifa} por km, sin tarifa fija":"Төлем: км үшін {tarifa}, тіркелген тарифсіз",
+ "Pago: {min}–{max} por km, depende del pedido":"Төлем: км үшін {min}–{max}, тапсырысқа байланысты",
  "Alquiler 10%: −{plata}":"Жалдау 10%: −{plata}",
  "Alquiler retenido: {plata}":"Жалдау үшін ұсталды: {plata}",
  "Alquiler 10%: retenido {plata}":"Жалдау 10%: ұсталды {plata}",
