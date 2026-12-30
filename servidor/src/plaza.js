@@ -339,7 +339,8 @@ export class Mesa{
      const restoEv=todos.filter(x=>x!==w)
      this.sacarPasajeros(o.id,'conductor_salio',restoEv)
      this.autos.alSalir(o,restoEv)
-     o.vj=null;o.ap=null;o.as=null;o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
+     o.vj=null;o.ap=null;o.as=null;o.expulsado=true;
+     this.empresas.alSalir(o,restoEv,(d,txt)=>this.mandar(d,txt),w2=>this.recordar(w2))o.nuevo=false;o.debe=false;o.secreto=null
      this.guardar(o);this.gente.delete(w)
      if(o.nombre)this.avisar(o,JSON.stringify({t:'sale',de:o.id}),todos.filter(x=>x!==w&&x!==ws))
      try{w.close(1000,'Reconectado')}catch{}
