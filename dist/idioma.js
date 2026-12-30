@@ -43,7 +43,10 @@ function viaRusa(texto){
  if(!m)return texto
  return TIPOS_VIA[m[1].toLowerCase()]+m[2].replace(/\bSur\b/i,'Юг').replace(/\bNorte\b/i,'Север').replace(/\bBis\b/i,'бис')
 }
+// Kazajo: el nombre del vendedor lleva el sufijo posesivo (Арманның қару дүкені).
+const GENITIVO_KK=new Map(Object.entries({Арман:'Арманның',Олег:'Олегтің',Данияр:'Даниярдың',Сергей:'Сергейдің',Тимур:'Тимурдың',Ержан:'Ержанның',Виктор:'Виктордың',Марат:'Мараттың',Руслан:'Русланның'}))
 export function tr(texto,datos){
+ if(idioma==='kk'&&texto==='Armería de {nombre}'&&datos&&GENITIVO_KK.has(datos.nombre))datos={...datos,nombre:GENITIVO_KK.get(datos.nombre)}
  const s=textos?.[texto]??(idioma==='ru'?viaRusa(texto):texto)
  return datos?s.replace(/\{(\w+)\}/g,(m,k)=>k in datos?datos[k]:m):s
 }
