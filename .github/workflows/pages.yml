@@ -23,6 +23,7 @@ jobs:
           node source/prueba_pavlodar.mjs
           node source/prueba_pavlodar_jugable.mjs
           node source/prueba_pavlodar_trafico.mjs
+          node source/prueba_pavlodar_conexion.mjs
           node source/prueba_pavlodar_monturas.mjs
           node source/prueba_pavlodar_senales.mjs
           node source/prueba_idioma.mjs

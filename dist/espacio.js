@@ -1,4 +1,5 @@
 import {esPavlodar,interiorPavlodar} from './pavlodarMundo.js'
+import {tr} from './idioma.js'
 import {cierre,tocaSolido} from './calzadaCerrada.js'
 import {obstaculosAutoNorte} from './autoNorte.js'
 import {obstaculosAutoSur} from './autoSur.js'
@@ -17,6 +18,8 @@ import {hueco94,offset94,permite94} from './hundido.js'
 import {obstaculosMetro} from './metro.js'
 import {excavado,offsetPaso,permitePaso} from './desniveles.js'
 export {ubicarAuto}
+// Lo que se lee cuando no hay una calle cerca o su sector no ha cargado.
+export const SIN_CALLE=esPavlodar?tr('Pavlodar'):'Bogotá'
 
 const {abs,cos,sin,atan2,sqrt,min,max,floor}=Math
 const bicis=carriles()
@@ -210,7 +213,7 @@ function buscarCalle(x,z,auto,nivel=0){
  // a ras durante unos metros. El resto del tablero es sólo para el nivel alto.
  const bajoT1=auto&&x< -9300&&nivel<=.02&&
   (x+9346.4)**2+(z-2523.7)**2>18**2&&(x+9643.6)**2+(z-2625.6)**2>18**2
- let d=Infinity,nombre='Bogotá',a=0
+ let d=Infinity,nombre=SIN_CALLE,a=0
  const centro=nucleo(x,z)
  if(centro){
   const calle=nearRoad(x,z)
