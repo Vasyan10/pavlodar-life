@@ -1,6 +1,13 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "Conectando…":"Connecting…",
+ "Fuera de línea":"Offline",
+ "Jugadores en la ciudad":"Players in the city",
+ "Desconectarse":"Go offline",
+ "Conectarse":"Connect",
+ "{nombre} entró en la ciudad":"{nombre} entered the city",
+ "El servidor cerró tu conexión por mandar demasiados mensajes":"The server closed your connection for sending too many messages",
 "Pavlodar":"Pavlodar",
 "Pavlodar / Kazajistán":"Pavlodar / Kazakhstan",
 "Explora Pavlodar en 3D a pie, en carro o en moto y trabaja en taxi o domicilios. Gratis, desde el navegador y sin instalar nada.":"Explore Pavlodar in 3D on foot, by car or motorcycle, and work as a taxi driver or courier. Free, right in your browser, nothing to install.",

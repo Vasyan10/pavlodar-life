@@ -66,3 +66,16 @@ npx wrangler deploy
 - Часть 3: общий чат и личные сообщения.
 - Часть 4: совместные поездки в машинах (пассажиры).
 - Часть 5: голосовой чат поблизости (WebRTC P2P только с бесплатными STUN-серверами, без платного TURN).
+
+## Альтернативный адрес через Cloudflare Pages (необязательно)
+
+Некоторые сети Казахстана не всегда открывают `workers.dev`. В двух сериях проверок Globalping из Казахстана часть запросов к этому адресу не устанавливала соединение, тогда как проверенные адреса `pages.dev` отвечали.
+
+Чтобы подключить бесплатный альтернативный адрес:
+
+1. Создайте проект Cloudflare Pages с прямой загрузкой (Direct Upload): `npx wrangler pages project create pavlodar-life-online --production-branch main`.
+2. В настройках проекта добавьте сервисную привязку (Service binding) с именем `ONLINE` к Worker `pavlodar-life-online` для Production.
+3. Загрузите прокси: `cd servidor && npx wrangler pages deploy pages --project-name pavlodar-life-online`.
+4. Проверьте `https://<проект>.pages.dev/health`, затем запишите `wss://<проект>.pages.dev` в `SERVIDOR_ONLINE` в `dist/redConfig.js` и выполните `python3 source/versionar_modulos.py`.
+
+Прокси передаёт запросы в тот же Worker, поэтому игроки остаются в одном городе. Пока прокси не развёрнут, клиент использует прежний адрес.

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {CUPO,MAX_NOMBRE,SALA_PAVLODAR,Mesa,deCasa} from '../servidor/src/plaza.js'
-import {SERVIDOR_ONLINE,resolverServidor,coordenadasValidas} from '../dist/redConfig.js'
+import {SERVIDOR_ONLINE,resolverServidor,coordenadasValidas,autoConexionPermitida} from '../dist/redConfig.js'
 
 const leer=rel=>readFileSync(new URL(rel,import.meta.url),'utf8')
 
@@ -304,4 +304,23 @@ assert.equal(SALA_PAVLODAR,'pavlodar')
  assert.equal(pie.p.golpeUrbano?.tipo,'peaton','Bogotá: atropello')
  assert.ok(pie.p.v<12)
 }
+
+{
+ const normal={webdriver:false,userAgent:'Mozilla/5.0 Chrome/130'}
+ const bot={webdriver:true,userAgent:'Mozilla/5.0 Chrome/130'}
+ const headless={webdriver:false,userAgent:'Mozilla/5.0 HeadlessChrome/130'}
+ const ok=(hostname,search,nav=normal)=>autoConexionPermitida({hostname,search},nav)
+ assert.equal(ok('vasyan10.github.io',''),true)
+ assert.equal(ok('localhost',''),true)
+ assert.equal(ok('vasyan10.github.io','?prueba=1'),false)
+ assert.equal(ok('localhost','?prueba=1'),false)
+ assert.equal(ok('localhost','',bot),false)
+ assert.equal(ok('127.0.0.1','',headless),false)
+ assert.equal(ok('192.168.1.2','',bot),false)
+ assert.equal(ok('[::1]','',bot),false)
+ assert.equal(ok('127.0.0.1','?servidor=ws://127.0.0.1:8887',bot),true)
+ assert.equal(ok('localhost','?prueba=1&servidor=ws://localhost:8887',headless),true)
+ assert.equal(ok('127.0.0.1','?servidor=wss://pavlodar-life-online.vasavirimeev.workers.dev',bot),false)
+}
+
 console.log('OK prueba_servidor_online')

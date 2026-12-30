@@ -28,3 +28,16 @@ export function coordenadasValidas(x,z,pavlodar=esPavlodar){
  }
  return Math.abs(x)<=15500&&Math.abs(z)<=25000
 }
+
+// Las pruebas automatizadas locales no deben llenar el servidor público.
+// ?servidor= sólo habilita la conexión automática si apunta a un servidor local válido.
+export function autoConexionPermitida(loc=globalThis.location,nav=globalThis.navigator){
+ if(!loc)return false
+ const params=new URLSearchParams(loc.search||'')
+ if(params.get('servidor')?.trim()&&resolverServidor('',loc.search||''))return true
+ if(params.has('prueba')||params.get('pruebas')==='1')return false
+ const host=String(loc.hostname||'').toLowerCase()
+ const local=host==='localhost'||host.endsWith('.localhost')||host==='[::1]'||host==='::1'||/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host)
+ const automatico=!!nav?.webdriver||/headless|phantomjs/i.test(String(nav?.userAgent||''))
+ return !(local&&automatico)
+}
