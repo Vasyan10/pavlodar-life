@@ -12,6 +12,14 @@ assert.equal(PAGO_GRUZCHIK.base,PAGO_REPARTO.base)
 assert.equal(PAGO_GRUZCHIK.metro,PAGO_REPARTO.metro)
 assert.ok(PAGO_GRUZCHIK.fraccion>0&&PAGO_GRUZCHIK.fraccion<1)
 assert.ok(VELOCIDAD_CON_CAJA<1.7)
+assert.ok(PAGO_GRUZCHIK.factorVelocidad>=.6&&PAGO_GRUZCHIK.factorVelocidad<=.7)
+assert.equal(PAGO_GRUZCHIK.velocidadCarga,5.25*PAGO_GRUZCHIK.factorVelocidad)
+// Консервативная оценка велокурьера: длинный заказ, 3,5 м/с, без чаевых.
+const horaCourier=(2500+10*380)/((120+380)/3.5)*3600
+for(const m0 of MALLS_GRUZCHIK)for(const t of m0.destinos){
+ const d=Math.hypot(t.x-m0.desde.x,t.z-m0.desde.z)
+ assert.ok(pagoCaja(d)*3600/cicloMinimo(d)<horaCourier,m0.id+' доход выше курьерского')
+}
 
 const dentro=(r,x,z)=>{
  let si=false
@@ -61,7 +69,7 @@ assert.deepEqual(malos.filter(s=>!s.includes('gruzchik-tsum')),[])
 
 for(const d of [34,42,50,58]){
  const pago=pagoCaja(d)
- assert.equal(pago,Math.round((PAGO_REPARTO.base+PAGO_REPARTO.metro*d)*PAGO_GRUZCHIK.fraccion/100)*100)
+ assert.equal(pago,Math.round((PAGO_REPARTO.base+PAGO_REPARTO.metro*d)*PAGO_GRUZCHIK.fraccion/10)*10)
  assert.ok(cicloMinimo(d)>=PAGO_GRUZCHIK.minimoCiclo)
 }
 
@@ -75,7 +83,7 @@ assert.match(leer('dist/centroTrabajo.js'),/cargador/)
 
 for(const f of ['ruso','kazajo','ingles']){
  const dic=(await import('../dist/'+f+'.js')).default
- for(const k of ['Cargador','E: tomar la caja','Toma la caja en el punto de carga: {lugar}.','Грузчик · City Centre']){
+ for(const k of ['Cargador','{tecla}: tomar la caja','Toma la caja en el punto de carga: {lugar}.','Грузчик · City Centre']){
   assert.ok(dic[k]?.trim(),f+': '+k)
  }
 }

@@ -37,7 +37,13 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
  document.head.appendChild(estilo)
  const panel=document.createElement('button')
  panel.id='gruzchik';panel.hidden=true
- panel.onclick=e=>{e.stopPropagation();tocar()}
+ panel.onclick=e=>{
+  e.stopPropagation()
+  const tomarCaja=!turno||(!lleva&&!esperaPago&&cercaDe(mall.desde))
+  const general=document.querySelector('#action')
+  if(tomarCaja&&general)general.click()
+  else tocar()
+ }
  hud.appendChild(panel)
 
  const suelo=MALLS_GRUZCHIK.map(m=>{
@@ -96,7 +102,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
   suelo[MALLS_GRUZCHIK.indexOf(mall)].visible=false
   ponerMeta(destino)
   marcarLugar({x:destino.x,z:destino.z,nombre:mall.nombre,direccion:mall.direccion})
-  say(tr('Lleva la caja al punto marcado de este mismo centro comercial. No puedes correr con la caja.'))
+  say(tr('Lleva la caja al punto marcado de este mismo centro comercial. Con la caja te mueves más despacio.'))
   return true
  }
 
@@ -178,7 +184,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
    if(turno)pagar()
    else esperaPago=null
   }
-  if(lleva&&destino&&cercaDe(destino)&&Math.abs(p.velocidad||0)<1.4)entregar()
+  if(lleva&&destino&&cercaDe(destino))entregar()
 
   enManos.visible=lleva&&!p.seat
   if(enManos.visible){
@@ -197,7 +203,7 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
    const m=mallCercano()
    if(m&&!p.seat){
     ver=true
-    html='<b>📦 '+tr('Cargador')+'</b><div class="obj">'+segun(tr('E: tomar la caja'),tr('Toca para tomar la caja'))+'</div>'
+    html='<b>📦 '+tr('Cargador')+'</b><div class="obj">'+segun(tr('{tecla}: tomar la caja',{tecla:document.querySelector('#action kbd.solo-teclas')?.textContent.trim()||'E'}),tr('Toca para tomar la caja'))+'</div>'
    }
   }else{
    ver=true
@@ -209,7 +215,16 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
   if(ver&&panel.innerHTML!==html)panel.innerHTML=html
  }
 
- const api={usar,actualizar,tocar,get lleva(){return lleva},get activo(){return turno},
+ function alternar(){
+  if(!turno)return
+  if(confirmar<=0){
+   confirmar=5
+   say(tr('Pulsa de nuevo para terminar el turno de carga. Una caja no entregada no se paga.'))
+   return
+  }
+  terminar()
+ }
+ const api={usar,actualizar,tocar,alternar,get lleva(){return lleva},get activo(){return turno},
   estado:()=>({turno,lleva,cajas,ganancia,mall:mall?.id||null,destino,espera:!!esperaPago,pagado})}
  globalThis.__gruzchik=api
  return api

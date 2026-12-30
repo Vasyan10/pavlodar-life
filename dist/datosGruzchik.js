@@ -5,12 +5,14 @@ import {PAGO_REPARTO} from './courierBici.js'
 export const PAGO_GRUZCHIK=Object.freeze({
  base:PAGO_REPARTO.base,
  metro:PAGO_REPARTO.metro,
- fraccion:0.35,
- minimoCiclo:28,
- velocidadCarga:1.15,
+ fraccion:0.2,
+ redondeo:10,
+ minimoCiclo:18,
+ factorVelocidad:0.65,
+ velocidadCarga:5.25*0.65,
  velocidadVuelta:5.25,
 })
-export const VELOCIDAD_CON_CAJA=1.15
+export const VELOCIDAD_CON_CAJA=1.7*PAGO_GRUZCHIK.factorVelocidad
 
 export const MALLS_GRUZCHIK=Object.freeze([
  {id:'gruzchik-city-centre',nombre:'Грузчик · City Centre',direccion:'ул. Академика Сатпаева, 130',
@@ -42,7 +44,7 @@ for(const m of MALLS_GRUZCHIK){
 }
 
 export function pagoCaja(distancia){
- return Math.round((PAGO_GRUZCHIK.base+PAGO_GRUZCHIK.metro*distancia)*PAGO_GRUZCHIK.fraccion/100)*100
+ return Math.round((PAGO_GRUZCHIK.base+PAGO_GRUZCHIK.metro*distancia)*PAGO_GRUZCHIK.fraccion/PAGO_GRUZCHIK.redondeo)*PAGO_GRUZCHIK.redondeo
 }
 export function cicloMinimo(distancia){
  const ida=distancia/PAGO_GRUZCHIK.velocidadCarga

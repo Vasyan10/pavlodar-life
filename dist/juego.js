@@ -1140,7 +1140,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyR'){volver()}
  if(e.code==='KeyB'&&p.seat&&!p.seat.avion&&!(e.repeat&&p.seat.real==='ambulancia'))pitar()
  if(e.code==='KeyM')audio()
- if(e.code==='KeyK')camello.alternar()
+ if(e.code==='KeyK'){if(gruz.activo)gruz.alternar();else camello.alternar()}
  if(!pruebas)return
  if(e.code==='KeyI')rendimiento()
  if(e.code==='KeyT')alternarFiltro()
@@ -1320,7 +1320,7 @@ function mini(){
  if(!encargo||mision.activa)mision.mini(map,scale)
  else mision.sucio=false
  camello.mini(map,scale);escuela.mini(map,p,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
- if(marca)navegacion.indicar(map,scale)
+ if(navegacion.marca)navegacion.indicar(map,scale)
 }
 // Nivel de los ojos a pie: sigue el piso con un retardo de 70 ms para que
 // un cambio de superficie (andén, pasarela, losa) no suba la vista de golpe.
@@ -1434,6 +1434,7 @@ function tick(now){
   // Incorporar las caras visibles antes de que el tráfico consulte el rojo.
   // La segunda llamada sólo procesa cambios de sectores durante este cuadro.
   lucesCruce(p)
+  carga.lenta=!!gruz.lleva
   for(let i=0;i<it;i++){
    if(step(dt/it,f,side,freno,keys.ShiftLeft||keys.ShiftRight||joy.correr||(!p.seat&&hypot(fwd,right)>.91),piso,jugador.marcha)===2){
      if(diagnostico&&interiorMapa(p.x,p.z,9))diagnostico.espera()
