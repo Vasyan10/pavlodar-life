@@ -263,7 +263,7 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
 // Батыр молл и Greenwich вдали (edificios.js, уровни 1 и 0): цвет фасада и надпись к пруду.
 {
  const e=entorno(true),resumen=[]
- for(const [id,celda,color,rotulos] of [[2039298150,'169_161',0xb3121f,1],[2023431775,'169_160',0x2f9a3c,1]]){
+ for(const [id,celda,color,rotulos] of [[2039298150,'169_161',0xb3121f,1],[2023431775,'169_160',0x2f9a3c,2]]){
   const ring=tile(celda)[1].find(p=>p[0]===id)[3]
   for(const nivel of [1,0]){
    const caras=[],b={face(m,p,c,uv){caras.push({m,p,c,uv})}}
