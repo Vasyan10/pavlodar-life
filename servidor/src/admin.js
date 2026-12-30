@@ -4,8 +4,9 @@ import './adminSecciones.js'
 import {manejarLideres,OPS_LIDERES,restaurarNombrado} from './adminLideres.js'
 import {manejarBloqueos,OPS_BLOQUEOS,bloqueoActivo} from './adminBloqueos.js'
 import {manejarAkimAdmin,OPS_AKIM} from './adminAkim.js'
+import {manejarJugadores,OPS_JUGADORES} from './adminJugadores.js'
 const norm=s=>String(s??'').trim().normalize('NFC').toLowerCase()
-const LECTURAS=new Set(['estado','registro','lideres_estado','bloqueos_estado','bloqueos_comprobar','akim_estado'])
+const LECTURAS=new Set(['estado','registro','lideres_estado','bloqueos_estado','bloqueos_comprobar','akim_estado','jugadores_buscar','anuncios_historia'])
 const valido=s=>typeof s==='string'&&/^[A-Za-z0-9_.:-]{1,64}$/.test(s)
 
 export function esAdmin(mesa,j){
@@ -106,6 +107,14 @@ export class Admin{
   const mesa=this.mesa,eco=mesa.economia
   const fallo=codigo=>({ok:false,codigo})
   if(m.op==='estado')return {ok:true}
+  if(m.op==='anuncios_historia'){
+   const prev=await eco.almacen.get('admin:anuncios')
+   const lista=Array.isArray(prev)?prev.slice().reverse():[]
+   const tam=8
+   const paginas=Math.max(1,Math.ceil(lista.length/tam))
+   const pagina=Math.min(paginas,Math.max(1,Number.isSafeInteger(m.pagina)?m.pagina:1))
+   return {ok:true,anuncios:lista.slice((pagina-1)*tam,pagina*tam),pagina,paginas,total:lista.length}
+  }
   if(m.op==='registro'){
    const pagina=Number.isSafeInteger(m.pagina)?m.pagina:1
    return {ok:true,...await leerRegistro(mesa,pagina,8)}
@@ -113,6 +122,7 @@ export class Admin{
   if(OPS_LIDERES.has(m.op))return manejarLideres(this,j,m,todos)
   if(OPS_BLOQUEOS.has(m.op))return manejarBloqueos(this,j,m,todos)
   if(OPS_AKIM.has(m.op))return manejarAkimAdmin(this.mesa,m,todos)
+  if(OPS_JUGADORES.has(m.op))return manejarJugadores(mesa,j,m,todos)
   const emp=mesa.empresas,mandar=(d,txt)=>mesa.mandar(d,txt),buscar=w=>mesa.recordar(w)
   if(m.op==='quitar_jefe'){
    const fuera=await emp.quitarJefe('autoczon',todos,mandar,buscar)
@@ -139,6 +149,10 @@ export class Admin{
    const texto=typeof m.texto==='string'?m.texto.replace(/[\u0000-\u001f\u007f]/g,' ').trim():''
    if(!texto||texto.length>300)return fallo('texto_invalido')
    mesa.difundirTodos(JSON.stringify({t:'admin_evento',op:'anuncio',texto}),todos)
+   const prev=await eco.almacen.get('admin:anuncios')
+   const hist=Array.isArray(prev)?prev:[]
+   hist.push({t:mesa.ahora(),texto,admin:j.nombre})
+   await eco.almacen.put('admin:anuncios',hist.slice(-200))
    return {ok:true}
   }
   const o=typeof m.a==='string'?this.jugadores(todos).find(x=>x.id===m.a):null
