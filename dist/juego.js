@@ -1,4 +1,5 @@
 import {esPavlodar,PAVLODAR,PARADAS} from './pavlodarMundo.js'
+import {esAuto} from './manejo.js'
 import {horaKazajstan,tiempoKazajstan,factoresActuales} from './horaKazajstan.js'
 import {R,ritmo,FIJAS,calidadGuardada} from './nivelGrafico.js'
 import {uso,claseVehiculo} from './uso.js'
@@ -1120,7 +1121,7 @@ function updateUI(){
  botonPito.hidden=!on||!!p.seat.avion
  botonPito.textContent=p.seat?.tipo==='bike'||p.seat?.tipo==='ebike'?tr('Timbre'):p.seat?.real==='ambulancia'?tr('Sirena'):tr('Pito')
  const espacio=tr('Espacio'),camara=tr('Cámara')
- const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span><kbd>${espacio}</kbd><span>${tr(esPavlodar?'Freno de mano':'Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
+ const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span>${esPavlodar&&esAuto(p.seat)?`<kbd>S</kbd><span>${tr('Freno')}</span>`:''}<kbd>${espacio}</kbd><span>${tr(esPavlodar&&p.seat.deTrabajo!=='examen'?'Freno de mano':'Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
  // Cada glifo viaja con su texto; «menos» es lo que se quita primero si no cabe.
  const punta=(boton,texto,menos)=>'<span class="par'+(menos?' menos':'')+'">'+boton.split(' ').map(glifo).join('')+texto+'</span>'
  const teclas=p.seat?.avion?`<kbd>W S</kbd><span>${tr('Potencia')}</span><kbd>A D</kbd><span>${tr('Timón')}</span><kbd>↓ ↑</kbd><span>${tr('Subir y bajar la nariz')}</span><kbd>← →</kbd><span>${tr('Alabeo')}</span><kbd>${espacio}</kbd><span>${tr('Frenos')}</span><kbd>C</kbd><span>${camara}</span>`:controles+(on&&raton?.activa?'<kbd>Esc</kbd>'+tr('Pausa'):`<kbd>${tr('Clic')}</kbd>`+tr(on?'Mirar':'Atacar'))
