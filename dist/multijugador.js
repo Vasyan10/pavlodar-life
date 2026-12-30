@@ -11,6 +11,7 @@ import {protagonista} from './protagonista.js'
 import {sueloDePie} from './personajes.js'
 import {cars,autoInvitado,revestirAuto,ubicarAuto,decorarGrandeur} from './cars.js'
 import {AUTO_DUENO,claveVehiculoDueno,esPlacaKz} from './garajeConfig.js'
+import {crearPasajerosOnline} from './pasajerosOnline.js'
 import {monturaAjena,quitarMonturaAjena,pose} from './rides.js'
 import {sentar} from './jinete.js'
 import {telefono} from './telefono.js'
@@ -50,7 +51,7 @@ const PERSONAJES=telefono?[4,8]:[8,28],CERCA=140,LEJOS=420
 const PERSONA_CHOQUE={ancho:.2,largo:.2,centro:0},MOTO_CHOQUE={ancho:.36,largo:.98,centro:0}
 const COLORES=['#ff5c5c','#4fc3ff','#ffd84f','#7dff9b','#ff8cf0','#4f7dff','#c6ff4f','#4fffe0']
 
-export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,ir}){
+export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,ir,blocked,alPasajero}){
  const servidor=resolverServidor()
  const direcciones=esPavlodar?servidoresDisponibles():[servidor]
  let direccion=0
@@ -356,6 +357,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   setTimeout(()=>li.remove(),13200)
  }
  let manejadorComando=null,manejadorDueno=null,manejadorConectar=null
+ const pasajeros=crearPasajerosOnline({p,piso,blocked,say,hud,enviar,obtenerOtros:()=>otros,obtenerYo:()=>yo,obtenerVehiculoPropio:()=>vehiculo(p.seat),alCambiarEstado:alPasajero})
  function mandar(texto){
   texto=texto.trim().slice(0,120)
   if(!texto)return
@@ -384,6 +386,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
 
  // ---- Red ----
  function limpiarSala(){
+  pasajeros.alDesconectar()
   for(const o of otros.values())quitar(o)
   otros.clear();antes.clear()
   partida=null;bajas=0;marcador.hidden=final.hidden=true
@@ -480,7 +483,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  function enviar(m){if(SIN_PVP&&(m.t==='golpe'||m.t==='baja'||m.t==='puno'||m.t==='partida'))return;if(ws?.readyState===1)ws.send(JSON.stringify(m))}
  // Lo que cambia poco va aparte: en qué anda (carro, moto, bus) y sus bajas.
  function vehiculo(c){
-  if(!c)return ''
+  if(!c||c.pasajeroOnline)return ''
   if(c.avion)return 'a'
   if(c.tm)return 'c/dual/c8102e/TM 001/0'
   if(c.ride)return 'm/'+(c.spec??c.id??3)
@@ -644,6 +647,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
      ficha(previo,j.f);posicion(previo,j.d)
     }else{antes.add(j.id);const o=otro(j.id);o.nombre=j.nombre.slice(0,MAX_NOMBRE);etiquetar(o);ficha(o,j.f);posicion(o,j.d)}
    }
+   pasajeros.aplicarHola(m.jugadores)
    const desviada=!entro&&sala!==pedida;entro=true
    if(!esPavlodar)say(desviada?tr('No se pudo entrar a {llena}. Quedaste en la sala {sala}.',{llena:pedida,sala}):m.jugadores.length>6?tr('Entraste a la sala {sala} · {n} en línea',{sala,n:m.jugadores.length+1}):
     m.jugadores.length?tr('Entraste a la sala {sala} · {nombres}',{sala,nombres:m.jugadores.map(j=>j.nombre).join(', ')}):
@@ -651,6 +655,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    pintar();acercarse();return
   }
   if(m.t==='dueno'){manejadorDueno?.(m);return}
+  if(m.t==='vj'){pasajeros.recibir(m);return}
   if(voz&&(m.t==='voz'||m.t==='vs')){voz.recibir(m);return}
   if(m.t==='l'){
    if(Array.isArray(m.j))for(const [id,...d] of m.j)if(typeof id==='string'&&id&&id!==yo&&id.length<=32&&!(esPavlodar&&sesionesAnteriores.some(a=>a.id===id))&&(otros.has(id)||otros.size<CUPO-1))posicion(otro(id),d)
@@ -665,7 +670,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(m.t==='tiro'&&(trazos.length>=64||![m.x,m.y,m.z,m.tx,m.ty,m.tz].every(Number.isFinite)))return
   // Con mucha gente, las entradas y salidas sólo van al chat: el aviso grande no pararía.
   const anunciar=(o,texto)=>{if(otros.size<=8)say(texto);linea('',texto,'#9fe6ff')}
-  if(m.t==='sale'){voz?.salio(m.de);const o=otros.get(m.de);if(o){if(o.nombre)anunciar(o,tr('{nombre} salió',{nombre:o.nombre}));quitar(o);otros.delete(m.de);pintar()}return}
+  if(m.t==='sale'){voz?.salio(m.de);pasajeros.alSalirJugador(m.de);const o=otros.get(m.de);if(o){if(o.nombre)anunciar(o,tr('{nombre} salió',{nombre:o.nombre}));quitar(o);otros.delete(m.de);pintar()}return}
   const o=otro(m.de)
   if(m.t==='entrar'){const nuevo=!o.nombre;o.nombre=m.nombre.slice(0,MAX_NOMBRE);etiquetar(o);if(nuevo)anunciar(o,tr(esPavlodar?'{nombre} entró en la ciudad':'{nombre} entró a la sala',{nombre:o.nombre}));pintar()}
   else if(m.t==='f')ficha(o,m)
@@ -697,7 +702,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(o)return o
   const color=COLORES[semilla(id)%COLORES.length],g=new T.Group()
   g.visible=false;scene.add(g)
-  o={id,nombre:'',color,g,persona:personaJugador(id),av:null,figura:null,fase:semilla(id)%97/97,movil:null,ve:'',puesto:'',ataque:-1,caida:0,tumbo:null,camino:[],compas:.2,salto:false,
+  o={id,nombre:'',color,g,persona:personaJugador(id),av:null,figura:null,fase:semilla(id)%97/97,movil:null,ve:'',puesto:'',vj:null,ataque:-1,caida:0,tumbo:null,camino:[],compas:.2,salto:false,
    meta:{x:0,z:0,n:0,h:0,a:0,v:0,s:false,m:0,ap:false,pi:0,sa:0},ahora:{x:0,z:0,n:0,a:0,v:0,vx:0,vz:0},listo:false,bajas:0,lejos:0,vida:100,dolor:0,cuerpo:{x:0,z:0,a:0,nivel:0,contorno:PERSONA_CHOQUE},atropello:-9}
   otros.set(id,o)
   etiquetar(o);figuras.pedir()
@@ -731,7 +736,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   return {obj:q.obj,contorno:q.contorno,provisional:clase==='s',mover(x,z,g,n){q.nivel=n;ubicarAuto(q,x,z,g)},soltar(){q.obj.visible=false;q.x=q.z=1e5;libres.push(q)}}
  }
  function vehiculoDe(o){
-  const ve=o.meta.s?o.ve:''
+  const ve=o.vj?'':(o.meta.s?o.ve:'')
   // El cupé baja aparte y puede no estar todavía: mientras tanto va en otro carro de su color.
   if(o.movil?.provisional&&cars.some(q=>q.sport&&q.silueta))o.puesto=''
   if(ve!==o.puesto){o.movil?.soltar();o.puesto=ve;o.movil=ve?montar(ve):null}
@@ -740,7 +745,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  // ---- Cupo de personajes y figuras ----
  const figuras=figurasSala({T,scene,cupo:CUPO})
  // A quien va en bicicleta o moto se le ve entero; en carro no.
- const seVe=o=>!o.meta.s||!!o.movil?.montura
+ const seVe=o=>o.vj?!!pasajeros.poseRemoto(o)?.moto:!o.meta.s||!!o.movil?.montura
  let revision=0,cupo=telefono?6:16,ritmo=16,paciencia=3
  function soltarPersonaje(o){
   if(!o.av)return
@@ -840,10 +845,10 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   }
   const c=p.seat,mio=c&&{x:p.x,z:p.z,a:c.a??p.a,contorno:c.contorno??(c.ride?MOTO_CHOQUE:null)},nivel=piso.offset||0
   const v=Math.max(Math.abs(p.v||0),Math.abs(vPrevia));vPrevia=c?p.v||0:0
-  if(c?.avion)return
+  if(c?.avion||c?.pasajeroOnline)return
   for(const o of otros.values()){
    const q=o.cuerpo,a=o.ahora
-   if(!o.listo||o.caida||o.ve==='a'&&a.s||o.lejos>60)continue
+   if(!o.listo||o.caida||o.vj||o.ve==='a'&&a.s||o.lejos>60)continue
    Object.assign(q,{x:a.x,z:a.z,a:a.a,nivel:a.n,contorno:a.s?o.movil?.contorno??null:PERSONA_CHOQUE})
    // Un choque es uno hasta que los dos carros se separan medio segundo, o alguno se baja o cambia de nivel.
    if(c&&a.s&&Math.abs(nivel-a.n)<=1.2&&Math.hypot(q.x-p.x,q.z-p.z)<(mio.contorno?.largo??2.24)+(q.contorno?.largo??2.24)+.7)o.suelto=0
@@ -901,6 +906,11 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   // Para el mapa grande (G)
   puntos:()=>[...otros.values()].filter(o=>o.listo&&Math.hypot(o.ahora.x-p.x,o.ahora.z-p.z)<=CERCA_MAPA).map(o=>({x:o.ahora.x,z:o.ahora.z,nombre:o.nombre||'…',color:o.color})),
   get activo(){return !!yo},
+  get enPasajero(){return pasajeros.enPasajero},
+  vehiculoPasajero:()=>pasajeros.candidato(),
+  etiquetaPasajero:c=>pasajeros.etiquetaAccion(c),
+  pedirPasajero:id=>pasajeros.pedir(id),
+  bajarPasajero:silencio=>pasajeros.bajar(silencio),
   soltarVoz(){voz?.soltarHabla()},
   // Los que van manejando, para que la ciclovía no ponga niños cerca.
   motores(lista){for(const o of otros.values())if(o.listo&&o.ahora.s)lista.push(o.ahora)},
@@ -915,8 +925,9 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    if(!autoHecho&&esPavlodar&&autoPermitido)autoConectar()
    voz?.actualizar(yo,p,otros,enviar)
    // Avisar a la sala cuando uno cae, para que los demás lo vean tumbado
-   if(yo&&salud.muerto&&!caido){caido=true;enviar({t:'cae'})}
+   if(yo&&salud.muerto&&!caido){caido=true;if(pasajeros.enPasajero)pasajeros.bajar(true);enviar({t:'cae'})}
    if(!salud.muerto)caido=false
+   if(yo)enviarFicha()
    if(yo&&(envio-=dt)<=0){
     envio=ENVIO
     enviarPosicion()
@@ -935,7 +946,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    repartirPersonajes(dt)
    if(otros.size)figuras.pedir()
    figuras.empezar(p.x,altura(p.x,p.z),p.z)
-   for(const o of otros.values()){
+   const ordenOtros=[...otros.values()].sort((x,y)=>(x.vj?1:0)-(y.vj?1:0))
+   for(const o of ordenOtros){
     if(!o.listo){o.g.visible=false;continue}
     const a=o.ahora,m=o.meta,c=o.camino,t=ahora-ATRASO
     while(c.length>2&&c[1].t<=t)c.shift()
@@ -945,8 +957,9 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     const x=A.x+(B.x-A.x)*f,z=A.z+(B.z-A.z)*f,n=A.n+(B.n-A.n)*Math.min(1,f),rumbo=A.a+giro(A.a,B.a)*Math.min(1,f)
     if(o.salto||Math.hypot(x-a.x,z-a.z)>65){Object.assign(a,{x,z,n,a:rumbo});a.pie=null;o.caida=0;o.salto=false}
     const xa=a.x,za=a.z
-    a.x+=(x-a.x)*fino;a.z+=(z-a.z)*fino;a.n+=(n-a.n)*k;a.a+=giro(a.a,rumbo)*fino
-    a.s=m.s
+    const posePas=pasajeros.poseRemoto(o)
+    if(posePas){a.x=posePas.x;a.z=posePas.z;a.n=posePas.n;a.a=posePas.a;a.s=true}
+    else{a.x+=(x-a.x)*fino;a.z+=(z-a.z)*fino;a.n+=(n-a.n)*k;a.a+=giro(a.a,rumbo)*fino;a.s=m.s}
     // El paso sale de lo que avanza en pantalla: a pie el juego no manda su velocidad, y así los zapatos no resbalan.
     if(dt>0){
      const k=1-Math.exp(-dt*14)
@@ -976,15 +989,16 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     // Al recibir un golpe se dobla hacia atrás un instante.
     o.dolor=Math.max(0,o.dolor-dt*3.2);const sacude=Math.sin(Math.PI*o.dolor)
     const montura=a.s?movil?.montura:null
+    const visiblePie=!a.s||!!posePas?.moto
     if(montura)sentar(montura,!!av?.montar?.(dt,montura,a.v))
     else if(av&&!q?.quieto){
      // La vuelta del paso es una sola: al cambiar de figura a personaje sigue el mismo pie adelante.
-     o.fase=av.actualizar(dt,{x:a.x,y:pie,z:a.z,a:q?a.a+q.giro*Math.min(1,q.t/.4):a.a,visible:!a.s,velocidad:q?0:a.v,desde:o.fase,
+     o.fase=av.actualizar(dt,{x:a.x,y:pie+(posePas?.moto?posePas.yOff+.25:0),z:a.z,a:q?a.a+q.giro*Math.min(1,q.t/.4):a.a,visible:visiblePie,velocidad:q||posePas?0:a.v,desde:o.fase,
       salto:m.sa||0,vertical:0,ataque:q?-1:o.ataque,arma:q?0:arma.clase,modelo:m.m,apuntar:!q&&m.ap,pitch:m.pi,combo:0})??o.fase
      if(q)posarCaida(av,q,Math.min(.1,dt),pie,(x,z)=>sueloDePie(altura,x,z))
      else if(av.raiz)av.raiz.rotation.x=-.2*sacude
     }
-    if(!a.s&&!av?.raiz.visible&&o.lejos<LEJOS){
+    if(visiblePie&&!av?.raiz.visible&&o.lejos<LEJOS){
      // Sin huesos que doblar, cae de una pieza.
      if(q)q.th=Math.max(q.th,q.max*Math.min(1,o.caida/.75)**2)
      figuras.poner(o,dt,a.x,pie,a.z,q?a.a+q.giro*Math.min(1,o.caida/.4):a.a,q?0:a.v,q?q.th*q.lado:.2*sacude)
@@ -992,9 +1006,9 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     // El nombre crece con la distancia para que se alcance a leer.
     const alto=(av?.medidas?.coronilla??figuras.alto(o))+.3,tam=Math.max(.5,Math.min(9,(o.lejos+4)*.075))
     o.etiqueta.scale.set(1.6*tam,.4*tam,1);o.etiqueta.visible=o.lejos<(telefono?160:260)*(volando?4:1)
-    o.etiqueta.position.y=(a.s?volando?3:movil?.obj.userData.ride?2:1.9:alto+(.55-alto)*tumbado)+.2*tam
+    o.etiqueta.position.y=(a.s?volando?3:movil?.obj.userData.ride||posePas?.moto?2:1.9+(posePas?.asiento?posePas.asiento*.36:0):alto+(.55-alto)*tumbado)+.2*tam
    }
-   figuras.terminar();chocar(dt)
+   pasajeros.actualizar();figuras.terminar();chocar(dt)
    for(let i=trazos.length-1;i>=0;i--){
     const q=trazos[i];q.t-=dt;q.l.material.opacity=Math.max(0,q.t/.12)
     if(q.t<=0){scene.remove(q.l);q.l.geometry.dispose();q.l.material.dispose();trazos.splice(i,1)}
