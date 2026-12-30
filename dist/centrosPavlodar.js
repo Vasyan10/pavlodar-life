@@ -18,18 +18,20 @@
 import {T,mats} from './render.js'
 
 export const TSUM=2033043091,NUEVO_TSUM=2003478866
-export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul'}
+export const BATYR=2039298150,GREENWICH=2023431775
+export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul',[BATYR]:'batyr',[GREENWICH]:'greenwich'}
 export const centroPropio=id=>Object.hasOwn(FACHADA,id)
 // Обычная коробка торгового центра: .16+3.65*4+.27 = 15.03 м, на 30 см от контура — её облицовка.
 const FUERA=.34
 // Входы из HITOS (pavlodarDatos.js): двери ставятся напротив этих точек.
-const ACCESO={[TSUM]:[40045.08,40178.08],[NUEVO_TSUM]:[40094.86,40245.66]}
+const ACCESO={[TSUM]:[40045.08,40178.08],[NUEVO_TSUM]:[40094.86,40245.66],[BATYR]:[43316.76,41135.63],[GREENWICH]:[43283.0,40900.62]}
 
 const BAJO=-.4
 
 // ---------- вывески: один атлас 1024×512 на все здания модуля ----------
 const ATLAS={
- tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72]
+ tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72],
+ batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70]
 }
 function letreros(){
  if(mats.centrosLetreros||typeof document==='undefined')return
@@ -51,6 +53,24 @@ function letreros(){
  texto('ЦУМ',ATLAS.tsum,'900','#f7f7f4','#77787a',9)
  texto('NEW TSUM PAVLODAR',ATLAS.nuevo,'900','#f7f7f4','#77787a',4)
  texto('САУДА ҮЙІ     ТОРГОВЫЙ ДОМ',ATLAS.casa,'700','#fbf8ee','#94866a',4)
+ // Batyr mall и Greenwich: надписи нарисованы здесь, без файлов логотипов.
+ {
+  const [x,y,w,h]=ATLAS.batyr
+  g.save();g.textAlign='left';g.textBaseline='alphabetic'
+  g.font='900 italic 104px Arial, "Noto Sans", sans-serif'
+  g.fillStyle='#6e0d14';g.fillText('Batyr',x+22,y+92)
+  g.fillStyle='#fbfbf8';g.fillText('Batyr',x+16,y+86)
+  // Солнце вместо «о» в логотипе: круг и лучи.
+  const cx=x+318,cy=y+52
+  g.fillStyle='#f5c518'
+  for(let k=0;k<12;k++){const a=k*Math.PI/6;g.beginPath();g.moveTo(cx+Math.cos(a-.09)*30,cy+Math.sin(a-.09)*30);g.lineTo(cx+Math.cos(a)*50,cy+Math.sin(a)*50);g.lineTo(cx+Math.cos(a+.09)*30,cy+Math.sin(a+.09)*30);g.fill()}
+  g.beginPath();g.arc(cx,cy,30,0,Math.PI*2);g.fill()
+  g.font='700 italic 40px Arial, "Noto Sans", sans-serif'
+  g.fillStyle='#fbfbf8';g.fillText('mall',x+300,y+128)
+  g.restore()
+ }
+ texto('гипермаркет',ATLAS.super,'700','#f28a1e','#a8500a',2)
+ texto('Greenwich',ATLAS.green,'800','#f28a1e','#a8500a',3)
  const t=new T.CanvasTexture(c)
  t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  // Как у остальных вывесок (locales.js): освещается солнцем, ночью слегка светится.
@@ -301,8 +321,118 @@ function azul(b,id,ring,nivel){
  }
 }
 
+
+// ---------- Батыр молл и Greenwich, Камзина 67/1 ----------
+// Фото ba02 и ba11: вид с пруда (с запада) на западные фасады. Слева (север)
+// зелёный Greenwich с белой полосой, оранжевой надписью «Greenwich» и
+// «гипермаркет», двумя решётчатыми лестничными башнями; справа красный
+// Батыр с тёмным экраном и белой надписью «Batyr mall», между ними серая
+// вставка. Фото ba03: красный блок с надписью, стеклянная башня входа,
+// стеклянная галерея с красной полосой и серый блок «Arista». С какой
+// стороны снят ba03, не установлено; стеклянная башня поставлена у точки
+// входа Батыра (южная ниша) — это предположение.
+// Предположения: высоты (коробка Greenwich — 4 этажа, 15.03 м, коробка
+// Батыра — 2 этажа, 7.73 м; крыши подняты до 15.4 и 14.6 м), северный,
+// восточный и южные фасады, вход Greenwich с севера.
+const ALTO_BATYR=14.6,ALTO_GREEN=15.4
+const ROJO=0xb3121f,ROJO_OSC=0x7c0d16,GRIS=0x9a9ea3,GRIS_OSC=0x6d7176,PANTALLA=0x2a2d31
+const VERDE=0x2f9a3c,VERDE_OSC=0x237a2e,BLANCO=0xe9ece8,VIDRIO=0x6f8ea3,MARCO=0xd5d9dc
+
+// Стены по всем рёбрам; общая стена двух центров тоже закрывается, её не видно.
+function muros(b,F,H,color,zocalo){
+ for(const f of F){
+  const q=pincel(b,f)
+  q.lamina(0,f.L,BAJO,H,0,color)
+  if(zocalo!=null)q.lamina(0,f.L,BAJO,1.1,.03,zocalo)
+ }
+}
+
+function puerta(q,s,ancho=2.2){
+ if(s-ancho<0||s+ancho>q.L)return
+ q.pieza(s-ancho,s+ancho,BAJO,3.3,0,.12,0x2b2f33)
+ q.lamina(s-ancho+.25,s+ancho-.25,.05,3.0,.14,0x8fb0c4,'glass')
+}
+
+function batyr(b,id,ring,nivel){
+ const detalle=nivel===2,lejos=nivel===0
+ const fuera=contorno(ring,FUERA),F=fachadas(fuera),H=ALTO_BATYR
+ letreros()
+ techo(b,fuera,H,0x8d9094)
+ muros(b,F,H,ROJO,0x4a4d52)
+ // Западные фасады к пруду: рёбра 25 и 0 (север → юг).
+ const oeste=F.filter(f=>f.nx<-.9&&f.L>40&&f.p(0,0)[0]<43260)
+ for(const f of oeste){
+  const q=pincel(b,f),L=f.L,norte=f.p(0,0)[2]<41050
+  if(norte){
+   // Серая вставка у стыка с Greenwich.
+   q.lamina(0,Math.min(7,L),BAJO,H,.03,GRIS)
+   if(!lejos)for(let y=2;y<H;y+=2.2)q.lamina(0,Math.min(7,L),y,y+.06,.05,GRIS_OSC)
+  }else{
+   // Тёмный экран и надпись.
+   const e0=L*.12,e1=L*.42
+   q.pieza(e0,e1,H*.42,H*.86,.02,.25,PANTALLA)
+   const s0=L*.55,s1=Math.min(L-3,s0+24)
+   q.letrero(s0,s1,H*.5,H*.5+7,.06,ATLAS.batyr)
+  }
+  if(detalle)for(let y=3.2;y<H-.4;y+=3.2)q.lamina(0,L,y,y+.05,.02,ROJO_OSC)
+ }
+ // Вход: южная ниша, точка доступа. Стеклянная башня — по ba03, сторона не подтверждена.
+ const entrada=frenteDe(F,ACCESO[id])
+ if(entrada){
+  const f=entrada.f,q=pincel(b,f),s=entrada.s
+  q.L=f.L
+  puerta(q,s,2.4)
+  if(!lejos){
+   const a=Math.max(.5,s-7),e=Math.min(f.L-.5,s+7)
+   q.pieza(a,e,BAJO,H+.6,0,.9,MARCO)
+   q.lamina(a+.4,e-.4,1.2,H+.2,.92,VIDRIO,'glass')
+   if(detalle){
+    for(let y=4;y<H;y+=3.4)q.lamina(a+.4,e-.4,y,y+.12,.94,MARCO)
+    for(let x=a+3;x<e-1;x+=3)q.lamina(x,x+.12,1.2,H+.2,.94,MARCO)
+   }
+   q.lamina(a,e,H-2.2,H-.6,.95,ROJO)
+  }
+ }
+}
+
+function greenwich(b,id,ring,nivel){
+ const detalle=nivel===2,lejos=nivel===0
+ const fuera=contorno(ring,FUERA),F=fachadas(fuera),H=ALTO_GREEN
+ letreros()
+ techo(b,fuera,H,0x8d9094)
+ muros(b,F,H,VERDE,0x3a3d40)
+ const oeste=hacia(F,-1,0)
+ if(oeste){
+  const q=pincel(b,oeste),L=oeste.L
+  // Белая полоса с плакатами, над ней зелёный верх.
+  q.lamina(0,L,4.6,8.2,.03,BLANCO)
+  q.lamina(0,L,8.2,8.45,.04,VERDE_OSC)
+  if(!lejos){
+   const colores=[0xd8dde2,0xc9d6c4,0xe6d3b8,0xcfd8e6,0xe3e0d4]
+   let k=0
+   for(let s=3;s<L-4;s+=L/9){q.lamina(s,s+L/9*.62,5.0,7.8,.05,colores[k%colores.length]);k++}
+  }
+  // Надписи на зелёном верхе.
+  q.letrero(L*.36,L*.66,H-4.2,H-1.2,.06,ATLAS.green)
+  q.letrero(1.5,Math.min(L*.3,22),H-3.4,H-1.6,.06,ATLAS.super)
+  // Две решётчатые лестничные башни.
+  if(!lejos)for(const c of [L*.27,L*.74]){
+   const a=c-4,e=c+4
+   q.pieza(a,e,BAJO,H+.3,0,1.1,0x5d6469)
+   q.lamina(a+.3,e-.3,.2,H,.1+1.02,0x3c4448)
+   if(detalle){
+    for(let y=1;y<H;y+=1.3)q.lamina(a+.3,e-.3,y,y+.08,1.14,0xb9c0c4)
+    for(let x=a+.8;x<e-.4;x+=1.3)q.lamina(x,x+.08,.2,H,1.14,0xb9c0c4)
+   }
+  }
+ }
+ // Северный вход по точке доступа.
+ const entrada=frenteDe(F,ACCESO[id])
+ if(entrada&&entrada.f!==oeste){const q=pincel(b,entrada.f);q.L=entrada.f.L;puerta(q,entrada.s,2.6)}
+}
+
 export function dibujarCentro(b,id,ring,nivel){
- const modelo={azul,bronce}[FACHADA[id]]
+ const modelo={azul,bronce,batyr,greenwich}[FACHADA[id]]
  if(!modelo||ring.length<3)return false
  modelo(b,id,ring,nivel)
  return true

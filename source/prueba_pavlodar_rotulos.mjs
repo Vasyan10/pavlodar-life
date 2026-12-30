@@ -22,7 +22,7 @@ function entorno(pavlodar=true){
    restore(){const a=pila.pop();if(a){this.m=a.m;this.font=a.font}},
    translate(x,y){this.m[4]+=this.m[0]*x;this.m[5]+=this.m[3]*y},
    scale(x,y){this.m[0]*=x;this.m[3]*=y},
-   beginPath(){},rect(){},clip(){},fillRect(){},drawImage(){},
+   beginPath(){},arc(){},moveTo(){},lineTo(){},fill(){},rect(){},clip(){},fillRect(){},drawImage(){},
    measureText(t){const n=Number(/([\d.]+)px/.exec(this.font)?.[1]||10);return {width:[...String(t)].length*n*.6}},
    fillText(t,x,y,max){textos.push({t,x,y,max,width:this.measureText(t).width,m:[...this.m]})}
   }
@@ -145,6 +145,40 @@ const largo='Республиканский научно-практически�
  for(const n of ['Бургер Кинг','Makdi','Крендель'])assert.ok(!r.textos.some(t=>t.t===n),'cambió el entorno de aparición: '+n)
  assert.equal(e.ctx.centroComercialPavlodar(2005206128),null)
  assert.equal(e.construir(d,1).caras.length,0)
+}
+// Батыр молл (2039298150) и Greenwich (2023431775), Камзина 67/1: своя модель поверх коробки.
+{
+ const e=entorno(true),resumen=[]
+ assert.equal(e.ctx.FACHADA[2039298150],'batyr');assert.equal(e.ctx.FACHADA[2023431775],'greenwich')
+ for(const [id,celda,plantas,rotulos] of [[2039298150,'169_161',2,1],[2023431775,'169_160',4,2]]){
+  const datosCelda=tile(celda),antes=JSON.stringify(datosCelda),ring=datosCelda[1].find(p=>p[0]===id)[3]
+  assert.ok(e.ctx.centroPropio(id))
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),dentro=c=>c.p.every(p=>p[0]>Math.min(...xs)-2&&p[0]<Math.max(...xs)+2&&p[2]>Math.min(...zs)-2&&p[2]<Math.max(...zs)+2)
+  const sector=e.construir(datosCelda)
+  assert.equal(JSON.stringify(datosCelda),antes,'no modificar los datos de la celda')
+  const encima=sector.caras.filter(dentro)
+  assert.equal(encima.filter(c=>c.m==='rotulos').length,0,'rótulo genérico sobre '+id)
+  const modelo=[];e.ctx.dibujarCentro({face(m){modelo.push(m)}},id,ring,2)
+  assert.ok(modelo.length>12&&encima.filter(c=>c.m==='centrosLetreros').length===modelo.filter(m=>m==='centrosLetreros').length,'falta el modelo propio de '+id)
+  // Крыша модели выше обычной коробки из edificios.js.
+  assert.ok(Math.max(...encima.flatMap(c=>c.p.map(p=>p[1])))>=.16+3.65*plantas+.27,'la caja genérica asoma sobre '+id)
+  let previas=Infinity
+  for(const nivel of [2,1,0]){
+   const caras=[],b={face(m,p,c,uv){for(const q of p)assert.ok(q.every(Number.isFinite),'vértice no finito');assert.ok(Number.isInteger(c)&&c>=0&&c<=0xffffff,'color no válido');caras.push({m,p,c,uv})}}
+   assert.equal(e.ctx.dibujarCentro(b,id,ring,nivel),true)
+   assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel+': '+caras.length+' caras');previas=caras.length
+   assert.ok(caras.length<400,'demasiadas caras: '+caras.length)
+   resumen.push(id+'/'+nivel+': '+caras.length)
+   const letras=caras.filter(c=>c.m==='centrosLetreros')
+   assert.equal(letras.length,nivel===0&&id===2039298150?1:rotulos)
+   for(const f of letras){
+    // Западные фасады смотрят на пруд: текст идёт с севера на юг, слева направо.
+    if(id===2023431775||f.p[0][0]<43300)assert.ok(f.p[0][2]<f.p[1][2]&&f.uv[0]<f.uv[2],'texto reflejado')
+   }
+   for(const c of caras)for(const p of c.p)assert.ok(p[0]>Math.min(...xs)-2&&p[0]<Math.max(...xs)+2&&p[2]>Math.min(...zs)-2&&p[2]<Math.max(...zs)+2,'sale del predio '+id)
+  }
+ }
+ console.log('Caras de Батыр/Greenwich (id/nivel): '+resumen.join(', '))
 }
 // Todos los centros comerciales seleccionados producen geometría finita.
 {
