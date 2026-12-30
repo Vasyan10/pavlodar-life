@@ -491,7 +491,7 @@ export default {
  "Te dio {nombre}":"Саған {nombre} ойыншысы шабуыл жасады",
  "Te atropelló {nombre}":"Сені {nombre} ойыншысы қағып кетті",
  "¡Más policías en camino!":"Полиция көмекке келе жатыр!",
- "¡Robaste {vehiculo}! La policía te busca":"Көлік ұрланды: {vehiculo}! Полиция сені іздеп жүр",
+ "¡Robaste {vehiculo}! La policía te busca":"Ұрланды: {vehiculo}! Полиция сені іздеп жүр",
  "¡La policía te busca!":"Полиция сені іздеп жүр!",
  "una bicicleta":"велосипед",
  "una moto":"мотоцикл",
