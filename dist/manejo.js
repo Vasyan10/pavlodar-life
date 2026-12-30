@@ -47,7 +47,10 @@ export function perdidaZanosa(f,natural=0){
 export function pasoLateral(p,dt,f,s,freno,giro,desliz=frenoDeMano(freno,s,p),previa=hypot(p.v,p.vl||0),limite=Infinity){
  const a0=p.a
  let u=p.v,w=p.vl||0
- const quiere=desliz?1:0
+ const cancelar=(!!p.cancelarZanosa&&f<0)||!!p.frenoExamen
+ // Основной тормоз сразу прекращает дополнительный поворот заноса.
+ if(cancelar){p.rueda=0;p.suelta=0}
+ const quiere=desliz&&!cancelar?1:0
  p.rueda=(p.rueda||0)+(quiere-(p.rueda||0))*(1-exp(-dt/RUEDA_T))
  const rueda=p.rueda
  // После ручника кузов ещё доворачивает по ходу; в обычной езде — нет.
@@ -107,6 +110,13 @@ u=u1;w=w1
  // Почти остановившись, машина больше не скользит боком.
  const resto=hypot(u,w)
  if(resto<1.2&&!f)w*=max(0,(resto-.2))
+ // Основной тормоз гасит всю скорость, включая боковую составляющую.
+ if(cancelar){
+  const actual=hypot(u,w),objetivo=p.totalCancelado||0
+  if(actual>1e-6&&objetivo>0){u*=objetivo/actual;w*=objetivo/actual}
+  else{u=0;w=0}
+  if(objetivo===0){p.rueda=0;p.suelta=0;p.zanoso=0}
+ }
  // Предел скорости относится ко всей скорости, включая боковую.
  const completa=hypot(u,w)
  if(u>0&&completa>limite){u*=limite/completa;w*=limite/completa}
@@ -119,4 +129,7 @@ export function anguloZanosa(p){
 }
 export function soltarManejo(p){
  p.vl=0;p.rueda=0;p.suelta=0;p.zanoso=0
+ delete p.cancelarZanosa
+ delete p.totalCancelado
+ delete p.frenoExamen
 }

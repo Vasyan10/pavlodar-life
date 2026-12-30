@@ -1,5 +1,8 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "Puedes llegar en taxi: botón «{boton}» → {destino}.": "Доехать можно на такси: кнопка «{boton}» → {destino}.",
+ "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.": "Нужны водительские права. Сдайте экзамен: {lugar}. Маршрут отмечен на карте.",
+ "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}.": "Нужны водительские права. Сдайте экзамен: {lugar}.",
  "Пропустить поездку": "Пропустить поездку",
  "El taxi llegó · F para subir": "Сесть в такси (F)",
  "Bajar (F)": "Выйти (F)",

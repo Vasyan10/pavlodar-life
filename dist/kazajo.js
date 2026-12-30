@@ -1,5 +1,8 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "Puedes llegar en taxi: botón «{boton}» → {destino}.": "Таксимен жетуге болады: «{boton}» түймесі → {destino}.",
+ "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.": "Жүргізуші куәлігі қажет. Емтихан орны: {lugar}. Маршрут картада белгіленді.",
+ "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}.": "Жүргізуші куәлігі қажет. Емтихан орны: {lugar}.",
  "Пропустить поездку": "Сапарды өткізіп жіберу",
  "El taxi llegó · F para subir": "Таксиге отыру (F)",
  "Bajar (F)": "Түсу (F)",

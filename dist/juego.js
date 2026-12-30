@@ -1,4 +1,5 @@
 import {esPavlodar,PAVLODAR,PARADAS} from './pavlodarMundo.js'
+import {esAuto} from './manejo.js'
 import {horaKazajstan,tiempoKazajstan,factoresActuales} from './horaKazajstan.js'
 import {R,ritmo,FIJAS,calidadGuardada} from './nivelGrafico.js'
 import {uso,claseVehiculo} from './uso.js'
@@ -60,7 +61,8 @@ import {tocarPiloto} from './rodantes.js'
 import {senales} from './semaforos.js'
 import {createRides,updateRides,pilotos,pintarPilotos,pose as posePiloto} from './rides.js'
 import {crearRestos} from './restosChoque.js'
-import {actor as p,vehiculoAccion,ocupado,step,reset,blocked,enter} from './control.js'
+import {actor as p,vehiculoAccion,ocupado,step,reset,blocked,enter,configurarAccesoVehiculo,restriccionVehiculo} from './control.js'
+import {crearAccesoVehiculo,esAvisoConducir} from './accesoVehiculo.js'
 import {misiones} from './misiones.js'
 import {inicioHabilitado} from './inicio.js'
 import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
@@ -476,7 +478,7 @@ let joy={f:0,side:0,correr:false,freno:false,vuelo:null,leer(){},soltar(){}}
 const {sin,cos,hypot,abs,min,max}=Math
 let lastMsg=0,timeout,ultimoChoque=-1000
 function say(str){
- clearTimeout(timeout);let t=$('#toast');t.textContent=str;t.style.opacity=1;t.style.maxWidth=esPavlodar&&String(str).length>65?(innerWidth>730?'min(580px, 45vw)':'90vw'):'';timeout=setTimeout(()=>t.style.opacity=0,esPavlodar&&String(str).length>65?Math.min(10000,String(str).length*55):2310)
+ clearTimeout(timeout);let t=$('#toast');t.textContent=str;t.style.opacity=1;const licencia=esAvisoConducir(str);t.style.whiteSpace=licencia?'pre-line':'';t.style.maxWidth=esPavlodar&&String(str).length>65?(innerWidth>730?'min(580px, 45vw)':'90vw'):'';timeout=setTimeout(()=>t.style.opacity=0,licencia?12000:esPavlodar&&String(str).length>65?Math.min(10000,String(str).length*55):2310)
 }
 const puedeSonar=()=>sound&&!paused&&!viajando&&!document.hidden
 function sincronizarAudio(){
@@ -661,6 +663,7 @@ escuela=autoescuela({T,scene,p,altura,say,hud:$('#hud'),gente,liberar:()=>raton?
   if(destino){p.x=destino.x;p.z=destino.z;p.a=1.5708}
   jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
  }})
+if(inicioActivo)configurarAccesoVehiculo(crearAccesoVehiculo({tieneLicencia:()=>escuela.tieneLicencia(),p}))
 centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parqueo,camello,ubicarAuto,puntoMini,activo:esPavlodar,tieneLicencia:()=>escuela.tieneLicencia(),soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
  if(p.seat===q){
@@ -1138,7 +1141,7 @@ function updateUI(){
  botonPito.hidden=!on||!!p.seat.avion||!!p.seat.pasajeroNpc
  botonPito.textContent=p.seat?.tipo==='bike'||p.seat?.tipo==='ebike'?tr('Timbre'):p.seat?.real==='ambulancia'?tr('Sirena'):tr('Pito')
  const espacio=tr('Espacio'),camara=tr('Cámara')
- const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span><kbd>${espacio}</kbd><span>${tr(esPavlodar?'Freno de mano':'Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
+ const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span>${esPavlodar&&esAuto(p.seat)?`<kbd>S</kbd><span>${tr('Freno')}</span>`:''}<kbd>${espacio}</kbd><span>${tr(esPavlodar&&p.seat.deTrabajo!=='examen'?'Freno de mano':'Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
  // Cada glifo viaja con su texto; «menos» es lo que se quita primero si no cabe.
  const punta=(boton,texto,menos)=>'<span class="par'+(menos?' menos':'')+'">'+boton.split(' ').map(glifo).join('')+texto+'</span>'
  const teclas=p.seat?.avion?`<kbd>W S</kbd><span>${tr('Potencia')}</span><kbd>A D</kbd><span>${tr('Timón')}</span><kbd>↓ ↑</kbd><span>${tr('Subir y bajar la nariz')}</span><kbd>← →</kbd><span>${tr('Alabeo')}</span><kbd>${espacio}</kbd><span>${tr('Frenos')}</span><kbd>C</kbd><span>${camara}</span>`:controles+(on&&raton?.activa?'<kbd>Esc</kbd>'+tr('Pausa'):`<kbd>${tr('Clic')}</kbd>`+tr(on?'Mirar':'Atacar'))
@@ -1169,7 +1172,7 @@ addEventListener('keydown',e=>{
  }
  if(e.code==='KeyC')switchCam()
  if(e.code==='KeyV')panorama()
- if(e.code==='KeyR'){volver()}
+ if(e.code==='KeyR'&&!esPavlodar){volver()}
  if(e.code==='KeyB'&&p.seat&&!p.seat.avion&&!(e.repeat&&p.seat.real==='ambulancia'))pitar()
  if(e.code==='KeyM')audio()
  if(e.code==='KeyK')camello.alternar()
@@ -1800,6 +1803,8 @@ if(opciones.has('sliders')){
   }
   const c=cars.find(c=>c.sport)
   if(!m||!c)return m
+  const restriccion=restriccionVehiculo(c)
+  if(restriccion){say(restriccion);return null}
   c.obj.visible=true;ubicarAuto(c,m.X,m.Z,m.a);Object.assign(c,{bahia:false,contacto:0,desplazado:true,tomado:true})
   Object.assign(p,{seat:c,x:c.x,z:c.z,a:c.a,pitch:0,steer:0,aim:0,v:0,balance:0,empuje:0,arrastre:0,volante:0})
   jugador.reiniciar();suavizado.invalidar();hood=false;updateUI();return m
