@@ -1,5 +1,12 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "KamAZ":"КамАЗ",
+ "KamAZ mejorado":"Жақсартылған КамАЗ",
+ "Tractocamión con semirremolque":"Жүк тартқыш тіркемесімен",
+ "Elige un camión":"Жүк көлігін таңдаңыз",
+ "{pago}% de pago":"төлем {pago}%",
+ "desde {n} entregas":"{n} жеткізуден кейін",
+ "Este camión se abre después de {n} entregas":"Бұл жүк көлігі {n} жеткізуден кейін ашылады",
  "Pasar al volante":"Рөлге ауысу",
  "Esperando conductor":"Жүргізушіні күту",
  "Subiste de pasajero · esperando conductor":"Жолаушы болып отырдыңыз · жүргізушіні күту",

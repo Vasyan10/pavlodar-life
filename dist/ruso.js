@@ -1,5 +1,12 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "KamAZ":"КамАЗ",
+ "KamAZ mejorado":"Улучшенный КамАЗ",
+ "Tractocamión con semirremolque":"Фура",
+ "Elige un camión":"Выберите грузовик",
+ "{pago}% de pago":"оплата {pago}%",
+ "desde {n} entregas":"после {n} доставок",
+ "Este camión se abre después de {n} entregas":"Этот грузовик открывается после {n} доставок",
  "Pasar al volante":"За руль",
  "Esperando conductor":"Ожидание водителя",
  "Subiste de pasajero · esperando conductor":"Вы сели пассажиром · ожидание водителя",

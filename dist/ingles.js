@@ -1,6 +1,13 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "KamAZ":"KamAZ",
+ "KamAZ mejorado":"Upgraded KamAZ",
+ "Tractocamión con semirremolque":"Semi-truck",
+ "Elige un camión":"Choose a truck",
+ "{pago}% de pago":"{pago}% pay",
+ "desde {n} entregas":"after {n} deliveries",
+ "Este camión se abre después de {n} entregas":"This truck unlocks after {n} deliveries",
  "Pasar al volante":"Take the wheel",
  "Esperando conductor":"Waiting for driver",
  "Subiste de pasajero · esperando conductor":"You got in as a passenger · waiting for a driver",

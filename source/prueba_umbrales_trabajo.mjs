@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {umbralTrabajoAbierto as abierto,UMBRALES_TRABAJO as U} from '../dist/umbralesTrabajo.js'
+import {NIVEL_CAMION,nivelCamionAbierto} from '../dist/cargaUrbana.js'
 import {activarCuenta} from '../dist/almacenCuenta.js'
 
 assert.deepEqual({...U},{cargaUrbana:20,largaDistancia:30})
@@ -10,7 +11,7 @@ assert.ok(src.includes("import {umbralTrabajoAbierto} from './umbralesTrabajo.js
 const gate=src.match(/const puertaAbierta=.*$/m)[0]
 const аренда=src.slice(src.indexOf(' function арендовать(){'),src.indexOf(' function abrir(){'))
 
-function nueva({licencia=true,taxi=0}={}){
+function nueva({licencia=true,taxi=0,entregas=0,nivel=0}={}){
  const camello={totales:{taxi}}
  let выдано=0
  const ctx=vm.createContext({
@@ -18,7 +19,7 @@ function nueva({licencia=true,taxi=0}={}){
   umbralTrabajoAbierto:abierto,PEDIDOS_TAXI_GRUZ:20,pedidosTaxi:()=>camello.totales.taxi,
   prueba:false,pruebaSalto:false,tieneLicencia:()=>licencia,
   turno:false,decir:null,tr:s=>s,say(){},cerrar(){},ocupado:()=>false,camello,
-  NIVEL_CAMION:[{modelo:'nhr',color:0}],PLATAFORMA_GRUZ:{camion:{x:0,z:0,a:0}},
+  NIVEL_CAMION,nivelCamionAbierto,nivelElegido:NIVEL_CAMION[nivel],nivelTurno:NIVEL_CAMION[0],restaurarCamion:null,T:{},prepararCamion:()=>null,totales:{entregas},PLATAFORMA_GRUZ:{camion:{x:0,z:0,a:0}},
   parqueo:{prestar(){выдано++;return {obj:{}}}},ubicarAuto:null,pintarHud(){},
   ponerMarca(){},camion:null,fase:'',pedidoFijo:null,cargado:false,turnoViajes:0,turnoPago:0,
  })
@@ -66,5 +67,17 @@ try{
  assert.equal(nueva().открыто(),false)
  delete globalThis.__garaje
  assert.equal(nueva().открыто(),false)
+}finally{delete globalThis.__garaje}
+try{
+ cuenta('Jugador',false)
+ for(const [entregas,nivel,esperado] of [[0,0,1],[9,1,0],[10,1,1],[19,2,0],[20,2,1],[20,1,1]]){
+  const g=nueva({taxi:20,entregas,nivel});g.арендовать()
+  assert.equal(g.выдано(),esperado,'доставки '+entregas+', уровень '+nivel)
+ }
+ cuenta('Vasyan',true)
+ for(const nivel of [1,2]){
+  const g=nueva({nivel});g.арендовать();assert.equal(g.выдано(),1)
+  const sin=nueva({nivel,licencia:false});sin.арендовать();assert.equal(sin.выдано(),0)
+ }
 }finally{delete globalThis.__garaje}
 console.log('Пороги работ для подтверждённого владельца и остальных игроков проверены')
