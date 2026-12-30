@@ -16,6 +16,7 @@ import {sentar} from './jinete.js'
 import {telefono} from './telefono.js'
 import {figurasSala} from './figurasSala.js'
 import {enSala,tocaAuto} from './espacio.js'
+import {TIPOS_SYNC_NPC} from './syncNpc.js'
 import {semilla,iniciarCaida,posarCaida,libreParaCaer,personaJugador} from './enemigos.js'
 import {tr,sinIdioma} from './idioma.js'
 import {leerPartida,guardarPartida,apodoCuentaActiva,estadoAlmacen} from './almacenCuenta.js'
@@ -355,7 +356,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   setTimeout(()=>li.classList.add('viejo'),12000)
   setTimeout(()=>li.remove(),13200)
  }
- let manejadorComando=null,manejadorDueno=null,manejadorConectar=null
+ let manejadorComando=null,manejadorDueno=null,manejadorConectar=null,manejadorNpc=null
  function mandar(texto){
   texto=texto.trim().slice(0,120)
   if(!texto)return
@@ -389,6 +390,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   partida=null;bajas=0;marcador.hidden=final.hidden=true
   abrirChat.hidden=true;cerrarChat();caja.value=''
   voz?.reiniciar()
+  manejadorNpc?.({t:'desconectar'})
   lista.replaceChildren()
  }
  // Con la sala llena el servidor rechaza la conexión antes de abrirla, igual que si no hay red. En los dos casos se
@@ -634,6 +636,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     antes.clear();olvidarCorte()
    }
    yo=m.id;reintentos=0
+   manejadorNpc?.(m)
    if(esPavlodar){estabaEnLinea=true;indicador()}else mostrar(false)
    ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar(esPavlodar&&anteriores.length?{t:'entrar',nombre,anteriores:anteriores.filter(a=>a.secreto)}:{t:'entrar',nombre});enviarPosicion(true);manejadorConectar?.()
    for(const j of m.jugadores){
@@ -651,6 +654,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    pintar();acercarse();return
   }
   if(m.t==='dueno'){manejadorDueno?.(m);return}
+  if(TIPOS_SYNC_NPC.has(m.t)){manejadorNpc?.(m);return}
   if(voz&&(m.t==='voz'||m.t==='vs')){voz.recibir(m);return}
   if(m.t==='l'){
    if(Array.isArray(m.j))for(const [id,...d] of m.j)if(typeof id==='string'&&id&&id!==yo&&id.length<=32&&!(esPavlodar&&sesionesAnteriores.some(a=>a.id===id))&&(otros.has(id)||otros.size<CUPO-1))posicion(otro(id),d)
@@ -908,6 +912,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   tiro(x,y,z,tx,ty,tz){if(yo&&performance.now()-ultimoTiro>35&&(ultimoTiro=performance.now()))enviar({t:'tiro',x:+x.toFixed(2),y:+y.toFixed(2),z:+z.toFixed(2),tx:+tx.toFixed(2),ty:+ty.toFixed(2),tz:+tz.toFixed(2)})},
   enviarDueno(datos){if(ws?.readyState!==1)return false;enviar({t:'dueno',...datos});return true},
   alDueno(fn){manejadorDueno=fn},
+  enviarNpc(datos){if(ws?.readyState!==1)return false;enviar(datos);return true},
+  alNpc(fn){manejadorNpc=fn},
   alConectar(fn){manejadorConectar=fn;if(yo)fn?.()},
   alComando(fn){manejadorComando=fn},
   actualizar(dt,propio){
