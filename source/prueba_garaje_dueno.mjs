@@ -276,4 +276,43 @@ assert.equal(await compararCodigoConstante('',DUMMY_CODE),false)
  }
 }
 
+// 5. Регрессия: при прибытии к машине синхронизация сбрасывает метку до отрисовки миникарты.
+{
+ const {readFileSync}=await import('node:fs')
+ const vm=await import('node:vm')
+ const mapa=readFileSync(new URL('../dist/mapa.js',import.meta.url),'utf8')
+ const juego=readFileSync(new URL('../dist/juego.js',import.meta.url),'utf8')
+ const entre=(desde,hasta)=>{
+  const i=mapa.indexOf(desde),j=mapa.indexOf(hasta,i+desde.length)
+  assert.ok(i>=0&&j>i,'не найден фрагмент: '+desde)
+  return mapa.slice(i,j)
+ }
+ const llamada=juego.split('\n').filter(l=>l.includes('navegacion.indicar('))
+ assert.equal(llamada.length,1)
+ let dibujos=0
+ const ctx=vm.createContext({
+  p:{x:0,z:0},marca:['','',100,0],
+  fijar(v){ctx.marca=v},
+  rutaActiva:{},objetivoRuta:{},sinRutaActiva:false,versionRuta:0,
+  miniTexto:{innerHTML:'',textContent:''},rotuloMini:'',atlas:null,cargando:true,fallo:false,
+  nombreDe:()=>'',esPavlodar:true,tr:s=>s,distancia:d=>String(d),ultimoMetro:-1,
+  map:new Proxy({}, {get:()=>()=>{dibujos++}}),scale:1
+ })
+ ctx.navegacionMarca=()=>ctx.marca
+ vm.runInContext([
+  entre(' function sincronizarRuta(',' function dibujarAvisos()'),
+  entre(' function indicar(ctx,s)',' function dibujar()'),
+  'var navegacion={sincronizarRuta,indicar};'
+ ].join('\n'),ctx)
+ const cuadro=new vm.Script(['var marca=navegacionMarca();','navegacion.sincronizarRuta(null);',llamada[0]].join('\n'))
+ cuadro.runInContext(ctx)
+ assert.ok(dibujos>0,'активная метка должна отображаться')
+ dibujos=0
+ ctx.p.x=90
+ assert.doesNotThrow(()=>cuadro.runInContext(ctx))
+ assert.equal(ctx.marca,null)
+ assert.equal(dibujos,0)
+ assert.doesNotThrow(()=>ctx.navegacion.indicar(ctx.map,1))
+}
+
 console.log('OK prueba_garaje_dueno: Grandeur 350 км/ч, OWNER_CAR_CODE, токен, фильтр модели и '+PARKOVKI_PAVLODAR.length+' парковок')
