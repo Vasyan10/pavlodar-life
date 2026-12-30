@@ -77,7 +77,7 @@ function crearWs(){
 }
 
 let reloj=1000
-const mesa=new Mesa(()=>reloj)
+const mesa=new Mesa(()=>reloj,null)
 const wsA=crearWs(),wsB=crearWs()
 const todos=[wsA]
 
@@ -157,6 +157,36 @@ for(let i=0;i<600;i++){
  if(resultado===false)break
 }
 assert.equal(resultado,false,'Debe cerrar conexión que inunda el servidor')
+
+// Si q:1 llega demasiado pronto, la posición se entrega con un único envío aplazado.
+{
+ let ahora=1000
+ const tareas=[]
+ const sala=new Mesa(()=>ahora,(fn,ms)=>tareas.push({fn,ms}))
+ const a=crearWs(),b=crearWs(),c=crearWs(),todos=[a,b]
+ sala.sumar(a,todos);sala.sumar(b,todos)
+ sala.recibir(a,JSON.stringify({t:'entrar',nombre:'Primero'}),todos)
+ sala.recibir(b,JSON.stringify({t:'entrar',nombre:'Segundo'}),todos)
+ const pos=x=>[40000+x,40000,0,.315,0,0,0,0,0,0,0]
+ sala.recibir(a,JSON.stringify({t:'p',d:pos(1),q:1}),todos)
+ ahora+=20
+ sala.recibir(a,JSON.stringify({t:'p',d:pos(2),q:1}),todos)
+ ahora+=20
+ sala.recibir(a,JSON.stringify({t:'p',d:pos(3),q:1}),todos)
+ assert.equal(tareas.length,1,'Sólo un envío aplazado')
+ b.enviados.length=0
+ // Un jugador que entra antes del envío aplazado también recibe la posición.
+ todos.push(c);sala.sumar(c,todos)
+ ahora=1180;tareas.shift().fn()
+ assert.equal(b.enviados.at(-1).j[0][1],40003)
+ assert.equal(c.enviados.at(-1).j[0][1],40003)
+ // Si todos salen, el envío aplazado no recrea jugadores.
+ ahora+=10
+ sala.recibir(a,JSON.stringify({t:'p',d:pos(4)}),todos)
+ while(todos.length){const w=todos.shift();sala.salir(w,todos)}
+ tareas.shift().fn()
+ assert.equal(sala.gente.size,0)
+}
 
 assert.equal(SALA_PAVLODAR,'pavlodar')
 console.log('OK prueba_servidor_online')

@@ -47,6 +47,7 @@ const COLORES=['#ff5c5c','#4fc3ff','#ffd84f','#7dff9b','#ff8cf0','#4f7dff','#c6f
 export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,ir}){
  const servidor=resolverServidor()
  let ws=null,yo=null,nombre=apodoActual(),sala=esPavlodar?SALA_PAVLODAR:(opciones.get('sala')||preferencia('sala')||'parche')
+ let repetirFinal=0
  let reloj=0,tiempo=0,envio=0,reintento=0,reintentos=0,ultimaPose='',enviada=0,movioPendiente=false,ultimaFicha='',ultimoTiro=0,bajas=0,caido=false,estado=null,visto=0,buscarAmigo=false
  // Los que ya estaban al entrar: sólo el recién llegado se corre.
  const antes=new Set()
@@ -316,11 +317,19 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(clave!==ultimaPose){
    const paro=quieto||(movioPendiente&&d[5]===0)
    ultimaPose=clave;enviada=ahoraMs;movioPendiente=!paro
+   repetirFinal=ahoraMs+1000
    enviar(paro?{t:'p',d,q:1}:{t:'p',d})
    return
   }
   if(movioPendiente){
-   enviada=ahoraMs;movioPendiente=false
+   enviada=ahoraMs;movioPendiente=false;repetirFinal=ahoraMs+1000
+   enviar({t:'p',d,q:1})
+   return
+  }
+  // Una sola confirmación posterior: si el servidor descartó la posición final por exceso de mensajes,
+  // los demás no se quedan con la anterior hasta el latido de 25 s.
+  if(repetirFinal&&ahoraMs>=repetirFinal){
+   repetirFinal=0;enviada=ahoraMs
    enviar({t:'p',d,q:1})
    return
   }
@@ -382,6 +391,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   const debia=ultima?ultima.t+o.compas:llega,t=ultima&&Math.abs(llega-debia)<.14?debia+(llega-debia)*.12:llega
   // Un salto grande (murió, viajó con el mapa) no se recorre: empieza de nuevo allá.
   if(ultima&&Math.hypot(x-ultima.x,z-ultima.z)>40){o.camino.length=0;o.salto=true}
+  // Tras estar quieto, empieza a moverse desde la última posición conocida.
+  else if(ultima&&espera>.6)o.camino.push({...ultima,t:t-ENVIO})
   o.camino.push({t,x,z,a,n})
   if(o.camino.length>12)o.camino.shift()
   if(!o.listo){
@@ -402,7 +413,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(m.t==='hola'){
    if(yo||m.de||typeof m.id!=='string'||!Array.isArray(m.jugadores)||m.jugadores.length>=CUPO||
       m.jugadores.some(j=>typeof j?.id!=='string'||typeof j.nombre!=='string'))return
-   yo=m.id;reintentos=0;mostrar(false);ultimaPose=ultimaFicha='';movioPendiente=false;enviar({t:'entrar',nombre});enviarPosicion(true)
+   yo=m.id;reintentos=0;mostrar(false);ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar({t:'entrar',nombre});enviarPosicion(true)
    for(const j of m.jugadores){antes.add(j.id);const o=otro(j.id);o.nombre=j.nombre.slice(0,MAX_NOMBRE);etiquetar(o);ficha(o,j.f);posicion(o,j.d)}
    const desviada=!entro&&sala!==pedida;entro=true
    say(desviada?tr('No se pudo entrar a {llena}. Quedaste en la sala {sala}.',{llena:pedida,sala}):m.jugadores.length>6?tr('Entraste a la sala {sala} · {n} en línea',{sala,n:m.jugadores.length+1}):

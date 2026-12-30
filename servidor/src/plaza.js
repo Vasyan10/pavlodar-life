@@ -21,8 +21,11 @@ const RAFAGA=120,RITMO=60,PACIENCIA=400
 const POCAS=8,LENTAS=new Set(['chat','partida','cae']),ALCANCE=200
 const REENVIAR=new Set(['tiro','puno','golpe','baja','cae','chat','partida'])
 
+// Un solo aviso breve: entrega lo aplazado aunque nadie vuelva a mandar mensajes. No escribe en disco.
+function programarEnvio(fn,ms){const id=setTimeout(fn,ms);id?.unref?.()}
+
 export class Mesa{
- constructor(ahora=()=>Date.now()){this.ahora=ahora;this.gente=new Map();this.ultimo=0;this.vuelta=0}
+ constructor(ahora=()=>Date.now(),programar=programarEnvio){this.ahora=ahora;this.gente=new Map();this.ultimo=0;this.vuelta=0;this.programar=programar;this.programado=false}
  // Restore minimal per-connection state after hibernation (id, nickname, public status f).
  // Positions are never persisted to Durable Object storage.
  recordar(ws){
@@ -65,6 +68,12 @@ export class Mesa{
    if(t-this.ultimo>=CADA||parada){
     if(parada)j.ultimoQ=t
     this.repartir(todos)
+   }else if(this.programar&&!this.programado){
+    this.programado=true
+    this.programar(()=>{
+     this.programado=false
+     if([...this.gente.values()].some(o=>o.nuevo))this.repartir([...this.gente.keys()])
+    },Math.max(1,CADA-(t-this.ultimo)))
    }
    return true
   }
