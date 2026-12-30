@@ -355,7 +355,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   setTimeout(()=>li.classList.add('viejo'),12000)
   setTimeout(()=>li.remove(),13200)
  }
- let manejadorComando=null,manejadorDueno=null,manejadorConectar=null
+ let manejadorComando=null,manejadorDueno=null
+ const oyentesConectar=new Set(),oyentesDesconectar=new Set(),oyentesMensaje=new Set()
  function mandar(texto){
   texto=texto.trim().slice(0,120)
   if(!texto)return
@@ -444,7 +445,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
      avisoCorte=setTimeout(()=>{if(!yo)pintar()},3000)
      finConservar=setTimeout(()=>{if(!yo){limpiarSala();conservar=false;pintar()}},10000)
     }
-    yo=null
+    const tenia=!!yo;yo=null
+    if(tenia)for(const fn of oyentesDesconectar){try{fn()}catch{}}
     if(salidaManual)return
     const espera=reintentos<MAX_REINTENTOS?[500,1500,3000,6000][reintentos]:30000
     reintentos++
@@ -452,7 +454,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     reintento=setTimeout(()=>{if(ws===w&&!salidaManual)conectar()},espera)
     return
    }
-   limpiarSala();yo=null
+   const tenia=!!yo;limpiarSala();yo=null
+   if(tenia)for(const fn of oyentesDesconectar){try{fn()}catch{}}
    if(reintentos>=MAX_REINTENTOS){
     ws=null;reintentos=0;mostrar(!panel.hidden);pintar()
     say(tr('No se pudo conectar al servidor en línea. Puedes seguir jugando solo.'))
@@ -465,7 +468,9 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  }
  function desconectar(silencio){
   clearTimeout(reintento);clearTimeout(tiempoConexion)
+  const tenia=!!yo
   const w=ws;ws=null;yo=null
+  if(tenia)for(const fn of oyentesDesconectar){try{fn()}catch{}}
   if(!silencio)reintentos=0
   try{w?.close()}catch{}
   if(esPavlodar&&silencio&&corteDesde)return
@@ -635,7 +640,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    }
    yo=m.id;reintentos=0
    if(esPavlodar){estabaEnLinea=true;indicador()}else mostrar(false)
-   ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar(esPavlodar&&anteriores.length?{t:'entrar',nombre,anteriores:anteriores.filter(a=>a.secreto)}:{t:'entrar',nombre});enviarPosicion(true);manejadorConectar?.()
+   ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar(esPavlodar&&anteriores.length?{t:'entrar',nombre,anteriores:anteriores.filter(a=>a.secreto)}:{t:'entrar',nombre});enviarPosicion(true);for(const fn of oyentesConectar){try{fn()}catch{}}
    for(const j of m.jugadores){
     const previo=esPavlodar?otros.get(j.id):null
     if(previo){
@@ -651,6 +656,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    pintar();acercarse();return
   }
   if(m.t==='dueno'){manejadorDueno?.(m);return}
+  for(const fn of oyentesMensaje)if(fn(m)===true)return
   if(voz&&(m.t==='voz'||m.t==='vs')){voz.recibir(m);return}
   if(m.t==='l'){
    if(Array.isArray(m.j))for(const [id,...d] of m.j)if(typeof id==='string'&&id&&id!==yo&&id.length<=32&&!(esPavlodar&&sesionesAnteriores.some(a=>a.id===id))&&(otros.has(id)||otros.size<CUPO-1))posicion(otro(id),d)
@@ -906,9 +912,22 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   motores(lista){for(const o of otros.values())if(o.listo&&o.ahora.s)lista.push(o.ahora)},
   // Llamado por accion.js en cada disparo propio
   tiro(x,y,z,tx,ty,tz){if(yo&&performance.now()-ultimoTiro>35&&(ultimoTiro=performance.now()))enviar({t:'tiro',x:+x.toFixed(2),y:+y.toFixed(2),z:+z.toFixed(2),tx:+tx.toFixed(2),ty:+ty.toFixed(2),tz:+tz.toFixed(2)})},
+  get id(){return yo},
+  enviarExtra(m){if(ws?.readyState!==1)return false;enviar(m);return true},
+  alMensaje(fn){oyentesMensaje.add(fn);return ()=>oyentesMensaje.delete(fn)},
+  alDesconectar(fn){oyentesDesconectar.add(fn);return ()=>oyentesDesconectar.delete(fn)},
+  jugadoresCerca(radio=10){
+   const res=[]
+   for(const o of otros.values()){
+    if(!o.listo)continue
+    const d=Math.hypot(o.ahora.x-p.x,o.ahora.z-p.z)
+    if(d<=radio)res.push({id:o.id,nombre:o.nombre||'…',x:o.ahora.x,z:o.ahora.z,d})
+   }
+   return res.sort((a,b)=>a.d-b.d)
+  },
   enviarDueno(datos){if(ws?.readyState!==1)return false;enviar({t:'dueno',...datos});return true},
   alDueno(fn){manejadorDueno=fn},
-  alConectar(fn){manejadorConectar=fn;if(yo)fn?.()},
+  alConectar(fn){if(typeof fn==='function'){oyentesConectar.add(fn);if(yo)fn()}return ()=>oyentesConectar.delete(fn)},
   alComando(fn){manejadorComando=fn},
   actualizar(dt,propio){
    reloj+=dt;estado=propio

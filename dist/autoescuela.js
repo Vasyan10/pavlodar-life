@@ -283,6 +283,7 @@ export function autoescuela({
   colocarMarca(null)
   hudPractica.hidden=true;ultimoHud=''
   registrarResultadoPractica(aprobada)
+  if(aprobada)compraLicencia.notificarExamen?.()
   const destino=devolver?ENTRADA_AUTOCZON:null
   if(destino&&prepararLugar)try{await prepararLugar(destino.x,destino.z)}catch{}
   soltarAuto?.(pr.auto,destino)
