@@ -106,6 +106,26 @@ function inyectarEstilos(){
    .cuenta-tabs button{padding:7px 8px;font-size:13px}
    .cuenta-enviar{padding:9px 14px;font-size:14px}
   }
+  /* Teléfono en horizontal: el registro (apodo, nombre, apellido, dos contraseñas,
+     aviso y botón) debe caber sin desplazarse, p. ej. 844×390 o 740×360. */
+  @media(max-height:480px) and (min-width:600px){
+   #loading.con-cuenta{padding-top:6px;padding-bottom:6px;gap:6px}
+   #cuentaCaja{width:min(800px,100%);padding:8px 14px 10px}
+   .cuenta-cab{margin-bottom:6px}
+   .cuenta-cab h2{font-size:18px}
+   .cuenta-tabs{margin-bottom:6px}
+   .cuenta-tabs button{padding:5px 8px}
+   .cuenta-aviso,.cuenta-error{padding:5px 9px;margin-bottom:6px;line-height:1.3}
+   .cuenta-form:has(#cuentaClave2){
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 10px;align-items:end
+   }
+   .cuenta-form:has(#cuentaClave2)>.cuenta-fila{display:contents}
+   .cuenta-form:has(#cuentaClave2) .cuenta-campo{gap:2px}
+   .cuenta-form:has(#cuentaClave2) .cuenta-campo input{padding:5px 10px}
+   .cuenta-form:has(#cuentaClave2)>.cuenta-aviso.alerta{grid-column:1/-1;margin:0}
+   .cuenta-form:has(#cuentaClave2)>.cuenta-check{grid-column:1/3;align-self:center}
+   .cuenta-form:has(#cuentaClave2)>.cuenta-enviar{grid-column:3;margin-top:0;padding:8px 14px}
+  }
  `
  document.head.appendChild(st)
 }
