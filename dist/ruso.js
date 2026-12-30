@@ -2,6 +2,7 @@
 export default {
 "Pavlodar":"Павлодар",
 "Pavlodar / Kazajistán":"Павлодар / Казахстан",
+"Explora Pavlodar en 3D a pie, en carro o en moto y trabaja en taxi o domicilios. Gratis, desde el navegador y sin instalar nada.":"Исследуй Павлодар в 3D пешком, на машине или мотоцикле, работай в такси и доставке. Бесплатно, прямо в браузере, без установки.",
 "Mapa de Pavlodar":"Карта Павлодара",
 
   "Bogotown · Recorrido 3D por Bogotá": "Bogotown · 3D-прогулка по Боготе",
@@ -934,7 +935,7 @@ export default {
   "Por esta calle no hay nada.": "На этой улице ничего нет.",
   "There is nothing down this street.": "На этой улице ничего нет.",
   "Ir a Bogotown": "Перейти в Bogotown",
-  "Gas": "Топливо",
+  "Gas": "Газ",
   "KM/H": "КМ/Ч",
   "Bogotá · Chicó": "Богота · Чико",
   "Carrera 16": "Каррера-16",

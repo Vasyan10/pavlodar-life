@@ -66,7 +66,8 @@ export function traducirPagina(raiz=document.body){
   }
  }
  for(const e of document.querySelectorAll('meta[name="description"],meta[property="og:title"],meta[property="og:description"],meta[property="og:image:alt"]')){
-  e.content=tr(e.content)
+  // Los enlaces de Pavlodar llevan su propia descripción; las demás páginas traducen la que traen.
+  e.content=juego&&!bogota?e.getAttribute('property')==='og:title'?'Pavlodar Life':tr('Explora Pavlodar en 3D a pie, en carro o en moto y trabaja en taxi o domicilios. Gratis, desde el navegador y sin instalar nada.'):tr(e.content)
  }
  if(textos){
   const nodos=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT)
