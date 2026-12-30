@@ -1,0 +1,42 @@
+{
+ "source": "https://api.openstreetmap.org/api/0.6/ways.json?ways=122821231,431656875,431656880",
+ "license": "ODbL-1.0",
+ "retrieved": "2026-12-30",
+ "elements": [
+  {
+   "type": "way",
+   "id": 122821231,
+   "version": 15,
+   "timestamp": "2026-06-28T21:33:51Z",
+   "tags": {
+    "highway": "tertiary",
+    "lanes": "3",
+    "name": "Қайырбаев көшесі",
+    "name:ru": "улица Каирбаева",
+    "oneway": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 431656875,
+   "version": 4,
+   "timestamp": "2022-09-28T12:30:14Z",
+   "tags": {
+    "highway": "tertiary",
+    "lanes": "2",
+    "oneway": "yes"
+   }
+  },
+  {
+   "type": "way",
+   "id": 431656880,
+   "version": 4,
+   "timestamp": "2022-09-28T12:30:14Z",
+   "tags": {
+    "highway": "tertiary",
+    "lanes": "2",
+    "oneway": "yes"
+   }
+  }
+ ]
+}
