@@ -20,6 +20,7 @@ jobs:
           node-version: '24'
       - name: Verify city and translations
         run: |
+          node source/prueba_sintaxis.mjs
           node source/prueba_pavlodar.mjs
           node source/prueba_pavlodar_jugable.mjs
           node source/prueba_pavlodar_trafico.mjs
