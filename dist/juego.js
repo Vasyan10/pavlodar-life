@@ -737,7 +737,7 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
  ley.limpiar()
  if(p.seat?.ride){p.seat.tomado=false;p.seat.ocultaCapo=false}
  if(p.seat&&!p.seat.pool&&!traffic.includes(p.seat))p.seat.obj.visible=true
- limpiarTransito();patios.limpiar();parqueo.limpiar()
+ garajeJuego.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar()
  suavizado.invalidar()
  Object.assign(p,{x,z,a,pitch,seat:null,aim:0,steer:0,v:0,bob:0,height:1.955})
  piso.instalar(false,tablero);jugador.reiniciar()
@@ -766,7 +766,7 @@ async function aCabecera(){
  try{
   const [x,z]=avioneta.puesto
   await Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)])
-  limpiarTransito();parqueo.limpiar()
+  garajeJuego.limpiar();limpiarTransito();parqueo.limpiar()
  }catch(e){console.warn(e)}
  finally{avioneta.reponer();avioneta.c.subir();hood=false;uiTime=-1e4;updateUI();viajando=false;$('#loading').hidden=true;stop();sincronizarAudio()}
 }
@@ -1120,7 +1120,7 @@ function updateUI(){
  botonPito.hidden=!on||!!p.seat.avion
  botonPito.textContent=p.seat?.tipo==='bike'||p.seat?.tipo==='ebike'?tr('Timbre'):p.seat?.real==='ambulancia'?tr('Sirena'):tr('Pito')
  const espacio=tr('Espacio'),camara=tr('Cámara')
- const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span><kbd>${espacio}</kbd><span>${tr('Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
+ const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span><kbd>${espacio}</kbd><span>${tr(esPavlodar?'Freno de mano':'Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
  // Cada glifo viaja con su texto; «menos» es lo que se quita primero si no cabe.
  const punta=(boton,texto,menos)=>'<span class="par'+(menos?' menos':'')+'">'+boton.split(' ').map(glifo).join('')+texto+'</span>'
  const teclas=p.seat?.avion?`<kbd>W S</kbd><span>${tr('Potencia')}</span><kbd>A D</kbd><span>${tr('Timón')}</span><kbd>↓ ↑</kbd><span>${tr('Subir y bajar la nariz')}</span><kbd>← →</kbd><span>${tr('Alabeo')}</span><kbd>${espacio}</kbd><span>${tr('Frenos')}</span><kbd>C</kbd><span>${camara}</span>`:controles+(on&&raton?.activa?'<kbd>Esc</kbd>'+tr('Pausa'):`<kbd>${tr('Clic')}</kbd>`+tr(on?'Mirar':'Atacar'))
@@ -1187,6 +1187,14 @@ pad.onpointerdown=e=>{zonaPad=null;stick=e.pointerId;seguirDedo(pad,stick,pad.on
 pad.onpointermove=stickMove
 // Si otro dedo ya tomó la palanca, soltar el primero no la frena.
 pad.onlostpointercapture=e=>{if(e.pointerId!==stick)return;right=fwd=0;stick=null;$('#stick').style.transform='none'}
+// Ручник на сенсорном экране: та же клавиша Space, что и на клавиатуре.
+const botonMano=$('#hand')
+if(botonMano){
+ botonMano.hidden=!esPavlodar
+ if(esPavlodar)botonMano.textContent=tr('Freno de mano')
+ botonMano.onpointerdown=e=>{seguirDedo(botonMano,e.pointerId,botonMano.onlostpointercapture);keys.Space=true;botonMano.classList.add('held')}
+ botonMano.onlostpointercapture=()=>{keys.Space=false;botonMano.classList.remove('held')}
+}
 for(let [id,code] of [['go','KeyW'],['back','KeyS']]){
  let b=$('#'+id);b.onpointerdown=e=>{seguirDedo(b,e.pointerId,b.onlostpointercapture);keys[code]=true;b.classList.add('held')}
  b.onlostpointercapture=()=>{keys[code]=false;b.classList.remove('held')}
