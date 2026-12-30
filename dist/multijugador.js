@@ -9,7 +9,8 @@ import {entradaCilindro} from './impactos.js'
 import {arsenal,pesos,ARMAS} from './arsenal.js'
 import {protagonista} from './protagonista.js'
 import {sueloDePie} from './personajes.js'
-import {cars,autoInvitado,revestirAuto,ubicarAuto} from './cars.js'
+import {cars,autoInvitado,revestirAuto,ubicarAuto,decorarGrandeur} from './cars.js'
+import {AUTO_DUENO,claveVehiculoDueno,esPlacaKz} from './garajeConfig.js'
 import {monturaAjena,quitarMonturaAjena,pose} from './rides.js'
 import {sentar} from './jinete.js'
 import {telefono} from './telefono.js'
@@ -354,9 +355,12 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   setTimeout(()=>li.classList.add('viejo'),12000)
   setTimeout(()=>li.remove(),13200)
  }
+ let manejadorComando=null,manejadorDueno=null,manejadorConectar=null
  function mandar(texto){
   texto=texto.trim().slice(0,120)
-  if(!texto||!yo)return
+  if(!texto)return
+  if(/^\/(?:car|owner)(?:\s|$)/i.test(texto)){manejadorComando?.(texto);return}
+  if(!yo)return
   enviar({t:'chat',texto})
   linea(nombre,texto,'#ffffff')
  }
@@ -480,6 +484,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(c.avion)return 'a'
   if(c.tm)return 'c/dual/c8102e/TM 001/0'
   if(c.ride)return 'm/'+(c.spec??c.id??3)
+  if(c.personalId===AUTO_DUENO.id)return claveVehiculoDueno()
   const color=(c.pintura?.color?.getHex()??0xd8d8d5).toString(16)
   return c.sport?'s/'+color:'c/'+(c.real||'logan2')+'/'+color+'/'+(c.num||'BOG 093')+'/'+(c.taxi?1:0)
  }
@@ -630,7 +635,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    }
    yo=m.id;reintentos=0
    if(esPavlodar){estabaEnLinea=true;indicador()}else mostrar(false)
-   ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar(esPavlodar&&anteriores.length?{t:'entrar',nombre,anteriores:anteriores.filter(a=>a.secreto)}:{t:'entrar',nombre});enviarPosicion(true)
+   ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar(esPavlodar&&anteriores.length?{t:'entrar',nombre,anteriores:anteriores.filter(a=>a.secreto)}:{t:'entrar',nombre});enviarPosicion(true);manejadorConectar?.()
    for(const j of m.jugadores){
     const previo=esPavlodar?otros.get(j.id):null
     if(previo){
@@ -645,6 +650,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     tr('Entraste a la sala {sala} · invita a tus amigos',{sala}))
    pintar();acercarse();return
   }
+  if(m.t==='dueno'){manejadorDueno?.(m);return}
   if(voz&&(m.t==='voz'||m.t==='vs')){voz.recibir(m);return}
   if(m.t==='l'){
    if(Array.isArray(m.j))for(const [id,...d] of m.j)if(typeof id==='string'&&id&&id!==yo&&id.length<=32&&!(esPavlodar&&sesionesAnteriores.some(a=>a.id===id))&&(otros.has(id)||otros.size<CUPO-1))posicion(otro(id),d)
@@ -717,8 +723,11 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(clase==='s'){const q=cupe(tinte);if(q)return q}
   else if(clase!=='c')return null
   const q=libres.pop()??autoInvitado();if(!q)return null
-  const num=/^[A-Z]{2,3} \d{3}$/.test(placa)?placa:'BOG 093'
-  if(clase==='s'||!revestirAuto(q,a,tinte,num,taxi==='1'))revestirAuto(q,'logan2',tinte,num)
+  const esGrandeur=clase==='c'&&a===AUTO_DUENO.id
+  const modeloReal=esGrandeur?AUTO_DUENO.base:a
+  const num=esPlacaKz(placa)||/^[A-Z]{2,3} \d{3}$/.test(placa)?placa:'BOG 093'
+  if(clase==='s'||!revestirAuto(q,modeloReal,tinte,num,taxi==='1'))revestirAuto(q,'logan2',tinte,num)
+  else if(esGrandeur)decorarGrandeur(q,true)
   return {obj:q.obj,contorno:q.contorno,provisional:clase==='s',mover(x,z,g,n){q.nivel=n;ubicarAuto(q,x,z,g)},soltar(){q.obj.visible=false;q.x=q.z=1e5;libres.push(q)}}
  }
  function vehiculoDe(o){
@@ -897,6 +906,10 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   motores(lista){for(const o of otros.values())if(o.listo&&o.ahora.s)lista.push(o.ahora)},
   // Llamado por accion.js en cada disparo propio
   tiro(x,y,z,tx,ty,tz){if(yo&&performance.now()-ultimoTiro>35&&(ultimoTiro=performance.now()))enviar({t:'tiro',x:+x.toFixed(2),y:+y.toFixed(2),z:+z.toFixed(2),tx:+tx.toFixed(2),ty:+ty.toFixed(2),tz:+tz.toFixed(2)})},
+  enviarDueno(datos){if(ws?.readyState!==1)return false;enviar({t:'dueno',...datos});return true},
+  alDueno(fn){manejadorDueno=fn},
+  alConectar(fn){manejadorConectar=fn;if(yo)fn?.()},
+  alComando(fn){manejadorComando=fn},
   actualizar(dt,propio){
    reloj+=dt;estado=propio
    if(!autoHecho&&esPavlodar&&autoPermitido)autoConectar()
@@ -930,7 +943,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     // Entre las dos posiciones conocidas; si la siguiente no ha llegado, seguir derecho un momento.
     const f=B.t>A.t?Math.max(0,Math.min(1+ADELANTO/(B.t-A.t),(t-A.t)/(B.t-A.t))):1
     const x=A.x+(B.x-A.x)*f,z=A.z+(B.z-A.z)*f,n=A.n+(B.n-A.n)*Math.min(1,f),rumbo=A.a+giro(A.a,B.a)*Math.min(1,f)
-    if(o.salto||Math.hypot(x-a.x,z-a.z)>40){Object.assign(a,{x,z,n,a:rumbo});a.pie=null;o.caida=0;o.salto=false}
+    if(o.salto||Math.hypot(x-a.x,z-a.z)>65){Object.assign(a,{x,z,n,a:rumbo});a.pie=null;o.caida=0;o.salto=false}
     const xa=a.x,za=a.z
     a.x+=(x-a.x)*fino;a.z+=(z-a.z)*fino;a.n+=(n-a.n)*k;a.a+=giro(a.a,rumbo)*fino
     a.s=m.s

@@ -78,6 +78,7 @@ import {ropa} from './ropa.js'
 import {casas,llegadaCasa,puertaVisita} from './casas.js'
 import {salud} from './salud.js'
 import {multijugador} from './multijugador.js'
+import {garaje} from './garaje.js'
 import {enemigos} from './enemigos.js'
 import {sonidos} from './sonidos.js'
 import {tableroTM} from './tableroBus.js'
@@ -671,6 +672,17 @@ centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parque
 }})
 const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
+const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:stop,activo:esPavlodar,soltarAuto:q=>{
+ if(ultimoAuto===q)ultimoAuto=null
+ if(p.seat===q){
+  p.v=0;p.steer=0;p.aim=0;p.seat=null
+  let bx=q.x-1.8*cos(q.a),bz=q.z-1.8*sin(q.a)
+  if(blocked(bx,bz,.31,null,true,q.nivel||0)){bx=q.x+1.8*cos(q.a);bz=q.z+1.8*sin(q.a)}
+  if(blocked(bx,bz,.31,null,true,q.nivel||0)){bx=q.x;bz=q.z}
+  p.x=bx;p.z=bz;piso.bajar(q);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
+ }
+}})
+
 const mecanica=taller({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),auto:()=>ultimoAuto,reparar:c=>desgasteAutos.reparar(c),ley,alPagar:()=>ruidos.compra()})
 let ultimoAuto=null
 // Con una misión o un turno en marcha el mapa solo muestra lo de ese encargo.
@@ -702,7 +714,8 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
  try{
  await Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)])
  await traerAvioneta(x,z)
- if(reinicio){camello.fallar();escuela.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
+ if(reinicio){garajeJuego.limpiar();camello.fallar();escuela.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
+
  let encontrado=false
  const libreLlegada=(X,Z)=>{
   // Se llega a pie: el andén del tablero también sirve.
