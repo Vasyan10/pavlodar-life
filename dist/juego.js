@@ -65,8 +65,10 @@ import {misiones} from './misiones.js'
 import {inicioHabilitado} from './inicio.js'
 import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
 import {trabajos} from './trabajos.js'
+import {tieneLicenciaGuardada} from './courierBici.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {taxiNpc as crearTaxiNpc} from './taxiNpc.js'
+import {autoescuelaLugar} from './autoescuelaLugar.js'
 import {COMIDAS,taller} from './economia.js'
 import {arsenal,pesos} from './arsenal.js'
 import {personajes,puntoMini} from './personajes.js'
@@ -640,8 +642,9 @@ if(inicioActivo){
 }
 const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id),inicio:inicioActivo})
 let centro=null
+const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa,buscado:()=>ley.estrellas,
- soloCentro:esPavlodar?SOLO_CENTRO:null,alTerminar:()=>centro?.liberarAuto()})
+ soloCentro:esPavlodar?SOLO_CENTRO:null,repartoBici:inicioActivo,tieneLicencia:tieneLicenciaGuardada,alTerminar:()=>centro?.liberarAuto()})
 centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parqueo,camello,ubicarAuto,puntoMini,activo:esPavlodar,soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
  if(p.seat===q){

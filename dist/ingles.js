@@ -1,6 +1,22 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "Велосипеды для курьеров": "Courier bicycles",
+ "Велосипеды у АвтоЦОНа": "Bicycles near АвтоЦОН",
+ "ул. Кривенко": "Kryvenko Street",
+ "Mensajero en bicicleta": "Bicycle courier",
+ "Recogiste el pedido. Detente en el punto de entrega: {d}": "Order picked up. Stop at the delivery point: {d}",
+ "Pulsa de nuevo para terminar el reparto. El pedido sin entregar no se paga.": "Press again to stop working as a courier. An undelivered order will not be paid.",
+ "Toca aquí para tomar un pedido": "Tap here to take an order",
+ "K: tomar un pedido": "K: take an order",
+ "Cruceta ↓: tomar un pedido": "D-pad ↓: take an order",
+ "Toca el aviso de mensajero": "Tap the courier panel",
+ "Pulsa K": "Press K",
+ "Pulsa la cruceta ↓": "Press D-pad ↓",
+ "{tecla} para trabajar de mensajero: recoge el pedido y llévalo al cliente. Para cobrar, detente en cada punto.": "{tecla} to work as a courier: pick up the order and take it to the customer. Stop at each point to get paid.",
+ "{tecla} para trabajar de mensajero, sin licencia: recoge el pedido y llévalo al cliente. Para cobrar, detente en cada punto.": "{tecla} to work as a courier without a driver's license: pick up the order and take it to the customer. Stop at each point to get paid.",
+ "Sin licencia puedes repartir en bicicleta: {lugar}.": "You can work as a bicycle courier without a license. Get on a bicycle and press K: {lugar}.",
+ "Sin licencia puedes repartir en bicicleta. Busca «курьер» en el mapa; hay bicicletas cerca del inicio y del АвтоЦОН.": "You can work as a bicycle courier without a license: bicycles are available near the starting point and near АвтоЦОН. Search the map for \"курьер\".",
   "Pedir taxi": "Call a taxi",
   "Pedir": "Call",
   "Viaje gratis como pasajero. Sin licencia.": "Free passenger ride. No license needed.",
