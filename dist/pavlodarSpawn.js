@@ -13,9 +13,9 @@ const BAJO=-.4
 // Атлас 2048×1024. Прямоугольники в пикселях.
 const A={}
 function lienzoLetreros(){
- const c=document.createElement('canvas');c.width=2048;c.height=1536
+ const c=document.createElement('canvas');c.width=2048;c.height=1664
  const g=c.getContext('2d')
- g.clearRect(0,0,2048,1536)
+ g.clearRect(0,0,2048,1664)
  const texto=(t,x,y,font,color,extra={})=>{
   g.save();g.font=font;g.fillStyle=color;g.textBaseline='middle';g.textAlign=extra.align||'left'
   if(extra.spacing)g.letterSpacing=extra.spacing
@@ -83,16 +83,18 @@ function lienzoLetreros(){
   })
  }
  // CITY C CENTRE: белые буквы, между словами круглый знак.
- A.city=[16,730,1300,250]
+ // Ниже YAYA PARK: на y 730–980 прямоугольник заходил на низ экрана DNS (A.pantalla, до y 776),
+ // и над CENTRE была синяя полоса.
+ A.city=[16,1310,1300,250]
  {
   g.font='700 150px Arial, sans-serif';g.textBaseline='middle';g.fillStyle='#ffffff'
   g.letterSpacing='6px'
-  g.fillText('CITY',40,855)
+  g.fillText('CITY',40,1435)
   const wC=g.measureText('CITY').width
-  const cx=40+wC+120,cy=855
+  const cx=40+wC+120,cy=1435
   g.lineWidth=12;g.strokeStyle='#ffffff';g.beginPath();g.arc(cx,cy,72,Math.PI*.25,Math.PI*1.75);g.stroke()
   g.beginPath();g.arc(cx+10,cy,34,Math.PI*.3,Math.PI*1.7);g.stroke()
-  g.fillText('CENTRE',cx+120,855)
+  g.fillText('CENTRE',cx+120,1435)
   g.letterSpacing='0px'
  }
  // Ламели: вертикальные коричневые полосы.
@@ -122,7 +124,7 @@ function materialLetreros(){
  mats.spawnLuz=new T.MeshBasicMaterial({map:t,vertexColors:true,side:T.DoubleSide,transparent:true,alphaTest:.35})
 }
 function uv(rect,espejo=false){
- const [x,y,w,h]=rect,u0=x/2048,u1=(x+w)/2048,v1=1-y/1536,v0=1-(y+h)/1536
+ const [x,y,w,h]=rect,u0=x/2048,u1=(x+w)/2048,v1=1-y/1664,v0=1-(y+h)/1664
  // порядок вершин: низ-начало, верх-начало, верх-конец, низ-конец
  return espejo?[u1,v0,u1,v1,u0,v1,u0,v0]:[u0,v0,u0,v1,u1,v1,u1,v0]
 }
@@ -322,7 +324,7 @@ function cityCentre(b,ring,nivel){
 
 export function dibujarSpawn(b,id,ring,nivel){
  if(!PROPIOS.has(id)||ring.length<3)return false
- if(id===CITY_CENTRE)return cityCentre(b,ring,nivel)
+ if(id===CITY_CENTRE){cityCentre(b,ring,nivel);return true}
  return false
 }
 
