@@ -179,6 +179,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   q.personalId=null
   q.rendimiento=null
   parqueo?.quitar?.(q)
+  red?.retirarAutoPropio?.()
  }
 
  function invocarEn(lot){
@@ -211,6 +212,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   else{q.x=spot.x;q.z=spot.z;q.a=heading}
   q.obj.visible=true
   autoActivo=q
+  red?.publicarAutoPropio?.(q)
 
   marcarLugar({id:lot.id,nombre:lot.nombre,direccion:lot.direccion,x:spot.x,z:spot.z})
   say?.(tr('{auto} entregada en {lugar} ({direccion})',{auto:auto.nombre,lugar:lot.nombre,direccion:lot.direccion}))
@@ -375,6 +377,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   if(estado.tokenDueno&&esApodoDueno(apodoActual())){
    red?.enviarDueno?.({token:estado.tokenDueno})
   }
+  if(autoActivo)red?.publicarAutoPropio?.(autoActivo)
  }
 
  red?.alDueno?.(manejarRespuestaDueno)

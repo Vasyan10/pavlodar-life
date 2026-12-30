@@ -1,6 +1,21 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "Pasar al volante":"Take the wheel",
+ "Esperando conductor":"Waiting for driver",
+ "Subiste de pasajero · esperando conductor":"You got in as a passenger · waiting for a driver",
+ "No se pudo subir al vehículo ahora":"Could not get into the vehicle right now",
+ "Tomaste el volante del vehículo de {nombre}":"You took the wheel of {nombre}'s vehicle",
+ "El propietario retiró el vehículo":"The owner removed the vehicle",
+ "{nombre} tomó el volante":"{nombre} took the wheel",
+ "El propietario llamó su vehículo a otro lugar":"The owner summoned their vehicle elsewhere",
+ "El propietario se desconectó":"The owner disconnected",
+ "El conductor bajó · sigues en el vehículo":"The driver got out · you are still in the vehicle",
+ "El asiento del conductor está ocupado":"The driver's seat is occupied",
+ "Necesitas licencia para conducir":"You need a license to drive",
+ "El conductor se desconectó · sigues en el vehículo":"The driver disconnected · you are still in the vehicle",
+ "Conducir vehículo de {nombre}":"Drive {nombre}'s vehicle",
+ "Esperar de pasajero ({ocupados}/{cupo})":"Wait as passenger ({ocupados}/{cupo})",
  "Subiste de pasajero con {nombre}":"You got in as a passenger with {nombre}",
  "otro jugador":"another player",
  "Otro jugador":"Another player",
