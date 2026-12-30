@@ -99,7 +99,8 @@ function recursos(){
    cyl:new T.CylinderGeometry(0.45,0.55,1,6),
    esfera:new T.SphereGeometry(0.5,7,5),
    copa:new T.IcosahedronGeometry(0.5,1),
-   alamo:new T.CylinderGeometry(0.18,0.46,1,7),
+   alamo:new T.CylinderGeometry(0.34,0.5,1,7),
+   hvoya:new T.ConeGeometry(0.5,1,7),
   },
   mat:{
    piedra:mat(0xcbc5b9),
@@ -121,6 +122,10 @@ function recursos(){
    hoja1:mat(0x3a6a30),
    hoja2:mat(0x5d8d46),
    hiedra:mat(0x3f742f),
+   shar:mat(0xf4f1e6),
+   figura:mat(0xf2f2f0),
+   hvoya:mat(0x2f5d34),
+   pobelka:mat(0xe8e6df),
    flor0:mat(0x7f48b8), // фиолетовые петунии (фото 08)
    flor1:mat(0xe8b62c),
    flor2:mat(0xd9483b),
@@ -151,14 +156,22 @@ function crearInst(geo,material,lista,castShadow,receiveShadow,g){
  g.add(im)
 }
 
+// Дорожка уже нарисована игрой (зоны типа 5 — буферы пешеходных дорожек): свою плитку поверх не кладём.
+function naDorozhkeIgry(x,z,zony){
+ if(!zony)return false
+ for(const zn of zony){if(zn[0]===5&&enPoligono(x,z,zn[1]))return true}
+ return false
+}
+
 function construirEnGrupo(datos,d,n,g){
  if(!datos||n<1||g.userData.paisajePostroen)return
  g.userData.paisajePostroen=true
  // Коллизии: ограждения, колонны пергол и чаши фонтанов. Снимаются вместе с сектором (событие 'removed').
  const tverdye=[]
- const tverdoe=(x,z,ancho,largo,giro=0)=>tverdye.push(solidoSuelto(x,z,ancho,largo,giro))
+ // solidoSuelto поворачивает длинную сторону на -giro относительно поворота меша (ry вокруг Y), поэтому знак обратный.
+ const tverdoe=(x,z,ancho,largo,giro=0)=>tverdye.push(solidoSuelto(x,z,ancho,largo,-giro))
  const R=recursos()
- const vias=d?.[0],predios=d?.[1],arbolesBase=d?.[3]
+ const vias=d?.[0],predios=d?.[1],arbolesBase=d?.[3],zony=d?.[2]
  const libre=(x,z,mVia,mEd)=>!enVia(x,z,mVia,vias)&&!enEdificio(x,z,mEd,predios)
  const fino=n===2
 
@@ -182,7 +195,7 @@ function construirEnGrupo(datos,d,n,g){
     const t0=k/nSub,t1=(k+1)/nSub
     const ax=x0+dx*t0,az=z0+dz*t0,bx=x0+dx*t1,bz=z0+dz*t1
     const mx=(ax+bx)*0.5,mz=(az+bz)*0.5
-    if(!libre(mx,mz,0.3,0.4))continue
+    if(!libre(mx,mz,0.3,0.4)||naDorozhkeIgry(mx,mz,zony))continue
     const ya=altura(ax,az),yb=altura(bx,bz),ym=(ya+yb)*0.5
     const segLen=total/nSub,rx=-Math.atan2(yb-ya,segLen),l3=Math.hypot(segLen,yb-ya)
     if(esPlaya){
@@ -277,9 +290,7 @@ function construirEnGrupo(datos,d,n,g){
     tverdoe(px,pz,0.62,0.62,ry)
     bPiedra.push(mat4(px,py+0.16,pz,0.60,0.32,0.60,ry))
     bPiedra.push(mat4(px,py+3.06,pz,0.58,0.16,0.58,ry))
-    bHiedra.push(mat4(px,py+0.65,pz,0.92,0.95,0.92,ry+k*0.6))
-    bHiedra.push(mat4(px,py+1.65,pz,0.74,1.10,0.74,ry+k*1.1))
-    bHiedra.push(mat4(px,py+2.58,pz,0.64,0.85,0.64,ry+k*1.7))
+    bHiedra.push(mat4(px,py+1.55,pz,0.66,2.7,0.66,ry+k*0.6))
    }
   }
  }
@@ -336,7 +347,7 @@ function construirEnGrupo(datos,d,n,g){
   const y=altura(x,z)
   if(tipo===1){
    bTronco.push(mat4(x,y+h*0.24,z,0.42,h*0.48,0.42))
-   bAlamo.push(mat4(x,y+h*0.62,z,h*0.24,h*0.76,h*0.24,x+z))
+   bAlamo.push(mat4(x,y+h*0.60,z,h*0.34,h*0.80,h*0.34,x+z))
   }else{
    bTronco.push(mat4(x,y+h*0.25,z,0.38,h*0.50,0.38))
    const rad=h*0.56
@@ -356,6 +367,57 @@ function construirEnGrupo(datos,d,n,g){
    bHierro.push(mat4(x-c*0.72,y+0.22,z+s*0.72,0.08,0.44,0.48,ang))
   }
  }
+
+
+ // 9. Парк влюблённых: фонари, арки-сердца, скульптура пары, сосны и ели. Дорожки парка рисует игра.
+ const bStolb=[],bShar=[],bArka=[],bFigura=[],bHvoya=[],bPobelka=[]
+ for(const [x,z] of datos.fonari||[]){
+  if(!libre(x,z,0.8,0.6))continue
+  const y=altura(x,z)
+  bStolb.push(mat4(x,y+1.7,z,0.12,3.4,0.12))
+  bShar.push(mat4(x,y+3.55,z,0.46,0.46,0.46))
+ }
+ for(const a of datos.arki||[]){
+  const y=altura(a.x,a.z),nx=Math.cos(a.ang),nz=-Math.sin(a.ang),hw=a.w*0.5
+  for(const sg of [-1,1]){
+   const px=a.x+nx*hw*sg,pz=a.z+nz*hw*sg
+   bArka.push(mat4(px,altura(px,pz)+1.6,pz,0.12,3.2,0.12,a.ang))
+   tverdoe(px,pz,0.3,0.3,a.ang)
+  }
+  // две дуги, сходящиеся в форму сердца
+  for(const sg of [-1,1]){
+   const px=a.x+nx*hw*0.5*sg,pz=a.z+nz*hw*0.5*sg
+   bArka.push(mat4(px,y+3.45,pz,hw*1.05,0.12,0.12,a.ang,0,sg*0.55))
+  }
+ }
+ for(const [x,z,ang] of datos.skulptury||[]){
+  const y=altura(x,z)
+  bPiedra.push(mat4(x,y+0.15,z,2.2,0.3,1.4,ang))
+  bFigura.push(mat4(x-0.35,y+1.15,z,0.42,1.7,0.36,ang))
+  bFigura.push(mat4(x+0.35,y+1.1,z,0.46,1.6,0.38,ang))
+  tverdoe(x,z,2.2,1.4,ang)
+ }
+ for(const [x,z,h,tipo] of datos.derevyaPark||[]){
+  if(!libre(x,z,1.6,1.4)||cercaArbol(x,z,4.5,arbolesBase))continue
+  const y=altura(x,z)
+  if(tipo===2){
+   bTronco.push(mat4(x,y+h*0.12,z,0.32,h*0.24,0.32))
+   bPobelka.push(mat4(x,y+0.45,z,0.4,0.9,0.4))
+   bHvoya.push(mat4(x,y+h*0.36,z,h*0.42,h*0.42,h*0.42))
+   bHvoya.push(mat4(x,y+h*0.62,z,h*0.32,h*0.40,h*0.32))
+   bHvoya.push(mat4(x,y+h*0.86,z,h*0.20,h*0.34,h*0.20))
+  }else{
+   bTronco.push(mat4(x,y+h*0.25,z,0.38,h*0.50,0.38))
+   const rad=h*0.56
+   bCopa0.push(mat4(x,y+h*0.62,z,rad,rad*0.76,rad,x*0.5))
+  }
+ }
+ crearInst(R.geo.cyl,R.mat.hierro,bStolb,false,n>0,g)
+ crearInst(R.geo.esfera,R.mat.shar,bShar,false,false,g)
+ crearInst(R.geo.box,R.mat.hierro,bArka,false,n>0,g)
+ crearInst(R.geo.box,R.mat.figura,bFigura,false,n>0,g)
+ crearInst(R.geo.hvoya,R.mat.hvoya,bHvoya,fino,n>0,g)
+ crearInst(R.geo.cyl,R.mat.pobelka,bPobelka,false,false,g)
 
  // Лёгкие InstancedMesh (прямые дети g для штатной очистки liberarPavlodar)
  crearInst(R.geo.box,R.mat.losetaClara,bLoseta,false,n>0,g)
