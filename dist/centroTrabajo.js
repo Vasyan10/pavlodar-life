@@ -6,13 +6,15 @@ import {doble,glifo} from './leyendas.js'
 import {tieneLicenciaGuardada} from './courierBici.js'
 import './datosGruzchik.js'
 import {avisoSinLicencia} from './accesoVehiculo.js'
+import {puedeTrabajarConLicencia,avisoLicenciaTrabajo,pintarBloqueLicenciaTrabajo,posicionDespachadorTrabajo,salirOficinaTrabajo,textoLicenciaTrabajo,avisoAutoAjeno} from './licenciasTrabajo.js'
+import {LICENCIAS_TRABAJO} from './licenciasTrabajoConfig.js'
 
 registrarLugar({
  id:'centroTrabajo',
  get nombre(){return datosCentro(CENTRO_TRABAJO).nombre},
  get direccion(){return datosCentro(CENTRO_TRABAJO).direccion},
- get x(){return CENTRO_TRABAJO.x},
- get z(){return CENTRO_TRABAJO.z},
+ get x(){return LICENCIAS_TRABAJO.taxi.oficina?.entrada?.x??CENTRO_TRABAJO.x},
+ get z(){return LICENCIAS_TRABAJO.taxi.oficina?.entrada?.z??CENTRO_TRABAJO.z},
  get a(){return CENTRO_TRABAJO.a},
  color:'#f5b82e',
  palabrasClave:['такси','таксопарк','таксист','работа','центр занятости','жұмыс','taxi','taxis','taxista','cab','job center','centro de empleo'],
@@ -143,9 +145,8 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
   nombre:'Диспетчер',
   modelo:0,
   persona:'oficina05',
-  x:CENTRO_TRABAJO.x,
-  z:CENTRO_TRABAJO.z,
-  a:CENTRO_TRABAJO.a,
+  a:LICENCIAS_TRABAJO.taxi.oficina?.heading??CENTRO_TRABAJO.a,
+  ...posicionDespachadorTrabajo('taxi',{x:CENTRO_TRABAJO.x,z:CENTRO_TRABAJO.z}),
   color:DORADO,
   etiqueta:etiquetaLugar('centroTrabajo'),
   alHablar(){abrir(this)}
@@ -170,6 +171,8 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
  function contratar(oficio){
   if(!oficio?.disponible)return
   if(!tieneLicencia()){avisarSinLicencia();cerrar();return}
+  if(oficio.id==='taxi'&&!puedeTrabajarConLicencia('taxi')){say(avisoLicenciaTrabajo('taxi'));return}
+  if(!salirOficinaTrabajo()){say(textoLicenciaTrabajo('salida'));return}
   // Cerrar cualquier turno previo y recoger el vehículo emitido para no acumular carros.
   if(camello.activo)camello.terminar(tr('Cambiaste de turno'))
   liberarAuto()
@@ -191,6 +194,9 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
  // «Работать на своей машине»: без аренды и без служебной машины.
  function trabajarPropio(){
   if(!tieneLicencia()){avisarSinLicencia();cerrar();return}
+  if(!puedeTrabajarConLicencia('taxi')){say(avisoLicenciaTrabajo('taxi'));return}
+  if(camello.enAutoAjeno?.()){say(avisoAutoAjeno());return}
+  if(!salirOficinaTrabajo()){say(textoLicenciaTrabajo('salida'));return}
   if(camello.empezarPropioDesdeCentro?.())cerrar()
  }
 
@@ -213,6 +219,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
   const avisoLic=sinLic?'<div class="avisoLic"><span>'+tr('Se requiere licencia de conducir: {lugar}',{lugar:etiquetaLugar('autoczon')})+'</span><button class="salir" data-ruta-autoczon="1">'+tr('Ruta')+'</button></div>':''
   caja.innerHTML='<header><h3>'+nombreLugar(lugarJuego('centroTrabajo'))+'</h3><button class="salir">'+doble(tr('Salir (F)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
    +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+avisoLic+(sinLic?'<p class="sub">'+tr('Sin licencia puedes repartir en bicicleta. Busca «курьер» en el mapa; hay bicicletas cerca del inicio y del АвтоЦОН.')+'</p><p class="sub">'+tr('Sin licencia también puedes trabajar de cargador en un centro comercial. Busca «грузчик» en el mapa.')+'</p>':'')+filas+filaPropio
+  pintarBloqueLicenciaTrabajo(caja,'taxi',{say})
   caja.querySelector('.salir').onclick=cerrar
   const bAuto=caja.querySelector('[data-ruta-autoczon]')
   if(bAuto)bAuto.onclick=()=>{avisarSinLicencia();cerrar()}
