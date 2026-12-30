@@ -2,6 +2,9 @@ import {museoTM,interior127,andenVerde} from './sedes.js'
 import {prepararCupe} from './coupe.js'
 import {inflar} from './inflar.js'
 import {altura} from './relieve.js'
+import {densidadZona} from './movilidad.js'
+import {factorPeatonesTiempo} from './horaKazajstan.js'
+import {esPavlodar} from './pavlodarMundo.js'
 import {invasionTM} from './carrilTM.js'
 import {bloqueoTM} from './pisoTM.js'
 import {hueco94,islote94} from './hundido.js'
@@ -1271,6 +1274,11 @@ function crear(q){
 // que cubre el radio de retirada incluso después de avanzar otros 12 m.
 const caminantes=new Map(),proximas=[],cerca=[],visibles=[]
 const limite=mobile?8:16,rad=mobile?46:69
+const DENSIDADES_PEATONES={baja:.45,normal:.85,alta:1.3}
+let escalaPeatones=DENSIDADES_PEATONES.normal
+export function fijarDensidadPeatones(nivel){
+ if(nivel in DENSIDADES_PEATONES)escalaPeatones=DENSIDADES_PEATONES[nivel]
+}
 // A 5,25 m/s hay más de tres segundos para decodificar antes del radio
 // de dibujo. Nunca ampliar la espera de la pantalla inicial por ese margen.
 const anticipo=rad+20,proteger=mobile?30:44
@@ -1634,7 +1642,11 @@ export function vida(p,dt,now,vecinas,inicial=false){
  // En esta pasada los vehículos ya no se mueven. Reutilizar sus cotas,
  // conservando la comprobación exacta de contacto de cada peatón.
  consultaPeatones.x=Infinity;consultaPeatones.preparada=false
- let cupoFrontal=limite-(p.atienden|0),cupoTrasero=mobile?1:3
+ const zona=densidadZona(p.x,p.z,vecinas)
+ if(p.movilidad)p.movilidad.zona=zona
+ const factorPeatones=escalaPeatones*zona.peatones*(esPavlodar?factorPeatonesTiempo(zona.zona):1)
+ const limiteActual=max(2,min(mobile?14:26,Math.round(limite*factorPeatones)))
+ let cupoFrontal=max(1,limiteActual-(p.atienden|0)),cupoTrasero=max(1,Math.round((mobile?1:3)*factorPeatones))
  for(let i=0;i<cerca.length;i++){
   const q=cerca[i]
   if(q.reflejo?!cupoTrasero:!cupoFrontal){if(q.g){q.g.visible=false;if(i>=limite*2)retirar(q)}continue}

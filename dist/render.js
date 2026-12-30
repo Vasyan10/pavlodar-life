@@ -1,4 +1,5 @@
 import {esPavlodar} from './pavlodarMundo.js'
+import {horaKazajstan} from './horaKazajstan.js'
 import {cine,LENTE} from './lente.js'
 import {radioCopas,ligero} from './nivelGrafico.js'
 import {relojSolar,leerHora,prepararCielo} from './cielo.js'
@@ -124,6 +125,7 @@ const renderFilm=film(renderer,camera,mobile||software,sun,{hemi})
 export const suavizado=renderFilm
 let cielo
 export let hour=0,horaLocal=-1
+export let horaManualURL=false
 const reloj=scene.userData.reloj=relojSolar(T)
 const levels={value:0}
 export let luz=null
@@ -385,7 +387,10 @@ export async function setup(){
  mats.env=cielo.textura;mats.noche=levels
  mats.nubes=cielo.nubes
  scene.add(mats.nubes.cielo)
- lighting(leerHora(new URLSearchParams(globalThis.location?.search).get('hora')))
+ // В Павлодаре без ?hora= время суток берётся по часам Павлодара (UTC+5). ?hora= остаётся ручным выбором.
+const horaPedida=new URLSearchParams(globalThis.location?.search).get('hora')
+horaManualURL=horaPedida!=null&&String(horaPedida).trim()!==''
+lighting(esPavlodar&&!horaManualURL?Math.round(horaKazajstan()*2)/2:leerHora(horaPedida))
  const rt={modo:{value:0},imagen:{value:null},marco:{value:new T.Vector4(1,1,1,1)},
   historia:{vista:{value:new T.Matrix4()},peso:{value:0}},
   propio:{modo:{value:0},imagen:{value:null},marco:{value:new T.Vector4(1,1,1,1)}}}
