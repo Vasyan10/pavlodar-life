@@ -13,6 +13,7 @@ import {adaptarMisiones} from './pavlodarJugable.js'
 import {puntoMini} from './personajes.js'
 import {MISION_INICIAL,progresoInicial,completarLlegadaInicial} from './inicio.js'
 import {distancia} from './cartografia.js'
+import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
 import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {traffic} from './cars.js'
@@ -175,6 +176,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
  function texto(s){
   if(s.tipo==='carro')return segun(tr('Consigue un carro (E junto a uno)'),tr('Consigue un carro (Y junto a uno)'))
   if(s.tipo==='varios')return tr('{texto} · faltan {n}',{texto:tr(s.texto)||tr('Pasa por todos los puntos'),n:pendientes.size})
+  if(s.lugarId)return tr(s.texto,{lugar:etiquetaLugar(s.lugarId)})
   return tr(s.texto)||tr('Llega a {lugar}',{lugar:tr(lugar(s.lugar).nombre)})
  }
 
@@ -262,7 +264,10 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
     if(completarLlegadaInicial()){
      inicial=null;if(!actual)colocarMetas()
      anotar(MISION_INICIAL.id,'logros');alCompletar?.(MISION_INICIAL.id)
-     say(tr('Llegaste al АвтоЦОН. El siguiente paso es el examen de conducir.'))
+     const marcado=marcarLugar('centroTrabajo')
+     say(marcado
+      ?tr('Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}. Ruta marcada.',{lugar:etiquetaLugar('centroTrabajo')})
+      :tr('Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}.',{lugar:etiquetaLugar('centroTrabajo')}))
     }
    }else if(!actual){
     const k=1+.12*Math.sin(now/260)
@@ -336,11 +341,11 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
  api.puntos=()=>{
   if(actual)return destinos().map(d=>({...d,nombre:tr(d.nombre),color:'#ffdb61',clave:true}))
   const normales=gente.filter(disponible).map(q=>({x:q.g.position.x,z:q.g.position.z,nombre:tr(q.nombre),color:'#b05cff'}))
-  return inicial?[{...inicial.lugar,nombre:tr(inicial.lugar.nombre),color:'#ffdb61',clave:true},...normales]:normales
+  return inicial?[{...inicial.lugar,nombre:etiquetaLugar('autoczon'),color:'#ffdb61',clave:true},...normales]:normales
  }
  // El encargo inicial no bloquea otras misiones, trabajos ni viajes.
  Object.defineProperty(api,'inicial',{get:()=>!!inicial})
- api.rutaInicial=()=>!actual&&inicial?{x:inicial.lugar.x,z:inicial.lugar.z,nombre:tr(inicial.lugar.nombre),color:'#7c3aed',fuente:'misionInicial'}:null
+ api.rutaInicial=()=>!actual&&inicial?{x:inicial.lugar.x,z:inicial.lugar.z,nombre:etiquetaLugar('autoczon'),color:'#7c3aed',fuente:'misionInicial'}:null
 
  if(inicial)colocarMetas()
  pintar()

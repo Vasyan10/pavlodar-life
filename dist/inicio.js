@@ -1,6 +1,7 @@
 // Inicio en Pavlodar: saldo único por cuenta y primer encargo.
 // Claves separadas por cuenta; el formato de los guardados existentes no cambia.
 import {leerPartida,guardarPartida,leerInicioCuenta,guardarInicioCuenta} from './almacenCuenta.js'
+import {registrarLugar} from './lugaresJuego.js'
 
 export const SALDO_INICIAL=50000
 
@@ -12,10 +13,20 @@ export const MISION_INICIAL=Object.freeze({
  titulo:'Ve al АвтоЦОН',
  pago:0,
  pasos:Object.freeze([
-  Object.freeze({id:'llegar',tipo:'ir',lugar:ENTRADA_AUTOCZON,radio:15,texto:'Llega a la entrada del АвтоЦОН · улица Космонавтов, 2'}),
+  Object.freeze({id:'llegar',tipo:'ir',lugar:ENTRADA_AUTOCZON,radio:15,texto:'Llega a: {lugar}',lugarId:'autoczon'}),
  ]),
  // El siguiente encargo (examen teórico y práctico) empezará aquí.
  siguiente:'examen-autoczon',
+})
+
+registrarLugar({
+ id:'autoczon',
+ get nombre(){return ENTRADA_AUTOCZON.nombre},
+ direccion:'ул. Космонавтов, 2',
+ get x(){return ENTRADA_AUTOCZON.x},
+ get z(){return ENTRADA_AUTOCZON.z},
+ color:'#35c9bc',
+ palabrasClave:['права','экзамен','автошкола','автоцон','цон','пдд','водительские права','жүргізуші куәлігі','куәлік','емтихан','автомектеп','жқе','avtoczon','autoczon','driving school','exam','license','licence','driving test'],
 })
 
 // Sólo cuentas de Pavlodar en el juego normal. ?prueba y Bogotá conservan su comportamiento.

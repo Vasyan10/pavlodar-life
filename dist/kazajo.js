@@ -1,5 +1,16 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "Llega a: {lugar}": "Мына жерге жет: {lugar}",
+ "Para trabajar de taxista, postúlate aquí: {lugar}. Ruta marcada.": "Таксист болып жұмыс істеу үшін мына жерге орналасыңыз: {lugar}. Маршрут картада белгіленді.",
+ "Para trabajar de taxista, postúlate aquí: {lugar}.": "Таксист болып жұмыс істеу үшін мына жерге орналасыңыз: {lugar}.",
+ "{oficio} · Sube al vehículo asignado: {lugar}": "{oficio} · Қызметтік көлікке отырыңыз: {lugar}",
+ "Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}. Ruta marcada.": "Сіз АвтоЦОН-ға келдіңіз. Емтихан жақында пайда болады. Әзірге курьер (мотоциклде немесе велосипедте K) немесе таксист болып жұмыс істеуге болады: {lugar}. Маршрут картада белгіленді.",
+ "Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}.": "Сіз АвтоЦОН-ға келдіңіз. Емтихан жақында пайда болады. Әзірге курьер (мотоциклде немесе велосипедте K) немесе таксист болып жұмыс істеуге болады: {lugar}.",
+ "Termina primero el trabajo o la misión para cambiar la ruta.": "Маршрутты өзгерту үшін алдымен жұмысты немесе тапсырманы аяқтаңыз.",
+ "Таксопарк Region": "Region таксопаркі",
+ "ул. Естая, 150/1": "Естай көшесі, 150/1",
+ "ул. Космонавтов, 2": "Космонавтов көшесі, 2",
+ "улица Кривенко": "Кривенко көшесі",
  "Conectando…":"Қосылуда…",
  "Fuera de línea":"Желіде жоқ",
  "Jugadores en la ciudad":"Қаладағы ойыншылар",

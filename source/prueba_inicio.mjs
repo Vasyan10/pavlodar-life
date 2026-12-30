@@ -118,7 +118,7 @@ A.activarModoLegado()
 assert.equal(I.otorgarSaldoInicial().ok,false)
 
 const textos=['Ve al АвтоЦОН','АвтоЦОН',...I.MISION_INICIAL.pasos.map(p=>p.texto),
- 'Llegaste al АвтоЦОН. El siguiente paso es el examen de conducir.','Saldo inicial: {plata}']
+ 'Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}. Ruta marcada.','Saldo inicial: {plata}']
 for(const f of ['ruso','kazajo','ingles']){
  const d=await defaultExport('../dist/'+f+'.js')
  for(const k of textos)assert.ok(d[k]?.trim(),f+': falta '+k)

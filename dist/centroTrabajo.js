@@ -1,7 +1,19 @@
 // Centro de empleo en Pavlodar: punto único para tomar turnos con vehículo asignado.
 // Dirección temporal en una sola constante (CENTRO_TRABAJO) para moverla sin tocar la lógica.
 import {tr} from './idioma.js'
+import {registrarLugar,datosCentro,etiquetaLugar,nombreLugar,direccionLugar,lugarJuego} from './lugaresJuego.js'
 import {doble,glifo} from './leyendas.js'
+
+registrarLugar({
+ id:'centroTrabajo',
+ get nombre(){return datosCentro(CENTRO_TRABAJO).nombre},
+ get direccion(){return datosCentro(CENTRO_TRABAJO).direccion},
+ get x(){return CENTRO_TRABAJO.x},
+ get z(){return CENTRO_TRABAJO.z},
+ get a(){return CENTRO_TRABAJO.a},
+ color:'#f5b82e',
+ palabrasClave:['такси','таксопарк','таксист','работа','центр занятости','жұмыс','taxi','taxis','taxista','cab','job center','centro de empleo'],
+})
 
 // Ubicación temporal junto a la calle Krivenko, lejos de la ampliación de Satpaev y de edificios.
 export const CENTRO_TRABAJO={
@@ -88,7 +100,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
   z:CENTRO_TRABAJO.z,
   a:CENTRO_TRABAJO.a,
   color:DORADO,
-  etiqueta:tr('Centro de empleo'),
+  etiqueta:etiquetaLugar('centroTrabajo'),
   alHablar(){abrir(this)}
  })
 
@@ -137,8 +149,8 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
      :'<button data-contratar="'+o.id+'">'+tr('Trabajar')+'</button>'
    return '<div class="fila'+(o.disponible?'':' inactivo')+'"><div><b>'+tr(o.nombre)+'</b>'+(enCurso?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr(o.descripcion)+'</small></div>'+accion+'</div>'
   }).join('')
-  caja.innerHTML='<header><h3>'+tr('Centro de empleo')+'</h3><button class="salir">'+doble(tr('Salir (E)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
-   +'<p class="sub">'+CENTRO_TRABAJO.calle+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+filas
+  caja.innerHTML='<header><h3>'+nombreLugar(lugarJuego('centroTrabajo'))+'</h3><button class="salir">'+doble(tr('Salir (E)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
+   +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+filas
   caja.querySelector('.salir').onclick=cerrar
   for(const b of caja.querySelectorAll('[data-contratar]'))b.onclick=()=>contratar(oficioDe(b.dataset.contratar))
   for(const b of caja.querySelectorAll('[data-renunciar]'))b.onclick=()=>{camello.terminar(tr('Renunciaste al turno'));cerrar()}
@@ -146,7 +158,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
 
  const api={
   mini(map,p,scale){if(puntoMini&&Math.hypot(despachador.x-p.x,despachador.z-p.z)<700)puntoMini(map,p,despachador.x,despachador.z,scale,COLOR)},
-  puntos:()=>[{x:despachador.x,z:despachador.z,nombre:tr('Centro de empleo'),color:COLOR}],
+  puntos:()=>[{x:despachador.x,z:despachador.z,nombre:nombreLugar(lugarJuego('centroTrabajo')),color:COLOR}],
   liberarAuto,
   contratar,
   despachador,
