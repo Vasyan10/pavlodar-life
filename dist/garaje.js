@@ -173,12 +173,14 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   if(!autoActivo)return
   const q=autoActivo
   autoActivo=null
+  publicarTrasVerificar=false
   soltarAuto?.(q)
   decorarGrandeur(q,false)
   q.deGaraje=false
   q.personalId=null
   q.rendimiento=null
   parqueo?.quitar?.(q)
+  red?.retirarAutoPropio?.()
  }
 
  function invocarEn(lot){
@@ -211,6 +213,8 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   else{q.x=spot.x;q.z=spot.z;q.a=heading}
   q.obj.visible=true
   autoActivo=q
+  publicarTrasVerificar=false
+  red?.publicarAutoPropio?.(q)
 
   marcarLugar({id:lot.id,nombre:lot.nombre,direccion:lot.direccion,x:spot.x,z:spot.z})
   say?.(tr('{auto} entregada en {lugar} ({direccion})',{auto:auto.nombre,lugar:lot.nombre,direccion:lot.direccion}))
@@ -336,10 +340,12 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   msgCodigo.textContent=tr('Verificando código…')
  }
 
+ let publicarTrasVerificar=false
  function manejarRespuestaDueno(m){
   if(!m||m.t!=='dueno')return
   if(m.ok){
    verificadoDueno=true
+   if(publicarTrasVerificar){publicarTrasVerificar=false;if(autoActivo)red?.publicarAutoPropio?.(autoActivo)}
    if(typeof m.token==='string'&&m.token){
     estado.tokenDueno=m.token
     guardarEstadoGaraje(estado)
@@ -351,6 +357,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
    if(abierto)pintar()
    return
   }
+  publicarTrasVerificar=false
   esperandoCodigo=false
   if(m.motivo==='token'){
    verificadoDueno=false
@@ -372,8 +379,15 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
 
  function revalidarEnConexion(){
   estado=leerEstadoGaraje()
+  publicarTrasVerificar=false
+  let verificando=false
   if(estado.tokenDueno&&esApodoDueno(apodoActual())){
-   red?.enviarDueno?.({token:estado.tokenDueno})
+   verificando=!!red?.enviarDueno?.({token:estado.tokenDueno})
+  }
+  if(autoActivo){
+   // Проверка владельца асинхронная: Grandeur регистрируем только после её ответа.
+   if(verificando&&autoActivo.personalId===AUTO_DUENO.id)publicarTrasVerificar=true
+   else red?.publicarAutoPropio?.(autoActivo)
   }
  }
 
