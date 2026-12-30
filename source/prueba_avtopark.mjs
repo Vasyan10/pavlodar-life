@@ -65,9 +65,9 @@ async function escenario(modelos){
  assert.ok(gc.enVenta('avto-31')&&!gc.enVenta('dealer_ertis_16_aqsu'))
  const owned=new Set()
  assert.equal(venta.zamenaDlya('dealer_ertis_17_sunkar',15000000,owned).ficha.id,'avto-33')
- assert.equal(venta.zamenaDlya('dealer_ertis_16_aqsu',450000,owned).tipo,'vozvrat')
- assert.equal(venta.zamenaDlya('dealer_cobalt_15',2450000,owned).tipo,'vozvrat','нет новой машины класса норм: возврат')
- assert.equal(venta.zamenaDlya('dealer_camry_35',8250000,new Set(['avto-31','avto-33','avto-40'])).tipo,'vozvrat')
+ assert.equal(venta.zamenaDlya('dealer_ertis_16_aqsu',450000,owned).ficha.id,'avto-31','нет своего класса: ближайшая по цене любого класса')
+ assert.equal(venta.zamenaDlya('dealer_cobalt_15',2450000,owned).ficha.id,'avto-31','нет новой машины класса норм: ближайшая любого класса')
+ assert.equal(venta.zamenaDlya('dealer_camry_35',8250000,new Set(['avto-31','avto-33','avto-40'])),null,'все новые уже есть: старая машина остаётся')
 }
 
 // Миграция гаража
@@ -101,16 +101,16 @@ async function escenario(modelos){
  const st=JSON.parse(raw)
  console.log('после миграции',raw)
  const ids=st.autos.map(a=>a.id).sort()
- assert.deepEqual(ids,['avto-31','avto-33'])
+ assert.deepEqual(ids,['avto-31','avto-33','avto-40','dealer_camry_25'],'все новые заняты: старая машина остаётся в гараже')
  assert.equal(st.autos.find(a=>a.id==='avto-33').placa,'111 AAA 14','номер сохраняется')
- assert.equal(st.vozvrat,450000+2450000,'возврат Aqsu и Cobalt')
+ assert.ok(!(st.vozvrat>0),'денежных возвратов нет')
  assert.ok(st.respaldoAvtopark&&st.respaldoAvtopark.includes('dealer_ertis_17_sunkar'),'резервная копия')
  assert.equal(st.pribory['avto-33'].km,12,'пробег перенесён')
  // повторная миграция ничего не меняет
  const estado2={...st,autos:st.autos}
  assert.equal(migrarAvtopark(estado2,io),false)
- assert.equal(JSON.parse(raw).autos.length,2)
- assert.equal(JSON.parse(raw).vozvrat,450000+2450000,'возврат не дублируется')
+ assert.equal(JSON.parse(raw).autos.length,4)
+ assert.ok(!(JSON.parse(raw).vozvrat>0),'возврат не появляется снова')
 }
 
 // Сервер: reembolso
@@ -118,6 +118,38 @@ async function escenario(modelos){
  const {Mesa}=await import(new URL('../servidor/src/plaza.js',import.meta.url))
  assert.ok(Mesa)
  const src=fs.readFileSync(new URL('../servidor/src/economia.js',import.meta.url),'utf8')
- assert.ok(src.includes("tipo==='reembolso'"))
+ assert.ok(src.includes("reembolso_otkluchen"),"сервер отклоняет reembolso")
+}
+// Возврат, накопленный прежней версией: вместо денег выдаётся новая машина, один раз.
+{
+ const {tmp}=await escenario({'avto-33':{modelo:'avto33',archivo:'x'},'avto-31':{modelo:'avto31',archivo:'x'}})
+ const {migrarAvtopark}=await import(pathToFileURL(path.join(tmp,'avtoparkMigracion.js')).href)
+ let raw=JSON.stringify({v:2,autos:[{id:'avto-31',base:'avto31',placa:'555 CCC 14'}],vozvrat:2450000})
+ const estado=JSON.parse(raw)
+ const io={leer:()=>raw,guardar:e=>{raw=JSON.stringify({v:2,autos:e.autos,vozvrat:e.vozvrat||0,zamenaAvtoparka:e.zamenaAvtoparka||[]})}}
+ assert.equal(migrarAvtopark(estado,io),true)
+ const st=JSON.parse(raw)
+ assert.equal(st.autos.length,2,'вместо возврата выдана машина')
+ assert.ok(st.autos.some(a=>a.id==='avto-33'))
+ assert.equal(st.vozvrat,0)
+ const estado2={...st,autos:st.autos}
+ assert.equal(migrarAvtopark(estado2,io),false,'повторно машина не выдаётся')
+ assert.equal(JSON.parse(raw).autos.length,2)
 }
 console.log('OK prueba_avtopark')
+// Возврат прежней версии, уже забранный из vozvrat (есть только в журнале): один раз машина вместо денег.
+{
+ const {tmp}=await escenario({'avto-33':{modelo:'avto33',archivo:'x'},'avto-31':{modelo:'avto31',archivo:'x'}})
+ const {migrarAvtopark}=await import(pathToFileURL(path.join(tmp,'avtoparkMigracion.js')).href)
+ let raw=JSON.stringify({v:2,autos:[],zamenaAvtoparka:[{iz:'dealer_cobalt_15',v:null,vozvrat:2450000}]})
+ let estado=JSON.parse(raw)
+ const io={leer:()=>raw,guardar:e=>{raw=JSON.stringify({v:2,autos:e.autos,vozvrat:e.vozvrat||0,zamenaAvtoparka:e.zamenaAvtoparka||[],kompensaciyaVozvrata:!!e.kompensaciyaVozvrata})}}
+ assert.equal(migrarAvtopark(estado,io),true)
+ let st=JSON.parse(raw)
+ assert.equal(st.autos.length,1)
+ assert.equal(st.kompensaciyaVozvrata,true)
+ estado={...st,autos:st.autos}
+ assert.equal(migrarAvtopark(estado,io),false)
+ assert.equal(JSON.parse(raw).autos.length,1)
+}
+console.log('OK journal')
