@@ -1,4 +1,5 @@
 import {esPavlodar,interiorPavlodar} from './pavlodarMundo.js'
+import {chastiBezArok} from './arcos.js'
 import {tr} from './idioma.js'
 import {cierre,tocaSolido} from './calzadaCerrada.js'
 import {obstaculosAutoNorte} from './autoNorte.js'
@@ -150,7 +151,12 @@ export function registrar(id,[vias,predios,zonas,arboles]){
   // La puerta es el chaflán plano modelado de la 79, sin el saliente catastral.
   const partes=huellaCampus?.(idPredio,ring)||(typeof huellaHacienda==='function'&&huellaHacienda(idPredio,ring))
   if(partes){for(const contorno of partes)if(contorno.length>=3)poligono(c,contorno,false,0,false,null,ficha)}
-  else poligono(c,idPredio===1371193890?[...ring.slice(0,7),...ring.slice(14)]:ring,false,0,false,null,ficha)
+  else{
+   // Арка: контур здания без проёма, чтобы через проём можно было пройти и проехать.
+   const chasti=esPavlodar?chastiBezArok(idPredio,ring):null
+   if(chasti){for(const kusok of chasti)if(kusok.length>=3)poligono(c,kusok,false,0,false,null,ficha)}
+   else poligono(c,idPredio===1371193890?[...ring.slice(0,7),...ring.slice(14)]:ring,false,0,false,null,ficha)
+  }
   if(typeof solidosNorte==='function')solidosNorte(rectangulo,idPredio,ring)
   if(typeof obstaculosAutoNorte==='function')obstaculosAutoNorte(rectangulo,idPredio,ring)
   if(typeof obstaculosAutoSur==='function')obstaculosAutoSur(rectangulo,idPredio,ring)
