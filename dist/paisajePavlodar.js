@@ -3,7 +3,7 @@
 // Все высоты берутся из altura(x, z) (relieve.js) с разбиением длинных дорожек и оград по сегментам,
 // чтобы слой автоматически лёг на будущий рельеф берега Иртыша.
 // При загрузке каждой клетки проверяет пересечение с дорогами (d[0]), зданиями (d[1]) и деревьями (d[3]).
-import {T,scene,renderer} from './render.js'
+import {T,scene,renderer,tex} from './render.js'
 import {altura} from './relieve.js'
 import {solidoSuelto,stolbSuelto} from './espacio.js'
 
@@ -87,6 +87,74 @@ function cercaArbol(x,z,radio,arboles){
  return false
 }
 
+const ottenkiDerevev=[0x8fa27d,0xa9b38c,0x748e70,0xb4b28a,0x91aa98,0x9bb078,0x819477,0xa6ad75].map(c=>new T.Color(c))
+function sluchayDereva(x,z){
+ const v=Math.sin(Math.round(x*10)*12.9898+Math.round(z*10)*78.233)*43758.5453
+ return v-Math.floor(v)
+}
+// Общие кроны из того же атласа листвы, что и деревья игры.
+// Размеры единичные: от -0.5 до 0.5 по каждой оси.
+function kronaListvy(forma='list'){
+ const pos=[],norm=[],uv=[],colors=[],indices=[]
+ const atlas=forma==='hvoya'?[[520,514,152,152]]:[[4,4,504,504],[516,4,504,504],[4,516,504,504]]
+ function list(c,U,W,t,tip=1,shade=1){
+  const [tx,ty,tw,th]=atlas[t%atlas.length]
+  const a=tx/1024,b=(tx+tw)/1024,low=1-(ty+th)/1024,high=1-ty/1024
+  const start=pos.length/3
+  for(const [i,j,u,v] of [[-1,-1,a,low],[1,-1,b,low],[1,1,b,high],[-1,1,a,high]]){
+   const f=j>0?tip:1
+   const p=[c[0]+U[0]*i*f+W[0]*j,c[1]+U[1]*i*f+W[1]*j,c[2]+U[2]*i*f+W[2]*j]
+   pos.push(...p)
+   const n=new T.Vector3(p[0]*.9,.68+p[1]*.5,p[2]*.9).normalize()
+   norm.push(n.x,n.y,n.z);uv.push(u,v)
+   const k=shade*(.76+.24*Math.max(0,Math.min(1,p[1]+.5)))
+   colors.push(k,k,k)
+  }
+  indices.push(start,start+1,start+2,start,start+2,start+3)
+ }
+ function cluster(x,y,z,rx,ry,rz,ang,t,tip=1,shade=1){
+  const c=Math.cos(ang),s=Math.sin(ang)
+  list([x,y,z],[c*rx,0,s*rz],[-s*rx*.22,ry,c*rz*.22],t,tip,shade)
+  list([x,y,z],[-s*rx,0,c*rz],[c*rx*.72,ry*.68,s*rz*.72],t+1,tip,shade)
+ }
+ if(forma==='list'){
+  for(let i=0;i<5;i++){
+   const a=i*2*Math.PI/5+.25,rx=i%2?.27:.25
+   cluster(Math.cos(a)*.23,-.13+(i%3)*.055,Math.sin(a)*.23,rx,.30,.25,a+.4,i,1,.92+(i%2)*.08)
+  }
+  for(let i=0;i<3;i++){
+   const a=i*2*Math.PI/3+.8
+   cluster(Math.cos(a)*.13,.18,Math.sin(a)*.13,.25,.25,.25,a,i+1)
+  }
+  // Наклонная листва закрывает крону и при взгляде сверху.
+  list([0,.31,0],[.34,0,0],[0,.10,.34],2)
+  list([-.12,.02,.08],[.32,.08,0],[0,.10,-.31],0,1,.9)
+  list([.13,.04,-.08],[0,0,.30],[-.30,.12,0],1,1,.94)
+ }else{
+  // Тополь: широкая нижняя часть постепенно сходится к острой вершине.
+  const levels=forma==='hvoya'
+   ?[[-.28,.48,.24],[-.02,.35,.23],[.22,.22,.20],[.38,.10,.12]]
+   :[[-.36,.25,.16],[-.19,.46,.21],[0,.50,.21],[.18,.38,.19],[.33,.23,.16],[.43,.09,.09]]
+  levels.forEach(([y,r,ry],i)=>{
+   const shift=Math.sin(i*2.1+(forma==='hvoya'?1:0))*.025
+   cluster(shift,y,-shift*.6,r,ry,r,i*1.17,i,i===levels.length-1?.08:.82,.94+(i%2)*.06)
+  })
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ g.setIndex(indices);g.computeBoundingSphere()
+ return g
+}
+
+// Высоты как у деревьев самой игры.
+function vysotaDereva(h,tipo){
+ const v=4.6+Math.max(0,h-5.5)*.62
+ return Math.min(tipo===1?13:12,v)
+}
+
 // --- Общие лёгкие геометрии и материалы ---
 let res=null
 function recursos(){
@@ -99,8 +167,9 @@ function recursos(){
    cyl:new T.CylinderGeometry(0.45,0.55,1,6),
    esfera:new T.SphereGeometry(0.5,7,5),
    copa:new T.IcosahedronGeometry(0.5,1),
-   alamo:new T.CylinderGeometry(0.34,0.5,1,7),
-   hvoya:new T.ConeGeometry(0.5,1,7),
+   listva:kronaListvy(),
+   alamo:kronaListvy('topol'),
+   hvoya:kronaListvy('hvoya'),
   },
   mat:{
    piedra:mat(0xcbc5b9),
@@ -118,6 +187,7 @@ function recursos(){
    tierra:mat(0x564332),
    agua:new T.MeshLambertMaterial({color:0x4aa3d8}),
    tronco:mat(0x634b38),
+   listva:new T.MeshLambertMaterial({color:0xffffff,map:tex.arbolado||null,vertexColors:true,alphaTest:.34,side:T.DoubleSide}),
    hoja0:mat(0x4b7d3b),
    hoja1:mat(0x3a6a30),
    hoja2:mat(0x5d8d46),
@@ -136,6 +206,13 @@ function recursos(){
    siluet:mat(0x29292c,{side:T.DoubleSide}),
    kontur:new T.MeshBasicMaterial({color:0xffdfaa,side:T.DoubleSide}),
   }
+ }
+ if(!res.mat.listva.userData.gotovo){
+  res.mat.listva.userData.gotovo=true
+  res.mat.listva.onBeforeCompile=sh=>{
+   sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
+  }
+  res.mat.listva.customProgramCacheKey=()=> 'paisaje-listva'
  }
  return res
 }
@@ -211,7 +288,14 @@ function centrArki(a,zony){
 function crearInst(geo,material,lista,castShadow,receiveShadow,g){
  if(!lista.length)return
  const im=new T.InstancedMesh(geo,material,lista.length)
- for(let i=0;i<lista.length;i++)im.setMatrixAt(i,lista[i])
+ for(let i=0;i<lista.length;i++){
+  im.setMatrixAt(i,lista[i])
+  if(res&&material===res.mat.listva){
+   const e=lista[i].elements,v=sluchayDereva(e[12],e[14])
+   im.setColorAt(i,ottenkiDerevev[Math.floor(v*ottenkiDerevev.length)])
+  }
+ }
+ if(im.instanceColor)im.instanceColor.needsUpdate=true
  im.instanceMatrix.needsUpdate=true
  im.computeBoundingSphere()
  im.castShadow=castShadow
@@ -427,17 +511,17 @@ function construirEnGrupo(datos,d,n,g){
  }
 
  // 7. Деревья (тополя и лиственные, без дублирования существующих d[3] в радиусе 5.5 м)
- for(const [x,z,h,tipo] of datos.arboles||[]){
+ for(let [x,z,h,tipo] of datos.arboles||[]){
   if(!libre(x,z,2.4,2.2)||cercaArbol(x,z,5.5,arbolesBase))continue
   const y=altura(x,z)
+  h=vysotaDereva(h,tipo)
   if(tipo===1){
    bTronco.push(mat4(x,y+h*0.24,z,0.42,h*0.48,0.42))
-   bAlamo.push(mat4(x,y+h*0.60,z,h*0.34,h*0.80,h*0.34,x+z))
+   bAlamo.push(mat4(x,y+h*.57,z,h*.32,h*.86,h*.32,x+z))
   }else{
-   bTronco.push(mat4(x,y+h*0.25,z,0.38,h*0.50,0.38))
-   const rad=h*0.56
-   bCopa0.push(mat4(x,y+h*0.62,z,rad,rad*0.76,rad,x*0.5))
-   if(fino)bCopa1.push(mat4(x+0.35,y+h*0.78,z-0.25,rad*0.72,rad*0.62,rad*0.72,z*0.5))
+   bTronco.push(mat4(x,y+h*.30,z,.32,h*.60,.32))
+   const rad=h*(.64+.12*sluchayDereva(z,x))
+   bCopa0.push(mat4(x,y+h*.65,z,rad,h*.70,rad*.94,sluchayDereva(x,z)*6.283))
   }
  }
 
@@ -503,9 +587,10 @@ function construirEnGrupo(datos,d,n,g){
   crearInst(R.geo.para,R.mat.siluet,bPara,fino,n>0,g)
   crearInst(R.geo.konturPary,R.mat.kontur,bKonturPary,false,false,g)
  }
- for(const [x,z,h,tipo] of datos.derevyaPark||[]){
+ for(let [x,z,h,tipo] of datos.derevyaPark||[]){
   if(!libre(x,z,1.6,1.4)||cercaArbol(x,z,4.5,arbolesBase))continue
   const y=altura(x,z)
+  h=vysotaDereva(h,tipo)
   if(tipo===2){
    bTronco.push(mat4(x,y+h*0.12,z,0.32,h*0.24,0.32))
    bPobelka.push(mat4(x,y+0.45,z,0.4,0.9,0.4))
@@ -513,9 +598,9 @@ function construirEnGrupo(datos,d,n,g){
    bHvoya.push(mat4(x,y+h*0.62,z,h*0.32,h*0.40,h*0.32))
    bHvoya.push(mat4(x,y+h*0.86,z,h*0.20,h*0.34,h*0.20))
   }else{
-   bTronco.push(mat4(x,y+h*0.25,z,0.38,h*0.50,0.38))
-   const rad=h*0.56
-   bCopa0.push(mat4(x,y+h*0.62,z,rad,rad*0.76,rad,x*0.5))
+   bTronco.push(mat4(x,y+h*.30,z,.32,h*.60,.32))
+   const rad=h*(.64+.12*sluchayDereva(z,x))
+   bCopa0.push(mat4(x,y+h*.65,z,rad,h*.70,rad*.94,sluchayDereva(x,z)*6.283))
   }
  }
 
@@ -624,6 +709,8 @@ function construirEnGrupo(datos,d,n,g){
    else{rezat(x0,z0,x1,mz,kind,bl);rezat(x0,mz,x1,z1,kind,bl)}
   }
   for(const [x,z,w,l,kind] of pokrov){
+   // Траву этих парков уже рисует сама игра; оставляем только площадки и мощёные участки.
+   if(kind===0)continue
    const ids=new Set()
    for(let i=Math.floor((x-w/2)/SH);i<=Math.floor((x+w/2)/SH);i++)
     for(let j=Math.floor((z-l/2)/SH);j<=Math.floor((z+l/2)/SH);j++)
@@ -656,9 +743,10 @@ function construirEnGrupo(datos,d,n,g){
    return pts.every(([a,b])=>libre(a,b,mVia,mEd)&&!naDorozhkeIgry(a,b,zony)&&!naTrotuare(a,b))
   }
   const st=[],sh=[]
-  for(const [x,z,h,tipo] of park.skverDerevya||[]){
+  for(let [x,z,h,tipo] of park.skverDerevya||[]){
    if(!ochistit(x,z,.6,2.4,2.2)||cercaArbol(x,z,5.5,arbolesBase))continue
    const y=altura(x,z)
+   h=vysotaDereva(h,tipo)
    if(tipo===2){
     bTronco.push(mat4(x,y+h*.15,z,.34,h*.30,.34))
     bHvoya.push(mat4(x,y+h*.36,z,h*.38,h*.42,h*.38))
@@ -666,12 +754,12 @@ function construirEnGrupo(datos,d,n,g){
     bHvoya.push(mat4(x,y+h*.86,z,h*.18,h*.34,h*.18))
    }else if(tipo===1){
     bTronco.push(mat4(x,y+h*.25,z,.40,h*.50,.40))
-    bAlamo.push(mat4(x,y+h*.60,z,h*.30,h*.80,h*.30,x+z))
+    bAlamo.push(mat4(x,y+h*.57,z,h*.32,h*.86,h*.32,x+z))
    }else if(park.nuevoPark&&tipo===4){
-    bTronco.push(mat4(x,y+h*.25,z,.38,h*.50,.38))
+    bTronco.push(mat4(x,y+h*.30,z,.32,h*.60,.32))
     bPobelka.push(mat4(x,y+.55,z,.43,1.1,.43))
-    const rad=h*.56
-    bCopa0.push(mat4(x,y+h*.62,z,rad,rad*.76,rad,x*.5))
+    const rad=h*(.64+.12*sluchayDereva(z,x))
+    bCopa0.push(mat4(x,y+h*.65,z,rad,h*.70,rad*.94,sluchayDereva(x,z)*6.283))
    }else if(park.nuevoPark&&tipo===5){
     bTronco.push(mat4(x,y+h*.15,z,.34,h*.30,.34))
     bPobelka.push(mat4(x,y+.55,z,.40,1.1,.40))
@@ -681,14 +769,13 @@ function construirEnGrupo(datos,d,n,g){
    }else if(park.esPobeda&&tipo===3){
     bPobelka.push(mat4(x,y+h*.30,z,.34,h*.60,.34))
     krugloe(x,z,.17)
-    const rad=h*.43
-    bCopa1.push(mat4(x,y+h*.65,z,rad,rad*1.15,rad,x*.5))
+    const rad=h*.56
+    bCopa1.push(mat4(x,y+h*.66,z,rad,h*.68,rad,x*.5))
     bHierro.push(mat4(x,y+1.3,z,.29,.07,.29))
    }else{
-    bTronco.push(mat4(x,y+h*.25,z,.38,h*.50,.38))
-    const rad=h*.56
-    bCopa0.push(mat4(x,y+h*.62,z,rad,rad*.76,rad,x*.5))
-    if(fino)bCopa1.push(mat4(x+.35,y+h*.78,z-.25,rad*.72,rad*.62,rad*.72,z*.5))
+    bTronco.push(mat4(x,y+h*.30,z,.32,h*.60,.32))
+    const rad=h*(.64+.12*sluchayDereva(z,x))
+    bCopa0.push(mat4(x,y+h*.65,z,rad,h*.70,rad*.94,sluchayDereva(x,z)*6.283))
    }
   }
   // Типовые фонари и скамейки: на аэрофото 2021 года их вид неразличим.
@@ -995,7 +1082,7 @@ function construirEnGrupo(datos,d,n,g){
  crearInst(R.geo.cyl,R.mat.hierro,bStolb,false,n>0,g)
  crearInst(R.geo.esfera,R.mat.shar,bShar,false,false,g)
  crearInst(R.geo.box,R.mat.hierro,bArka,false,n>0,g)
- crearInst(R.geo.hvoya,R.mat.hvoya,bHvoya,fino,n>0,g)
+ crearInst(R.geo.hvoya,R.mat.listva,bHvoya,fino,n>0,g)
  crearInst(R.geo.cyl,R.mat.pobelka,bPobelka,false,false,g)
 
  // Лёгкие InstancedMesh (прямые дети g для штатной очистки liberarPavlodar)
@@ -1016,9 +1103,9 @@ function construirEnGrupo(datos,d,n,g){
  crearInst(R.geo.box,R.mat.agua,bAgua,false,n>0,g)
  crearInst(R.geo.copa,R.mat.hiedra,bHiedra,fino,n>0,g)
  crearInst(R.geo.cyl,R.mat.tronco,bTronco,fino,n>0,g)
- crearInst(R.geo.copa,R.mat.hoja0,bCopa0,fino,n>0,g)
- crearInst(R.geo.copa,R.mat.hoja1,bCopa1,fino,n>0,g)
- crearInst(R.geo.alamo,R.mat.hoja1,bAlamo,fino,n>0,g)
+ crearInst(R.geo.listva,R.mat.listva,bCopa0,fino,n>0,g)
+ crearInst(R.geo.listva,R.mat.listva,bCopa1,fino,n>0,g)
+ crearInst(R.geo.alamo,R.mat.listva,bAlamo,fino,n>0,g)
  crearInst(R.geo.copa,R.mat.hoja0,bArb0,false,n>0,g)
  crearInst(R.geo.copa,R.mat.hoja1,bArb1,false,n>0,g)
  crearInst(R.geo.copa,R.mat.hoja2,bArb2,false,n>0,g)

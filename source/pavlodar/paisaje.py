@@ -1405,6 +1405,40 @@ def stroit_yuzhnye_parki(proj: dict, map_source: Path, prefix: str, pid: int) ->
             gz += step
         gx += step
 
+    # Прореживаем деревья: сохраняем часть уже допустимых мест, открывая дорожки и аттракционы.
+    attr = [a for cell in celdas.values() for a in cell.get(prefix+"Attrakciony", [])]
+    kandidaty = [(cid, tr) for cid, cell in celdas.items() for tr in cell.get(prefix+"Derevya", [])]
+
+    def prioritet(item):
+        _, tr = item
+        x, z = tr[0], tr[1]
+        u_dorozhki = blocked(x, z, 4.0)
+        v = (math.sin(x*12.9898+z*78.233+pid)*43758.5453) % 1
+        return (u_dorozhki, v)
+
+    ostavit = []
+    vybrannye = set()
+    interval = 14.0
+    for cid, tr in sorted(kandidaty, key=prioritet):
+        x, z = tr[0], tr[1]
+        # С южной стороны аттракционов оставляем более широкий обзор.
+        if any(math.hypot(x-a["x"], (z-a["z"])*(.75 if z>a["z"] else 1)) < a["rad"]+7 for a in attr):
+            continue
+        if not no_game_tree(x, z, 7.5):
+            continue
+        if any(math.hypot(x-a, z-b) < interval for a, b in ostavit):
+            continue
+        ostavit.append((x, z))
+        vybrannye.add((x, z))
+    for cid, cell in list(celdas.items()):
+        key = prefix+"Derevya"
+        if key in cell:
+            cell[key] = [tr for tr in cell[key] if (tr[0], tr[1]) in vybrannye]
+            if not cell[key]:
+                del cell[key]
+            if not cell:
+                del celdas[cid]
+
     # Газоны: прямоугольники до 8 м, без перекрытия дорожек, парковок и исключённой зоны.
     unit = 2
     grid = {}
