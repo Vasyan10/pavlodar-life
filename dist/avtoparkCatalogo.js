@@ -73,6 +73,18 @@ export const AVTOPARK=Object.freeze(LISTA.map(([n,nombre,anio,clase,precio,veloc
 export const AVTOPARK_POR_ID=new Map(AVTOPARK.map(a=>[a.id,a]))
 export const NUMERO_DUENO=32
 
+// 31.12 04:22 владелец: в продаже и в трафике только эти 25 машин (плюс личная машина владельца №32).
+// Остальные сняты с продажи и из трафика; файлы моделей и архивы не удаляются.
+// Уже купленные снятые машины остаются у владельцев: гараж ищет их в полном каталоге.
+export const AVTOPARK_RAZRESHENY=Object.freeze([1,2,3,5,7,12,15,16,18,20,22,31,33,34,35,36,37,38,39,40,41,44,46,48,50])
+const RAZRESHENY=new Set(AVTOPARK_RAZRESHENY)
+export function avtoparkRazreshen(nOrId){
+ if(typeof nOrId==='number')return RAZRESHENY.has(nOrId)
+ if(typeof nOrId!=='string')return false
+ const m=/^avto-?(\d+)$/.exec(nOrId)
+ return !!m&&RAZRESHENY.has(Number(m[1]))
+}
+
 // Старые машины автосалона и ERTIS: класс для замены при снятии с продажи.
 export const CLASE_ANTIGUOS=Object.freeze({
  dealer_used_nexia_15:'bich',
