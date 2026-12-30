@@ -3,6 +3,8 @@ import {tr} from './idioma.js'
 import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
 import {ENTRADA_AUTOCZON,PLAZAS_EXAMEN,RUTA_EXAMEN} from './datosAutoescuela.js'
 import {CONFIG_EXAMEN,PREGUNTAS_PDD} from './preguntasPdd.js'
+import {distanciaATramo,TOLERANCIA_TRAMO} from './tramosExamen.js'
+import {crearGuiaExamen,lineasGuia} from './guiaExamen.js'
 import {
  leerEstadoLicencia,guardarEstadoLicencia,tieneLicencia,esperaRestante,formatearEspera,
  prepararTeoria,registrarResultadoTeoria,registrarResultadoPractica,distanciaARuta,
@@ -119,8 +121,11 @@ export function autoescuela({
 
  const panel={get q(){return actualNpc},e:()=>{if(vista==='teoria')pedirAbandonoTeoria();else cerrar()},raton:true,cerrar:()=>{if(vista!=='teoria')cerrar()}}
 
+ const guia=crearGuiaExamen({T,scene,altura})
+
  function colocarMarca(cp){
-  if(!cp){marca.visible=false;return}
+  if(!cp){marca.visible=false;guia.quitar();return}
+  if(practica)guia.mostrar(practica.indice,PLAZAS_EXAMEN[0])
   marca.visible=true
   marca.position.set(cp.x,altura(cp.x,cp.z),cp.z)
   const r=Math.max(1.8,cp.radius||2.4)
@@ -394,7 +399,8 @@ export function autoescuela({
     }
     const dRuta=distanciaARuta(p.x,p.z)
     if(dRuta>45){terminarPractica(false,tr('Saliste del autódromo.'));return}
-    if(dRuta>18){
+    // El error cuenta sólo respecto al tramo entre el control anterior y el siguiente.
+    if(distanciaATramo(p.x,p.z,practica.indice)>TOLERANCIA_TRAMO){
      practica.fueraRuta+=dt
      if(practica.fueraRuta>=1.5&&now-practica.ultimoFuera>4000){
       practica.ultimoFuera=now;practica.fueraRuta=0
@@ -406,7 +412,19 @@ export function autoescuela({
   },
   mini(map,jugador,scale){
    if(!practica||!puntoMini)return
-   const cp=RUTA_EXAMEN.puntos[practica.indice]
+   const cp=RUTA_EXAMEN.puntos[practica.indice],yo=jugador||p
+   const lineas=lineasGuia(practica.indice,PLAZAS_EXAMEN[0])
+   if(lineas){
+    map.save();map.setTransform(1,0,0,1,0,0);map.translate(220,220);map.scale(scale,scale);map.translate(-yo.x,-yo.z)
+    map.lineCap='round';map.lineJoin='round';map.lineWidth=8/scale
+    for(const [linea,color] of [[lineas.actual,COLOR],[lineas.siguiente,DORADO]]){
+     if(linea.length<2)continue
+     map.strokeStyle=color;map.beginPath();map.moveTo(linea[0][0],linea[0][1])
+     for(let i=1;i<linea.length;i++)map.lineTo(linea[i][0],linea[i][1])
+     map.stroke()
+    }
+    map.restore()
+   }
    if(cp)puntoMini(map,jugador||p,cp.x,cp.z,scale,DORADO)
   },
   puntos(){
@@ -419,7 +437,7 @@ export function autoescuela({
    return {
     activo:true,abierto,vista,practica:!!practica,
     punto:practica?practica.indice:0,totalPuntos:RUTA_EXAMEN.puntos.length,
-    errores:practica?practica.errores:0,tiempo:practica?Math.max(0,practica.tiempo):0,
+    guia:guia.visible,errores:practica?practica.errores:0,tiempo:practica?Math.max(0,practica.tiempo):0,
     licencia:!!registro.aprobada,registro,
    }
   },
