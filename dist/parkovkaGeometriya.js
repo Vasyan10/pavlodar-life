@@ -264,7 +264,10 @@ export function prepyatstviya(lot,d){
  const B=box(lot.poly),extra=lot.extra||{}
  const dorogi=[...(d?.[0]||[]),...(extra.roads||[])]
  const zdaniya=[...(d?.[1]||[]).map(b=>b[3]),...(extra.buildings||[])]
- const trotuary=[...(d?.[4]||[]),...(extra.walks||[])]
+ // d[4] — открытые линии бордюров. У City Centre учитываем только реальные полосы тротуаров.
+ const trotuary=lot.tolkoBordyury
+   ?[...(d?.[4]||[]),...(extra.curbs||[])].flatMap(polosyTrotuarov)
+   :[...(d?.[4]||[]),...(extra.walks||[])]
  for(const z of d?.[2]||[])if(z[0]===5)trotuary.push(z[1])
  for(const z of extra.pavers||[])trotuary.push(z)
  const obshchie=[],proezdy=[],seen=new Set()

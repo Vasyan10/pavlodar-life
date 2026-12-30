@@ -12,7 +12,7 @@ assert.ok(indice.lots.length>=29&&indice.lots.length<=49,'нужно сохра�
 assert.equal(new Set(indice.lots).size,indice.lots.length,'повторяющиеся площадки')
 for(const id of [355267625,436113607,436114647,842201402,356710982,1175259282,1533313035,1538316838,1533348885])
  assert.ok(indice.lots.includes(id),'потеряна площадка первой очереди '+id)
-assert.ok(!indice.lots.includes(1173381673),'площадка у City Centre в основном на тротуаре')
+assert.ok(indice.lots.includes(1173381673),'нет парковки у City Centre')
 const source=JSON.parse(gunzipSync(readFileSync(new URL('../map-source/pavlodar_osm_parking.json.gz',import.meta.url))))
 const tags=new Map(source.elements.map(e=>[e.id,e.tags||{}]))
 
@@ -66,7 +66,10 @@ for(const [id,hash] of Object.entries(indice.cells)){
    if(!c)continue
    for(const v of c[0]||[])if(v[3]?.length>=2&&overlaps(bounds(v[3]),B,v[0]/100+1))roads.push(v)
    for(const b of c[1]||[])if(b[3]?.length>=3&&overlaps(bounds(b[3]),B,1))buildings.push(b[3])
-   for(const w of c[4]||[])if(w.length>=3&&overlaps(bounds(w),B,1))walks.push(w)
+   if(lot.tolkoBordyury){
+    for(const line of c[4]||[])for(const w of polosyTrotuarov(line))
+     if(overlaps(bounds(w),B,1))walks.push(w)
+   }else for(const w of c[4]||[])if(w.length>=3&&overlaps(bounds(w),B,1))walks.push(w)
    for(const z of c[2]||[])if(z[0]===5&&z[1].length>=3&&overlaps(bounds(z[1]),B,1))walks.push(z[1])
   }
   if(lot.bordyury)for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){
