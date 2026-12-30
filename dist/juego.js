@@ -678,7 +678,8 @@ centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parque
   p.x=bx;p.z=bz;piso.bajar(q);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
  }
 }})
-const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,
+const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,blocked,
+ alPasajero:(subio,q)=>{ruidos.puerta(q,subio);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()},
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
 const cuentaRemota=esPavlodar?iniciarCuentaServidor({red}):null
 const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:stop,activo:esPavlodar,soltarAuto:q=>{
@@ -717,7 +718,7 @@ const hogar=casas({parqueo,hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),p
   puede:()=>viajando||jugadorSalud.muerto?tr('Espera a llegar'):ley.estrellas?tr('Con la policía detrás no te dejan subir'):null}})
 async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false){
  if(viajando)return
- hogar.cancelar();if(typeof taxiNpc!=="undefined")taxiNpc?.cancelar()
+ hogar.cancelar();if(p.seat?.pasajeroOnline)red.bajarPasajero(true);if(typeof taxiNpc!=="undefined")taxiNpc?.cancelar()
  soltarVista();viajando=true;stop();sincronizarAudio()
  $('#status').textContent=tr('Preparando {nombre}…',{nombre:tr(nombre)});$('#loading').hidden=false
  try{
@@ -1074,6 +1075,7 @@ function use(){
  if(gruz?.usar()){uiTime=-1e4;return}
  // Adentro de la casa F solo sirve para lo de la casa.
  if(hogar.usar()){uiTime=-1e4;return}
+ if(p.seat?.pasajeroOnline){red.bajarPasajero();uiTime=-1e4;return}
  if(taxiNpc?.enViaje){taxiNpc.bajarTemprano();return}
  if(taxiNpc?.abordar()){uiTime=-1e4;return}
  const cabina=p.seat?.avion?null:elevador()
@@ -1081,7 +1083,10 @@ function use(){
  if(!p.seat?.avion&&!piso.enBus&&gente.hablar()){uiTime=-1e4;return}
  // Con un carro al lado y sin hambre, F sigue sirviendo para subirse.
  const puesto=p.seat?.avion?null:puestoCercano(),cerca=p.seat?null:vehiculoAccion(piso)
- if(puesto&&(jugadorSalud.vida<100||!cerca)&&comer(puesto))return
+ const cercaPas=p.seat||piso.enBus?null:red.vehiculoPasajero()
+ const usarPas=!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
+ if(puesto&&(jugadorSalud.vida<100||(!cerca&&!usarPas))&&comer(puesto))return
+ if(usarPas){soltarVista();red.pedirPasajero(cercaPas.id);uiTime=-1e4;return}
  const robo=ocupado(cerca)
  soltarVista();const anterior=p.seat,msg=enter(piso,bajarConductor)
  if(msg){say(tr(msg));return}
@@ -1145,20 +1150,22 @@ function apagarSirena(){callarSirena();if(autoSirena)autoSirena.sirena=false;aut
 if(tactil)$('#tools').append(botonPito)
 function updateUI(){
  let on=!!p.seat
- botonPito.hidden=!on||!!p.seat.avion||!!p.seat.pasajeroNpc
+ const enPasajero=!!p.seat?.pasajeroOnline
+ botonPito.hidden=!on||!!p.seat.avion||enPasajero||!!p.seat.pasajeroNpc
  botonPito.textContent=p.seat?.tipo==='bike'||p.seat?.tipo==='ebike'?tr('Timbre'):p.seat?.real==='ambulancia'?tr('Sirena'):tr('Pito')
  const espacio=tr('Espacio'),camara=tr('Cámara')
  const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span>${esPavlodar&&esAuto(p.seat)?`<kbd>S</kbd><span>${tr('Freno')}</span>`:''}<kbd>${espacio}</kbd><span>${tr(esPavlodar&&p.seat.deTrabajo!=='examen'?'Freno de mano':'Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
  // Cada glifo viaja con su texto; «menos» es lo que se quita primero si no cabe.
  const punta=(boton,texto,menos)=>'<span class="par'+(menos?' menos':'')+'">'+boton.split(' ').map(glifo).join('')+texto+'</span>'
- const teclas=p.seat?.avion?`<kbd>W S</kbd><span>${tr('Potencia')}</span><kbd>A D</kbd><span>${tr('Timón')}</span><kbd>↓ ↑</kbd><span>${tr('Subir y bajar la nariz')}</span><kbd>← →</kbd><span>${tr('Alabeo')}</span><kbd>${espacio}</kbd><span>${tr('Frenos')}</span><kbd>C</kbd><span>${camara}</span>`:controles+(on&&raton?.activa?'<kbd>Esc</kbd>'+tr('Pausa'):`<kbd>${tr('Clic')}</kbd>`+tr(on?'Mirar':'Atacar'))
+ const controlesActivos=enPasajero?`<kbd>F</kbd><span>${tr('Bajar')}</span><kbd>C</kbd><span>${camara}</span>`:controles
+ const teclas=p.seat?.avion?`<kbd>W S</kbd><span>${tr('Potencia')}</span><kbd>A D</kbd><span>${tr('Timón')}</span><kbd>↓ ↑</kbd><span>${tr('Subir y bajar la nariz')}</span><kbd>← →</kbd><span>${tr('Alabeo')}</span><kbd>${espacio}</kbd><span>${tr('Frenos')}</span><kbd>C</kbd><span>${camara}</span>`:controlesActivos+(on&&raton?.activa?'<kbd>Esc</kbd>'+tr('Pausa'):`<kbd>${tr('Clic')}</kbd>`+tr(on?'Mirar':'Atacar'))
  const botones=p.seat?.avion?punta('RT LT',tr('Potencia'))+punta('L',tr('Cabeceo y alabeo'))+punta('LB RB',tr('Timón'))+punta('Y',tr('Bajar'))
   :on?punta('RT',tr('Acelerar'))+punta('LT',tr('Frenar'))+punta('RB',tr('Freno de mano'))+punta('L3',botonPito.textContent,true)+punta('Y',tr('Bajar'))
   :punta('L',tr('Mover'))+punta('A',tr('Correr'))+punta('X',tr('Saltar'))+punta('RT',tr('Atacar'))+punta('LB',tr('Arma'),true)
  $('#hint').innerHTML=doble(teclas,botones)
  $('#hint').hidden=!!p.seat?.pasajeroNpc
  $('#action span').textContent=tr(on?'Bajar':'Subir al carro')
- document.body.classList.toggle('driving',on);$('#speed').hidden=!on;$('#pedals').hidden=!on||!!p.seat?.pasajeroNpc
+ document.body.classList.toggle('driving',on);$('#speed').hidden=!on;$('#pedals').hidden=!on||enPasajero||!!p.seat?.pasajeroNpc
 }
 updateUI()
 function panorama(){soltarVista();say(cambiarAngular()?tr('Vista panorámica'):tr('Vista normal'))}
@@ -1182,7 +1189,7 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyR'&&!esPavlodar){volver()}
  if(e.code==='KeyB'&&p.seat&&!p.seat.avion&&!(e.repeat&&p.seat.real==='ambulancia'))pitar()
  if(e.code==='KeyM')audio()
- if(e.code==='KeyK'){if(gruz.activo)gruz.alternar();else camello.alternar()}
+ if(e.code==='KeyK'&&!p.seat?.pasajeroOnline){if(gruz.activo)gruz.alternar();else camello.alternar()}
  if(!pruebas)return
  if(e.code==='KeyI')rendimiento()
  if(e.code==='KeyT')alternarFiltro()
@@ -1487,7 +1494,7 @@ function tick(now){
   lucesCruce(p)
   carga.lenta=!!gruz.lleva
   for(let i=0;i<it;i++){
-   if(!taxiNpc?.enViaje&&step(dt/it,f,side,freno,keys.ShiftLeft||keys.ShiftRight||joy.correr||(!p.seat&&hypot(fwd,right)>.91),piso,jugador.marcha)===2){
+   if(!p.seat?.pasajeroOnline&&!taxiNpc?.enViaje&&step(dt/it,f,side,freno,keys.ShiftLeft||keys.ShiftRight||joy.correr||(!p.seat&&hypot(fwd,right)>.91),piso,jugador.marcha)===2){
      if(diagnostico&&interiorMapa(p.x,p.z,9))diagnostico.espera()
      if(now-lastMsg>3300){
       say(interiorMapa(p.x,p.z,9)?tr('Cargando la siguiente cuadra…'):segun(tr('Límite del mapa · G para viajar'),tr('Límite del mapa · Cruceta ↑ para viajar')));lastMsg=now
@@ -1581,14 +1588,17 @@ function tick(now){
    informar('#road',hogar.adentro?hogar.lugar:piso.enMuseo?tr('Estación {nombre}',{nombre:'Museo Nacional'}):piso.enTerminal?tr('Aeropuerto El Dorado · {nivel}',{nivel:tr(piso.offset>9?'Nivel 3':piso.offset>4?'Salidas':'Llegadas')}):piso.enBus?tableroBus.titulo(piso.itinerario):piso.letreroCerro?piso.letreroCerro:piso.estacion?tr('Estación {nombre}',{nombre:piso.estacion.nombre}):piso.offset< -1?tr(nombrePaso(p.x,p.z)||'Deprimido de la 94'):rotuloLugar())
    informar('#place .micro',esPavlodar?tr('Pavlodar / Kazajistán'):abs(p.x)<131&&abs(p.z+115)<150?tr('Bogotá  /  Chicó'):(p.x>345&&p.x<570&&p.z> -253&&p.z< -103?tr('Bogotá  /  Parque de la 93'):tr('Bogotá  /  Distrito Capital')));informar('#km',String(Math.round(abs(p.v)*3.6)))
    const cerca=p.seat?null:vehiculoAccion(piso)
+   const cercaPas=p.seat||piso.enBus?null:red.vehiculoPasajero()
+   const usarPas=!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
    const charlar=volando||piso.enBus?null:gente.etiqueta(),puesto=volando||charlar?null:puestoCercano(),comida=puesto&&COMIDAS[puesto.tipo]
    const cabina=volando?null:elevador(),casa=hogar.adentro?hogar.etiqueta():null
-   $('#action').hidden=hogar.adentro?!casa:volando?!p.seat.puedeBajar():p.seat?abs(p.v)>1.05:!(cabina||cerca||charlar||comida)
+   $('#action').hidden=hogar.adentro?!casa:volando?!p.seat.puedeBajar():p.seat?.pasajeroOnline?false:p.seat?abs(p.v)>1.05:!(cabina||usarPas||cerca||charlar||comida)
    if(casa)informar('#action span',casa)
    else if(hogar.adentro){} // adentro no se ofrece nada de la calle
    else if(cabina)informar('#action span',tr(cabina.texto))
    else if(charlar)informar('#action span',charlar)
-   else if(comida&&(jugadorSalud.vida<100||!cerca))informar('#action span',tr('Comprar {comida} · {precio}',{comida:tr(comida.nombre),precio:pesos(comida.precio)}))
+   else if(comida&&(jugadorSalud.vida<100||(!cerca&&!usarPas)))informar('#action span',tr('Comprar {comida} · {precio}',{comida:tr(comida.nombre),precio:pesos(comida.precio)}))
+   else if(usarPas)informar('#action span',red.etiquetaPasajero(cercaPas))
    else if(cerca){
     const quitar=!cerca.ride?'Quitar carro':cerca.tipo==='bike'?'Quitar bicicleta':'Quitar moto'
     informar('#action span',cerca.avion?tr('Subir a la avioneta'):cerca.tm?tr('Manejar TransMilenio'):cerca.bus?tr(cerca.bus.servicio==='intermunicipal'?'Manejar bus intermunicipal':'Manejar SITP'):ocupado(cerca)?tr(quitar):cerca.ride?tr('Subir a {modelo}',{modelo:tr(cerca.modelo)}):tr('Subir al carro'))

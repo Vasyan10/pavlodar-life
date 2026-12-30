@@ -1,7 +1,5 @@
 // Examen de conducir en el АвтоЦОН (teoría ПДД РК + práctica en el autódromo) y licencia por cuenta.
 import {tr} from './idioma.js'
-import {compraLicencia as compraLocal} from './compraLicencia.js'
-import {pesos} from './arsenal.js'
 import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
 import {ENTRADA_AUTOCZON,PLAZAS_EXAMEN,RUTA_EXAMEN} from './datosAutoescuela.js'
 import {CONFIG_EXAMEN,PREGUNTAS_PDD} from './preguntasPdd.js'
@@ -21,7 +19,7 @@ function esc(s){
 export function autoescuela({
  T,scene,p,altura,say,hud,gente,liberar,detenerControles,parqueo,ubicarAuto,
  subirAuto,soltarAuto,prepararLugar,puntoMini,ocupado=()=>false,buscado=()=>0,
- activo=true,requerida=false,compraLicencia=compraLocal,alLicenciaExamen=null,
+ activo=true,requerida=false,alLicenciaExamen=null,
 }){
  if(!activo){
   return {
@@ -115,7 +113,6 @@ export function autoescuela({
  })
 
  let abierto=false,vista='inicio',actualNpc=null
- let errorCompra='',comprando=false,tokenCompra=null
  let sesion=null // {preguntas, indice, aciertos, respondida, elegida, confirmarAbandono}
  let resultado=null // {tipo:'teoria'|'practica', aprobada, aciertos, total, motivo}
  let practica=null // {auto, indice, errores, tiempo, ultimoChoque, fueraRuta, ultimoFuera, fueraAuto, confirmarAbandono}
@@ -137,7 +134,7 @@ export function autoescuela({
 
  function abrir(npc=examinador){
   if(practica)return
-  actualNpc=npc;abierto=true;vista='inicio';resultado=null;errorCompra='';tokenCompra=null;sesion=null
+  actualNpc=npc;abierto=true;vista='inicio';resultado=null;sesion=null
   detenerControles?.();liberar?.()
   fondo.hidden=false
   gente.abrir(panel)
@@ -145,60 +142,9 @@ export function autoescuela({
  }
 
  function cerrar(){
-  if(comprando)return
-  abierto=false;fondo.hidden=true;vista='inicio';sesion=null;resultado=null;errorCompra='';tokenCompra=null
+  abierto=false;fondo.hidden=true;vista='inicio';sesion=null;resultado=null
   gente.soltar(panel)
   actualNpc=null
- }
-
- function mensajeCompra(codigo,saldo=0){
-  if(codigo==='sin_saldo')return tr('No tienes suficiente dinero para comprar la licencia. Precio: {precio}. Tu saldo: {saldo}.',{precio:pesos(compraLicencia.consultar().precio),saldo:pesos(saldo)})
-  if(codigo==='ya_tiene')return tr('Ya tienes licencia de conducir.')
-  if(codigo==='cuenta')return tr('Para comprar la licencia necesitas entrar en tu cuenta.')
-  if(codigo==='en_curso')return tr('La compra está en proceso.')
-  return tr('No se pudo completar la compra de la licencia. Revisa tu saldo y tu licencia antes de volver a intentarlo.')
- }
-
- function pedirCompra(){
-  if(!abierto||vista!=='inicio'||practica||iniciandoPractica||comprando)return
-  const c=compraLicencia.consultar()
-  errorCompra=''
-  if(c.licenciada){errorCompra=mensajeCompra('ya_tiene');pintar();return}
-  if(!c.disponible){errorCompra=mensajeCompra('cuenta');pintar();return}
-  if(!(c.saldo>=c.precio)){errorCompra=mensajeCompra('sin_saldo',c.saldo);pintar();return}
-  tokenCompra={precio:c.precio}
-  vista='confirmarCompra'
-  pintar()
- }
-
- function cancelarCompra(){
-  if(comprando)return
-  tokenCompra=null;errorCompra='';vista='inicio';pintar()
- }
-
- async function confirmarCompra(ev){
-  if(!abierto||vista!=='confirmarCompra'||!tokenCompra||comprando||practica||iniciandoPractica)return
-  // Un doble clic sobre la opción de compra no debe confirmar el pago.
-  if(ev?.detail>1)return
-  const token=tokenCompra
-  tokenCompra=null;comprando=true
-  pintar()
-  let r
-  try{r=await compraLicencia.comprar({confirmado:true})}
-  catch{r={ok:false,codigo:'error'}}
-  finally{comprando=false}
-  if(r.ok){
-   const lugar=etiquetaLugar('centroTrabajo')
-   const marcado=marcarLugar('centroTrabajo')
-   say(tr(marcado
-    ?'Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}. Ruta marcada.'
-    :'Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}.',
-    {precio:pesos(r.precio??token.precio),lugar}))
-  }
-  if(!abierto)return
-  vista='inicio'
-  errorCompra=r.ok?'':mensajeCompra(r.codigo,compraLicencia.consultar().saldo)
-  pintar()
  }
 
  function iniciarTeoria(){
@@ -353,22 +299,7 @@ export function autoescuela({
      +'<p class="sub">'+esc(tr('Teoría: {n} preguntas de ПДД (mínimo {min} correctas). Luego práctica en el autódromo. Si fallas, podrás reintentar en 5 minutos.',{n:CONFIG_EXAMEN.preguntas,min:CONFIG_EXAMEN.aprobar}))+'</p>'
     acciones='<button class="primario" data-teoria="1">'+esc(tr('Comenzar teoría'))+'</button><button class="secundario" data-cerrar="1">'+esc(tr('Cerrar'))+'</button>'
    }
-   let compra=''
-   const c=compraLicencia.consultar()
-   if(!est.aprobada&&c.disponible){
-    compra='<div class="compraLicencia" style="margin-top:14px;padding-top:12px;border-top:1px solid #ffffff20">'
-     +'<p class="sub">'+esc(tr('El examen es gratuito. También puedes comprar una licencia igual sin examen por {precio}.',{precio:pesos(c.precio)}))+'</p>'
-     +'<button class="secundario" data-comprar-licencia="1" style="margin:0;width:auto">'+esc(tr('Comprar licencia por {precio}',{precio:pesos(c.precio)}))+'</button></div>'
-   }
-   if(errorCompra)cuerpo+='<div class="aviso mal" role="alert">'+esc(errorCompra)+'</div>'
-   caja.innerHTML='<header><div><h3>'+esc(tr('АвтоЦОН'))+'</h3><p class="sub">'+esc(tr(ENTRADA_AUTOCZON.direccion))+'</p></div><button class="secundario" data-cerrar="1">×</button></header>'+cuerpo+'<div class="acciones">'+acciones+'</div>'+compra
-  }else if(vista==='confirmarCompra'){
-   const c=compraLicencia.consultar()
-   caja.innerHTML='<header><div><h3>'+esc(tr('Confirmar compra de licencia'))+'</h3></div></header>'
-    +'<p>'+esc(tr('¿Pagar {precio} por tu licencia de conducir?',{precio:pesos(tokenCompra?.precio??c.precio)}))+'</p>'
-    +'<p class="sub">'+esc(tr('Tu saldo: {saldo}. Después de la compra: {restante}.',{saldo:pesos(c.saldo),restante:pesos(Math.max(0,c.saldo-(tokenCompra?.precio??c.precio)))}))+'</p>'
-    +'<div class="acciones"><button class="secundario" data-cancelar-compra="1"'+(comprando?' disabled':'')+'>'+esc(tr('Cancelar'))+'</button>'
-    +'<button class="primario" data-confirmar-compra="1"'+(comprando?' disabled':'')+'>'+esc(tr(comprando?'La compra está en proceso.':'Confirmar y pagar'))+'</button></div>'
+   caja.innerHTML='<header><div><h3>'+esc(tr('АвтоЦОН'))+'</h3><p class="sub">'+esc(tr(ENTRADA_AUTOCZON.direccion))+'</p></div><button class="secundario" data-cerrar="1">×</button></header>'+cuerpo+'<div class="acciones">'+acciones+'</div>'
   }else if(vista==='teoria'&&sesion){
    const q=sesion.preguntas[sesion.indice]
    const ops=q.options.map((texto,i)=>{
@@ -403,9 +334,6 @@ export function autoescuela({
     +'<div class="aviso '+(ok?'ok':'mal')+'">'+esc(msg)+'</div>'
     +'<div class="acciones">'+(ok?'<button class="primario" data-practica="1">'+esc(tr('Comenzar práctica'))+'</button>':'')+'<button class="secundario" data-cerrar="1">'+esc(tr('Cerrar'))+'</button></div>'
   }
-  for(const b of caja.querySelectorAll('[data-comprar-licencia]'))b.onclick=pedirCompra
-  for(const b of caja.querySelectorAll('[data-cancelar-compra]'))b.onclick=cancelarCompra
-  for(const b of caja.querySelectorAll('[data-confirmar-compra]'))b.onclick=confirmarCompra
   for(const b of caja.querySelectorAll('[data-cerrar]'))b.onclick=cerrar
   for(const b of caja.querySelectorAll('[data-teoria]'))b.onclick=iniciarTeoria
   for(const b of caja.querySelectorAll('[data-practica]'))b.onclick=iniciarPractica
@@ -423,7 +351,7 @@ export function autoescuela({
  window.addEventListener('keydown',e=>{
   if(!abierto)return
   e.stopImmediatePropagation()
-  if(e.code==='Escape'){e.preventDefault();if(vista==='teoria')pedirAbandonoTeoria();else if(vista==='confirmarCompra')cancelarCompra();else cerrar();return}
+  if(e.code==='Escape'){e.preventDefault();if(vista==='teoria')pedirAbandonoTeoria();else cerrar();return}
   if(vista==='teoria'&&sesion){
    if(!sesion.respondida&&/^(Digit|Numpad)[1-4]$/.test(e.code)){
     e.preventDefault();responder(Number(e.code.slice(-1))-1);return

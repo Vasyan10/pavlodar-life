@@ -128,8 +128,39 @@ assert.equal((await C.comprar({confirmado:true})).ok,false)
 const leer=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8')
 const ui=leer('dist/autoescuela.js')
 const idiomas=await Promise.all(['ruso','kazajo','ingles'].map(async n=>(await import('../dist/'+n+'.js')).default))
-for(const texto of ['Confirmar y pagar','Confirmar compra de licencia','Comprar licencia por {precio}']){
- assert(ui.includes(texto))
- for(const d of idiomas)assert.equal(typeof d[texto],'string',texto)
+// Экзаменатор больше не продаёт права.
+assert.doesNotMatch(ui,/compraLicencia|data-comprar-licencia|data-confirmar-compra|confirmarCompra/)
+const retirados=[
+ "No tienes suficiente dinero para comprar la licencia. Precio: {precio}. Tu saldo: {saldo}.",
+ "Ya tienes licencia de conducir.",
+ "Para comprar la licencia necesitas entrar en tu cuenta.",
+ "La compra está en proceso.",
+ "No se pudo completar la compra de la licencia. Revisa tu saldo y tu licencia antes de volver a intentarlo.",
+ "Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}. Ruta marcada.",
+ "Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}.",
+ "El examen es gratuito. También puedes comprar una licencia igual sin examen por {precio}.",
+ "Comprar licencia por {precio}",
+ "Confirmar compra de licencia",
+ "¿Pagar {precio} por tu licencia de conducir?",
+ "Tu saldo: {saldo}. Después de la compra: {restante}.",
+ "Confirmar y pagar"
+];
+for(const texto of retirados){
+ assert.ok(!ui.includes(texto),texto)
+ for(const d of idiomas)assert.equal(d[texto],undefined,texto)
 }
-console.log('OK prueba_compra_licencia')
+// Бесплатный экзамен остаётся доступен.
+assert.ok(ui.includes('data-teoria="1"'))
+assert.ok(ui.includes('data-practica="1"'))
+assert.ok(ui.includes("b.onclick=iniciarTeoria"))
+assert.ok(ui.includes("b.onclick=iniciarPractica"))
+
+// Ранее купленные права сохраняются после повторного входа.
+A.activarCuenta('interrupcion')
+L.guardarEstadoLicencia({version:1,aprobada:true,teoriaAprobada:true,reintentoHasta:0,fecha:new Date().toISOString(),aciertosTeoria:0})
+A.activarCuenta('comprador')
+L.reiniciarMemoriaLicencia()
+assert.equal(L.tieneLicencia(),true)
+assert.equal(tieneLicenciaGuardada(),true)
+
+console.log('OK prueba_compra_licencia: бесплатный экзамен, без продажи у NPC, сохранённые права')

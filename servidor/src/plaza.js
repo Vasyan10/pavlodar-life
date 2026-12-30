@@ -8,11 +8,14 @@
 //   entrar {nombre} · p {d:[x,z,n,h,a,v,s,m,ap,pi,sa], q?:1} · f {ve,b,v} · tiro · puno · golpe {a,daño,p} · baja {a} · cae · chat · partida
 //   voz {on:0|1} (activar o apagar la voz) · vs {a:id, d:{k:'o'|'a',sdp}|{k:'i',c}|{k:'b'}} (señalización WebRTC de la voz)
 //   dueno {codigo}|{token} (verificación privada del coche personal del dueño; nunca se reenvía)
+//   vj {op:'subir',c:driverId}|{op:'bajar'} (asientos de pasajeros confirmados por el servidor)
 // Outgoing JSON messages:
 //   hola {v,id,cupo,jugadores} · l {j:[[id,...d],...]} · forwarded messages with de:<senderId> · sale {de}
 //   voz {de,on} · vs {de,d} (sólo al destinatario) · dueno {ok,token?,revalidado?,motivo?} (sólo al remitente)
 import {Economia} from './economia.js'
 import {Empresas} from './empresas.js'
+import {capacidadVehiculo} from './asientos.js'
+export {capacidadVehiculo}
 export const CUPO=50,LARGO=1024,MAX_NOMBRE=20,SALA_PAVLODAR='pavlodar'
 export const APODO_DUENO='Vasyan',AUTO_DUENO_ID='grandeur2017'
 export const MAX_INTENTOS_DUENO=5,BLOQUEO_DUENO_MS=15*60*1000,TOKEN_DUENO_MS=30*24*3600*1000
@@ -145,8 +148,9 @@ export class Mesa{
   let j=this.gente.get(ws)
   if(!j){
    const att=ws.deserializeAttachment()||{}
-   const {id,nombre='',f=null,secreto=null,expulsado=false,dueno=false,cuentaAuth=false,apodoNorm=''}=att
-   this.gente.set(ws,j={ws,id,nombre,d:null,f,secreto,expulsado,dueno:!!dueno,cuentaAuth:!!cuentaAuth,apodoNorm,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!att.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
+   const {id,nombre='',f=null,secreto=null,expulsado=false,dueno=false,vj=null,cuentaAuth=false,apodoNorm=''}=att
+   const vjLimpio=Array.isArray(vj)&&typeof vj[0]==='string'&&Number.isInteger(vj[1])&&vj[1]>=1?[vj[0],vj[1]]:null
+   this.gente.set(ws,j={ws,id,nombre,d:null,f,secreto,expulsado,dueno:!!dueno,vj:vjLimpio,cuentaAuth:!!cuentaAuth,apodoNorm,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!att.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
   }
   return j
  }
@@ -156,7 +160,7 @@ export class Mesa{
   const secreto=crypto.randomUUID()
   ws.serializeAttachment({id,nombre:'',secreto})
   this.recordar(ws)
-  ws.send(JSON.stringify({t:'hola',v:2,id,secreto,cupo:CUPO,jugadores:todos.filter(w=>w!==ws).map(w=>this.recordar(w)).filter(j=>j.nombre&&!j.expulsado).map(j=>({id:j.id,nombre:j.nombre,d:j.d,f:j.f}))}))
+  ws.send(JSON.stringify({t:'hola',v:2,id,secreto,cupo:CUPO,jugadores:todos.filter(w=>w!==ws).map(w=>this.recordar(w)).filter(j=>j.nombre&&!j.expulsado).map(j=>({id:j.id,nombre:j.nombre,d:j.d,f:j.f,...(j.vj?{vj:j.vj}:{})}))}))
  }
  // Returns false when the connection must be closed for flooding.
  frenar(j){
@@ -168,7 +172,68 @@ export class Mesa{
  }
  mandar(j,texto){if(j.expulsado)return;try{j.ws.send(texto)}catch{}}
  guardar(j){
-  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.dueno?{dueno:true}:{}),...(j.cuentaAuth?{cuentaAuth:true,apodoNorm:j.apodoNorm}:{}),...(j.expulsado?{expulsado:true}:{})})
+  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.dueno?{dueno:true}:{}),...(j.vj?{vj:j.vj}:{}),...(j.cuentaAuth?{cuentaAuth:true,apodoNorm:j.apodoNorm}:{}),...(j.expulsado?{expulsado:true}:{})})
+ }
+ pasajerosDe(driverId,todos){
+  const lista=[]
+  for(const w of todos){
+   const o=this.recordar(w)
+   if(!o.expulsado&&o.vj&&o.vj[0]===driverId)lista.push({j:o,asiento:o.vj[1]})
+  }
+  return lista
+ }
+ difundirTodos(texto,todos){
+  for(const w of todos){
+   const o=this.gente.get(w)??this.recordar(w)
+   if(!o.expulsado&&o.nombre)this.mandar(o,texto)
+  }
+ }
+ sacarPasajeros(driverId,motivo,todos){
+  const lista=this.pasajerosDe(driverId,todos)
+  for(const {j:pas} of lista){
+   pas.vj=null;this.guardar(pas)
+   this.difundirTodos(JSON.stringify({t:'vj',op:'sale',id:pas.id,c:driverId,motivo}),todos)
+  }
+ }
+ bajarPasajero(j,motivo,todos){
+  if(!j.vj)return
+  const c=j.vj[0]
+  j.vj=null;this.guardar(j)
+  this.difundirTodos(JSON.stringify({t:'vj',op:'sale',id:j.id,c,motivo}),todos)
+ }
+ viaje(j,m,todos){
+  if(m.op==='bajar'){this.bajarPasajero(j,'bajo',todos);return true}
+  if(m.op!=='subir')return true
+  if(j.pocas<1)return true
+  j.pocas--
+  const c=typeof m.c==='string'?m.c:''
+  if(!idValido(c)||c===j.id){this.mandar(j,JSON.stringify({t:'vj',op:'no',c,motivo:'sin_conductor'}));return true}
+  if(j.f?.ve){this.mandar(j,JSON.stringify({t:'vj',op:'no',c,motivo:'conduciendo'}));return true}
+  let driver=null
+  for(const w of todos){
+   const o=this.recordar(w)
+   if(!o.expulsado&&o.nombre&&o.id===c){driver=o;break}
+  }
+  if(!driver){this.mandar(j,JSON.stringify({t:'vj',op:'no',c,motivo:'sin_conductor'}));return true}
+  const ve=driver.f?.ve||''
+  if(!ve||driver.vj){this.mandar(j,JSON.stringify({t:'vj',op:'no',c,motivo:'no_conduce'}));return true}
+  const cupo=Math.min(CUPO,capacidadVehiculo(ve))
+  if(cupo<=1){this.mandar(j,JSON.stringify({t:'vj',op:'no',c,motivo:'lleno',cupo}));return true}
+  if(j.d&&driver.d&&Math.hypot(j.d[0]-driver.d[0],j.d[1]-driver.d[1])>18){
+   this.mandar(j,JSON.stringify({t:'vj',op:'no',c,motivo:'lejos'}));return true
+  }
+  if(j.vj&&j.vj[0]===c){
+   this.mandar(j,JSON.stringify({t:'vj',op:'entra',id:j.id,c,a:j.vj[1],cupo}));return true
+  }
+  if(j.vj)this.bajarPasajero(j,'cambio',todos)
+  const ocupados=new Set(this.pasajerosDe(c,todos).map(x=>x.asiento))
+  let asiento=0
+  for(let a=1;a<cupo;a++)if(!ocupados.has(a)){asiento=a;break}
+  if(!asiento){this.mandar(j,JSON.stringify({t:'vj',op:'no',c,motivo:'lleno',cupo}));return true}
+  j.vj=[c,asiento]
+  this.guardar(j)
+  this.difundirTodos(JSON.stringify({t:'vj',op:'entra',id:j.id,c,a:asiento,cupo}),todos)
+  return true
  }
  encolarDueno(j,m){
   const codigo=typeof m.codigo==='string'?m.codigo:''
@@ -268,7 +333,8 @@ export class Mesa{
      if(w===ws)continue
      const o=this.recordar(w)
      if(o.expulsado||o.id!==a.id||!o.secreto||o.secreto!==a.secreto)continue
-     o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
+     this.sacarPasajeros(o.id,'conductor_salio',todos.filter(x=>x!==w))
+     o.vj=null;o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
      this.guardar(o);this.gente.delete(w)
      if(o.nombre)this.avisar(o,JSON.stringify({t:'sale',de:o.id}),todos.filter(x=>x!==w&&x!==ws))
      try{w.close(1000,'Reconectado')}catch{}
@@ -288,10 +354,14 @@ export class Mesa{
   if(this.empresas.esMensaje(m.t)){this.encolarAsync(()=>this.empresas.manejar(j,m,todos,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w)));return true}
   if(m.t==='voz')return this.voz(j,m,todos)
   if(m.t==='vs')return this.senal(j,m,todos)
+  if(m.t==='vj')return this.viaje(j,m,todos)
   if(m.t==='f'){
+   const prevVe=j.f?.ve||''
    let ve=typeof m.ve==='string'?m.ve.slice(0,40):''
    if(esVehiculoDueno(ve)&&!j.dueno)ve=''
    j.f={ve,b:Number.isSafeInteger(m.b)&&m.b>=0?m.b:0,v:Number.isInteger(m.v)&&m.v>=0&&m.v<=100?m.v:100}
+   if(ve&&j.vj)this.bajarPasajero(j,'conduce',todos)
+   if(prevVe&&prevVe!==ve)this.sacarPasajeros(j.id,ve?'cambio_vehiculo':'conductor_salio',todos)
    this.guardar(j)
    this.avisar(j,JSON.stringify({t:'f',de:j.id,...j.f}),todos)
    return true
@@ -376,9 +446,12 @@ export class Mesa{
  salir(ws,todos){
   if(ws.deserializeAttachment()?.expulsado){this.gente.delete(ws);return}
   const j=this.gente.get(ws)??this.recordar(ws)
+  const resto=todos.filter(w=>w!==ws)
+  if(j.nombre)this.sacarPasajeros(j.id,'conductor_salio',resto)
+  j.vj=null
   this.gente.delete(ws)
-  this.empresas.alSalir(j,todos.filter(w=>w!==ws),(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
-  if(j.nombre)this.avisar(j,JSON.stringify({t:'sale',de:j.id}),todos.filter(w=>w!==ws))
+  this.empresas.alSalir(j,resto,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
+  if(j.nombre)this.avisar(j,JSON.stringify({t:'sale',de:j.id}),resto)
   j.voz=false
  }
 }
