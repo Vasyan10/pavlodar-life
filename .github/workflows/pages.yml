@@ -60,6 +60,7 @@ jobs:
           node source/prueba_manejo.mjs
           node source/prueba_tecla_r.mjs
           node --experimental-vm-modules source/prueba_objezd_dejados.mjs
+          node source/prueba_taxi_propio.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:
     needs: verify
