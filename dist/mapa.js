@@ -12,6 +12,9 @@ import {tr} from './idioma.js'
 import {seguirDedo} from './dedo.js'
 import {doble,glifo,segun} from './leyendas.js'
 import {crearGrafo,calcularRuta,progresoRuta} from './rutas.js'
+import {listarLugares,buscarLugares,destinoLugar,etiquetaLugar,conectarRutaLugares} from './lugaresJuego.js'
+import './centroTrabajo.js'
+import './inicio.js'
 const partida=['Balcony 93','Carrera 16',5.45,-140.25,-1.45,.13]
 const chico=[
  ['Esquina de la 93','Carrera 16',.45,4.97,-.12,.21],
@@ -657,6 +660,16 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   verMarca.hidden=!marca||!!elegido
   refrescar()
  }
+ function fijarRutaLugar(l){
+  const d=destinoLugar(l)
+  fijar(d)
+ }
+ if(esPavlodar)conectarRutaLugares(l=>{
+  // Conservar la ruta de un trabajo o una misión en curso.
+  if(enEncargo()||Math.hypot(l.x-p.x,l.z-p.z)<16)return false
+  fijarRutaLugar(l)
+  return true
+ })
  function fijar(d){
   marca=d;ultimoMetro=-1;rutaPreview=null
   if(!d){
@@ -763,6 +776,10 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   ctx.restore()
  }
  marcar.onclick=()=>{
+  if(esPavlodar&&elegido&&enEncargo()&&listarLugares().some(l=>destinoLugar(l)===elegido)){
+   dist.textContent=tr('Termina primero el trabajo o la misión para cambiar la ruta.')
+   return
+  }
   if(elegido===marca)fijar(null)
   else if(elegido){fijar(elegido);alternar()}
  }
@@ -864,6 +881,19 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
    g.lineWidth=4;g.strokeStyle=esPavlodar?'#ffffffef':'#0d1d25';g.strokeText(nombre,x,y);g.fillStyle=esPavlodar?'#0f172a':color;g.fillText(nombre,x,y)
    ocupados.push([x,y,m,8])
   }
+  const dibujadosLugares=new Set()
+  if(esPavlodar&&!local())for(const l of listarLugares()){
+   const [x,y]=proyectar(l.x,l.z)
+   if(x<0||y<0||x>w||y>h)continue
+   const d=destinoLugar(l)
+   dibujadosLugares.add(d)
+   if(elegido!==d&&marca!==d){
+    dibujarIconoPoi(g,x,y,9,{id:'auto',color:l.color||'#0284c7'},false)
+    ocupados.push([x,y,11,11])
+   }
+   rotuloFijo(etiquetaLugar(l),x,y+(y<40?24:-22),'#1e293b')
+   pulsables.push({x,y,d,r:14,nombre:d[0],ex:l.x,ez:l.z})
+  }
   if(!local()&&atlas&&zoom>=14){
    const principales=[]
    for(const seg of tramos)if(seg.tipo>=2)principales.push(seg)
@@ -872,6 +902,10 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   for(const {x:ex,z:ez,nombre,color='#b05cff',clave} of extras()){
    const rotulado=tr(nombre)
    const [x,y]=proyectar(ex,ez),tono=colorMapa(color)
+   if(esPavlodar&&!local()&&listarLugares().some(l=>Math.hypot(l.x-ex,l.z-ez)<1)){
+    const fuera=x<16||y<16||x>w-16||y>h-16
+    if(!fuera||!clave)continue
+   }
    if(clave){
     // La historia y el objetivo de la misión nunca se ocultan: más grandes, con borde
     // blanco y, si quedan fuera del plano, como flecha en el borde con la distancia.
@@ -900,7 +934,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   }
   for(const {pin,destino} of elementos){
    const [x,y]=proyectar(destino[2],destino[3])
-   const oculto=destino===elegido||!reservar(ocupados,x,y,12,12,w,h)
+   const oculto=destino===elegido||dibujadosLugares.has(destino)||!reservar(ocupados,x,y,12,12,w,h)
    if(pin.hidden!==oculto)pin.hidden=oculto
    if(!pin.hidden){
     punto(pin,x,y)
@@ -1012,6 +1046,10 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
     const d=atlas.proyectar(p.x,p.z,c.tramos)
     if(d){d[1]='Vía';if(exacta(c))coincidencias.unshift([d,-1]);else coincidencias.push([d,-1])}
    }
+  }
+  if(esPavlodar&&q&&!local()){
+   const propios=buscarLugares(busqueda.value).map(l=>[destinoLugar(l),-1])
+   coincidencias.unshift(...propios)
   }
   tooltip.hidden=true;list.replaceChildren();pines.replaceChildren();list.scrollTop=0;destacada=-1
   elementos=coincidencias.map(([destino,idx],i)=>{
