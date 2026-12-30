@@ -12,7 +12,7 @@
 import {cierre} from './calzadaCerrada.js'
 import {puntoMini} from './personajes.js'
 import {arsenal,pesos} from './arsenal.js'
-import {calleCercana,bloqueo} from './espacio.js'
+import {calleCercana,bloqueo,SIN_CALLE} from './espacio.js'
 import {interiorMapa} from './cobertura.js'
 import {tr} from './idioma.js'
 import {distancia} from './cartografia.js'
@@ -112,7 +112,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    const [d,nombre,a]=calleCercana(x,z)
    // d es la distancia al borde de la vía: negativa dentro de la calzada
    if(!(d<-1.6)||!Number.isFinite(a)||bloqueo(x,z,1.2,null,false))continue
-   return {x,z,a,nombre:typeof nombre==='string'&&nombre!=='Bogotá'?nombre:''}
+   return {x,z,a,nombre:typeof nombre==='string'&&nombre!==SIN_CALLE?nombre:''}
   }
   return null
  }

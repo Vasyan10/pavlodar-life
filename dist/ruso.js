@@ -1,5 +1,6 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+"Pavlodar":"Павлодар",
 "Pavlodar / Kazajistán":"Павлодар / Казахстан",
 "Mapa de Pavlodar":"Карта Павлодара",
 
@@ -81,7 +82,7 @@ export default {
   "Desliza sobre la calle para mirar. Lleva la palanca hasta el borde para trotar. Toca el personaje para cambiar de vista, o el velocímetro al conducir. Mantén Freno para ir en reversa.": "Проведите по экрану, чтобы осмотреться. Двигайте джойстик до края, чтобы бежать. Коснитесь персонажа для смены вида или спидометра за рулём. Удерживайте тормоз для заднего хода.",
   "Suavizado temporal · T": "Временное сглаживание · T",
   "Ver rendimiento · I": "Показать производительность · I",
-  "Cargando Bogotown…": "Загрузка Bogotown…",
+  "Cargando Pavlodar Life…": "Загрузка Pavlodar Life…",
   "Idioma": "Язык",
   "El navegador pausó los gráficos después de una falla. Volvemos a intentar en {s} s.": "Браузер остановил графику после сбоя. Повтор через {s} с.",
   "Este navegador no tiene WebGL 2 activo. Para jugar abre el enlace en Safari o Chrome con aceleración gráfica.": "WebGL 2 выключен. Откройте игру в Chrome или Safari с аппаратным ускорением.",
