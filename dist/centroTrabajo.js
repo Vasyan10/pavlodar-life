@@ -204,7 +204,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
   }).join('')
   const sinLic=!tieneLicencia()
   const avisoLic=sinLic?'<div class="avisoLic"><span>'+tr('Se requiere licencia de conducir: {lugar}',{lugar:etiquetaLugar('autoczon')})+'</span><button class="salir" data-ruta-autoczon="1">'+tr('Ruta')+'</button></div>':''
-  caja.innerHTML='<header><h3>'+nombreLugar(lugarJuego('centroTrabajo'))+'</h3><button class="salir">'+doble(tr('Salir (E)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
+  caja.innerHTML='<header><h3>'+nombreLugar(lugarJuego('centroTrabajo'))+'</h3><button class="salir">'+doble(tr('Salir (F)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
    +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+avisoLic+(sinLic?'<p class="sub">'+tr('Sin licencia puedes repartir en bicicleta. Busca «курьер» en el mapa; hay bicicletas cerca del inicio y del АвтоЦОН.')+'</p>':'')+filas
   caja.querySelector('.salir').onclick=cerrar
   const bAuto=caja.querySelector('[data-ruta-autoczon]')

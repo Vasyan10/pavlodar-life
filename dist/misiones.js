@@ -1,7 +1,7 @@
 import {adaptarMisiones} from './pavlodarJugable.js'
 // Encargos con personajes. Cada uno lo da un personaje parado en la ciudad, marcado con
 // un rombo sobre la cabeza y un punto morado en el minimapa.
-// Se habla con E (o el botón de acción) estando a pie y cerca.
+// Se habla con F (o el botón de acción) estando a pie y cerca.
 // Las coordenadas son las del juego (metros; x hacia la 15, z hacia la 93B).
 //
 // Tipos de paso:
@@ -175,7 +175,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
   api.sucio=true
  }
  function texto(s){
-  if(s.tipo==='carro')return segun(tr('Consigue un carro (E junto a uno)'),tr('Consigue un carro (Y junto a uno)'))
+  if(s.tipo==='carro')return segun(tr('Consigue un carro (F junto a uno)'),tr('Consigue un carro (Y junto a uno)'))
   if(s.tipo==='varios')return tr('{texto} · faltan {n}',{texto:tr(s.texto)||tr('Pasa por todos los puntos'),n:pendientes.size})
   if(s.lugarId)return tr(s.texto,{lugar:etiquetaLugar(s.lugarId)})
   return tr(s.texto)||tr('Llega a {lugar}',{lugar:tr(lugar(s.lugar).nombre)})
@@ -184,7 +184,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
  // ---- Diálogos ----
  function abrirCharla(m){
   charla=gente[MISIONES.indexOf(m)]
-  cuadro.innerHTML=`<b>${tr(m.personaje.nombre)}</b><p>${habla(m.frase)}</p><div class="botones"><span class="pago">${tr(m.titulo)} · ${tr('paga {plata}',{plata:pesos(m.pago)})}</span><button class="no">${tr('Ahora no')} ${glifo('B')}</button><button class="si">${doble(tr('Acepto (E)'),tr('Acepto')+' '+glifo('A'))}</button></div>`
+  cuadro.innerHTML=`<b>${tr(m.personaje.nombre)}</b><p>${habla(m.frase)}</p><div class="botones"><span class="pago">${tr(m.titulo)} · ${tr('paga {plata}',{plata:pesos(m.pago)})}</span><button class="no">${tr('Ahora no')} ${glifo('B')}</button><button class="si">${doble(tr('Acepto (F)'),tr('Acepto')+' '+glifo('A'))}</button></div>`
   cuadro.hidden=false
   cuadro.querySelector('.si').onclick=e=>{e.stopPropagation();aceptar()}
   cuadro.querySelector('.no').onclick=e=>{e.stopPropagation();cerrarCharla()}
