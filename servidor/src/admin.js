@@ -1,4 +1,6 @@
 // Админ-панель: каждое действие разрешает сервер только подтверждённому владельцу (/owner).
+import {accionAdmin,escribirRegistro,leerRegistro} from './adminRegistro.js'
+import './adminSecciones.js'
 const norm=s=>String(s??'').trim().normalize('NFC').toLowerCase()
 const valido=s=>typeof s==='string'&&/^[A-Za-z0-9_.:-]{1,64}$/.test(s)
 
@@ -32,8 +34,10 @@ export class Admin{
   mesa.encolarAsync(async()=>{
    try{
     if(!esAdmin(mesa,j)){this.enviar(j,{t:'admin',ok:false,opId,codigo:'sin_permiso'});return}
-    const r=await this.ejecutar(j,m,todos)
+    const extra=accionAdmin(m.op)
+    const r=extra?await extra({admin:this,mesa,j,m,todos}):await this.ejecutar(j,m,todos)
     if(r?.pendiente)return
+    if(m.op!=='estado'&&m.op!=='registro'&&!r?.sinRegistro)await this.anotar(j,m,r)
     await this.responder(j,m,todos,r)
    }catch(e){
     console.warn('admin',e?.message||'error')
@@ -88,10 +92,20 @@ export class Admin{
   }
   return null
  }
+ async anotar(j,m,r){
+  try{
+   const objetivo=typeof m.a==='string'?m.a:(typeof m.apodo==='string'?m.apodo:(m.op==='anuncio'?'все':''))
+   await escribirRegistro(this.mesa,{admin:j.nombre,accion:String(m.op||''),objetivo,ok:r?.ok!==false,codigo:r?.codigo||'',monto:Number.isSafeInteger(m.monto)?m.monto:null})
+  }catch(e){console.warn('admin registro',e?.message||'error')}
+ }
  async ejecutar(j,m,todos){
   const mesa=this.mesa,eco=mesa.economia
   const fallo=codigo=>({ok:false,codigo})
   if(m.op==='estado')return {ok:true}
+  if(m.op==='registro'){
+   const pagina=Number.isSafeInteger(m.pagina)?m.pagina:1
+   return {ok:true,...await leerRegistro(mesa,pagina,8)}
+  }
   const emp=mesa.empresas,mandar=(d,txt)=>mesa.mandar(d,txt),buscar=w=>mesa.recordar(w)
   if(m.op==='quitar_jefe'){
    const fuera=await emp.quitarJefe('autoczon',todos,mandar,buscar)

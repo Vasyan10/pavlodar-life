@@ -1,6 +1,8 @@
 // Панель владельца (/admin). Видимость кнопки только отражает ответ сервера;
 // каждое действие сервер проверяет сам.
 import {idioma} from './idioma.js'
+import {registrarSeccionAdmin,seccionAdmin,alRegistrarSeccion} from './adminApi.js'
+import './adminSecciones.js'
 
 const textos={
  es:{admin:'Admin',titulo:'Panel de administración',cerrar:'Cerrar',jugadores:'Jugadores en línea',actualizar:'Actualizar',ir:'Ir a él',traer:'Traer aquí',dar:'Dar dinero',quitar:'Quitar dinero',darLic:'Dar licencia',quitarLic:'Quitar licencia',monto:'Cantidad, ₸',anuncio:'Anuncio para todos',enviar:'Enviar a todos',con:'Con licencia',sin:'Sin licencia',viejo:'Sin cuenta en el servidor',coche:'En un vehículo',tu:'tú',ok:'Hecho',repetido:'Esta operación ya se había aplicado',negado:'Solo disponible para el propietario verificado',conexion:'Conéctate al servidor',anuncioTitulo:'Anuncio',teleport:'Teletransporte a {nombre}',muerto:'No se puede teletransportar ahora: el jugador ha caído',espera:'Servidor sin respuesta',cambio:'Cambio',kick:'Expulsar',ban:'Banear',unban:'Desbanear',bans:'Jugadores baneados',nobans:'No hay jugadores baneados',boss:'Jefe del АвтоЦОН',noboss:'No hay jefe',removeboss:'Quitar al jefe',approval:'El puesto de jefe requiere aprobación',approved:'Aprobados para ser jefe',approve:'Aprobar',revoke:'Quitar aprobación',nick:'Apodo del jugador',kicked:'El administrador te expulsó del servidor. Para volver, recarga la página.',banned:'El administrador te bloqueó el acceso al servidor.',},
@@ -64,7 +66,34 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
   #menuAdmin .cerrar{flex:none;width:40px}
   #menuAdmin input,#menuAdmin textarea{font-size:16px}
  }
+ #menuAdmin{width:min(1080px,96vw);height:min(680px,92dvh);max-height:92dvh;background:#060c12f2;border:1px solid #c5cdd488;border-radius:16px;padding:0;gap:0;overflow:hidden}
+ #menuAdmin header{height:55px;padding:0 16px;border-bottom:1px solid #ffffff22;flex:none}
+ #menuAdmin h3{color:#fff;font-size:18px;font-weight:650}
+ #menuAdmin .cerrar{border:1px solid #c5cdd488;border-radius:8px;background:transparent;color:#fff}
+ #menuAdmin .adminCuerpo{display:flex;min-height:0;flex:1}
+ #menuAdmin .adminContenido{flex:1;min-width:0;padding:14px 16px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+ #menuAdmin .adminMenu{width:180px;flex:none;border-left:1px solid #ffffff22;padding:12px 10px;display:flex;flex-direction:column;gap:8px}
+ #menuAdmin .adminMenu button{display:flex;align-items:center;gap:8px;justify-content:flex-start;text-align:left;border:1px solid #ffffff28;background:transparent;color:#e8eef2;border-radius:10px;min-height:42px;padding:8px 10px}
+ #menuAdmin .adminMenu button.activa{border-color:#e0b33a;background:#3a2e10;color:#f0c84a}
+ #menuAdmin .adminPanel{display:none;min-height:0;flex:1;flex-direction:column;gap:8px;overflow:hidden}
+ #menuAdmin .adminPanel.activa{display:flex}
+ #menuAdmin .lista{overflow:auto}
+ #menuAdmin button{border:1px solid #ffffff33;background:transparent;color:#f2f5f7;border-radius:8px}
+ #menuAdmin .primario{border-color:#e0b33a;background:transparent;color:#f0c84a}
+ #adminRegistro{display:flex;flex-direction:column;gap:6px;min-height:0}
+ #adminRegistro .filaReg{display:grid;grid-template-columns:118px 1fr 1fr 72px;gap:8px;padding:6px 8px;border-bottom:1px solid #ffffff18;font-size:12.5px}
+ #adminRegistro .paginas{display:flex;justify-content:center;gap:10px;align-items:center;margin-top:6px}
+ #adminFondo{position:fixed;inset:0;background:#0006;z-index:29;pointer-events:none}
+ #adminFondo[hidden]{display:none}
+ @media(max-width:710px){
+  #menuAdmin{width:96vw;height:92dvh}
+  #menuAdmin .adminMenu{width:118px;padding:8px 6px}
+  #menuAdmin .adminMenu button{font-size:11px;min-height:36px;padding:6px}
+  #adminRegistro .filaReg{grid-template-columns:1fr 1fr;font-size:11px}
+ }
+
  `
+
  document.head.appendChild(estilo)
 
  let dueno=false,abierto=false,timer=null,timerAnuncio=null,incierto=null
@@ -94,7 +123,79 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
  const estado=el('div','estado');estado.setAttribute('role','status');estado.setAttribute('aria-live','polite')
  const empresa=el('div','bloque')
  const bansBox=el('div','bloque')
- caja.append(cab,fila,monto,lista,empresa,bansBox,form,estado);hud.appendChild(caja)
+ caja.append(cab);hud.appendChild(caja)
+ const fondo=el('div');fondo.id='adminFondo';fondo.hidden=true;document.body.appendChild(fondo)
+ const cuerpo=el('div','adminCuerpo'),contenido=el('div','adminContenido'),menu=el('nav','adminMenu')
+ menu.setAttribute('aria-label',T.titulo)
+ const paneles={}
+ const nombres={jugadores:'Игроки',lideres:'Руководители',bloqueos:'Блокировки',anuncios:'Объявления',ajustes:'Настройки'}
+ const iconos={jugadores:'☺',lideres:'▣',bloqueos:'⊘',anuncios:'◁',ajustes:'⚙'}
+ for(const id of Object.keys(nombres)){
+  const panel=el('div','adminPanel');panel.dataset.seccion=id
+  paneles[id]=panel;contenido.append(panel)
+  const b=el('button','',iconos[id]+' '+nombres[id]);b.type='button';b.dataset.seccion=id
+  b.onclick=()=>mostrarSeccion(id)
+  menu.append(b)
+ }
+ cuerpo.append(contenido,menu)
+ caja.append(cuerpo,estado)
+ paneles.jugadores.append(fila,monto,lista)
+ paneles.lideres.append(empresa)
+ paneles.bloqueos.append(bansBox)
+ paneles.anuncios.append(form)
+ const registro=el('div');registro.id='adminRegistro'
+ paneles.ajustes.append(registro)
+ let seccion='jugadores',paginaRegistro=1
+ const hosts=new Map()
+ function mostrarSeccion(id){
+  if(!paneles[id])return
+  seccion=id
+  for(const [k,panel] of Object.entries(paneles))panel.classList.toggle('activa',k===id)
+  for(const b of menu.children)b.classList.toggle('activa',b.dataset.seccion===id)
+  const propia=seccionAdmin(id)
+  if(propia){
+   let host=hosts.get(id)
+   if(!host){
+    host=el('div','adminHost');hosts.set(id,host)
+    paneles[id].replaceChildren(host)
+    propia.montar(host,apiSeccion)
+   }
+   propia.mostrar?.(apiSeccion)
+  }else if(id==='ajustes')pedir({op:'registro',pagina:paginaRegistro})
+ }
+ function pintarRegistro(m){
+  if(!Array.isArray(m.registro)||seccionAdmin('ajustes'))return
+  registro.replaceChildren(el('b','','Журнал действий'))
+  if(!m.registro.length)registro.append(el('small','','Записей пока нет'))
+  for(const f of m.registro){
+   const filaR=el('div','filaReg')
+   const cuando=new Date(f.t||0)
+   const hora=Number.isFinite(cuando.getTime())?cuando.toLocaleString('ru-RU',{hour12:false}):''
+   filaR.append(el('span','',hora),el('span','',String(f.admin||'')+' · '+String(f.accion||'')),el('span','',String(f.objetivo||'')),el('span','',f.ok?'успех':'ошибка'+(f.codigo?' '+f.codigo:'')))
+   if(Number.isSafeInteger(f.monto))filaR.append(el('span','',dinero(f.monto)))
+   registro.append(filaR)
+  }
+  const pag=el('div','paginas')
+  const atras=el('button','','‹ Назад'),adelante=el('button','','Вперёд ›')
+  atras.type=adelante.type='button'
+  paginaRegistro=m.pagina||1
+  atras.disabled=paginaRegistro<=1
+  adelante.disabled=paginaRegistro>=(m.paginas||1)
+  atras.onclick=()=>pedir({op:'registro',pagina:paginaRegistro-1})
+  adelante.onclick=()=>pedir({op:'registro',pagina:paginaRegistro+1})
+  pag.append(atras,el('span','','Страница '+paginaRegistro+' из '+(m.paginas||1)),adelante)
+  registro.append(pag)
+ }
+ const apiSeccion={
+  pedir:datos=>pedir(datos),
+  el,
+  texto:(n,v)=>{n.textContent=String(v??'')},
+  estado:t=>{estado.textContent=String(t??'')},
+  confirmar:t=>Promise.resolve(confirm(String(t??''))),
+  idioma
+ }
+ alRegistrarSeccion(id=>{if(abierto&&id===seccion)mostrarSeccion(id)})
+ mostrarSeccion('jugadores')
  const aviso=el('div');aviso.id='expulsadoAdmin';aviso.hidden=true;aviso.setAttribute('role','alertdialog')
  const avisoTexto=el('div');aviso.append(avisoTexto);document.body.appendChild(aviso)
  for(const ev of ['pointerdown','click','keydown'])aviso.addEventListener(ev,e=>e.stopPropagation())
@@ -130,10 +231,11 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
   }
   liberar?.()
   try{if(document.pointerLockElement)document.exitPointerLock()}catch{}
-  abierto=true;caja.hidden=false;estado.textContent=''
+  abierto=true;caja.hidden=false;fondo.hidden=false;estado.textContent=''
+  mostrarSeccion(seccion)
   pedir({op:'estado'})
  }
- function cerrar(){abierto=false;caja.hidden=true;if(caja.contains(document.activeElement))document.activeElement.blur()}
+ function cerrar(){abierto=false;caja.hidden=true;fondo.hidden=true;if(caja.contains(document.activeElement))document.activeElement.blur()}
  function fijarDueno(v){
   dueno=!!v;btn.hidden=!dueno
   if(!dueno){cerrar();lista.replaceChildren()}
@@ -229,6 +331,8 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
    if(Array.isArray(m.jugadores))pintar(m.jugadores)
    if(m.autoczon)pintarEmpresa(m.autoczon)
    if(Array.isArray(m.bans))pintarBans(m.bans)
+   if(Array.isArray(m.registro))pintarRegistro(m)
+   for(const sec of ['lideres','bloqueos','jugadores','anuncios','ajustes']){const propia=seccionAdmin(sec);if(propia?.mensaje?.(m,apiSeccion))break}
    if(!m.ok){
     estado.textContent=textoError(m.codigo||'error')
     if(!abierto)say?.(estado.textContent)
