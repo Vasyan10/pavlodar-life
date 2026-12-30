@@ -156,7 +156,7 @@ export function guardarPartida(clave,valor,almacen=almacenDefecto()){
  if(controlEscritura&&!controlEscritura())return {ok:false,codigo:'otra_pestana'}
  const base=PREFIJO_CUENTA+cuentaActivaId
  const actual=leerAtomico(base,almacen)||{version:1,claves:{}}
- const siguiente={version:1,claves:{...(actual.claves||{}),[clave]:str}}
+ const siguiente={...actual,version:1,claves:{...(actual.claves||{}),[clave]:str}}
  const r=escribirAtomico(base,siguiente,almacen,controlEscritura)
  if(!r.ok&&r.codigo!=='otra_pestana')notificarErrorAlmacen(r.codigo)
  return r
@@ -168,7 +168,8 @@ const claveInicio=(tipo,id)=>'pavlodar.inicio.'+tipo+'.v1.'+encodeURIComponent(i
 export function leerInicioCuenta(tipo,conPermiso=false,almacen=almacenDefecto()){
  if(!TIPOS_INICIO.includes(tipo)||congelado||modo!=='cuenta'||!cuentaActivaId||!almacen)return {bloqueado:true,valor:null,puede:false}
  try{
-  return {bloqueado:false,valor:almacen.getItem(claveInicio(tipo,cuentaActivaId)),puede:conPermiso?(!controlEscritura||controlEscritura()):true}
+  const valor=almacen.getItem(claveInicio(tipo,cuentaActivaId))
+  return {bloqueado:false,valor:tipo==='licencia'?resolverLicencia(valor,almacen):valor,puede:conPermiso?(!controlEscritura||controlEscritura()):true}
  }catch{return {bloqueado:true,valor:null,puede:false}}
 }
 export function guardarInicioCuenta(tipo,valor,almacen=almacenDefecto()){
@@ -181,6 +182,67 @@ export function guardarInicioCuenta(tipo,valor,almacen=almacenDefecto()){
   const codigo=clasificarErrorAlmacen(e)
   notificarErrorAlmacen(codigo)
   return {ok:false,codigo}
+ }
+}
+
+// La compra prepara una marca en la licencia y confirma el cobro y la entrega juntos
+// en una sola escritura de la cuenta. Si se interrumpe antes, la marca conserva la licencia anterior.
+function resolverLicencia(valor,almacen){
+ if(!valor||!valor.includes('compraPendiente'))return valor
+ let datos
+ try{datos=JSON.parse(valor)}catch{return valor}
+ const pendiente=datos?.compraPendiente
+ if(!pendiente)return valor
+ const reg=leerAtomico(PREFIJO_CUENTA+cuentaActivaId,almacen)
+ if(reg?.compraLicencia?.id===pendiente.id)return JSON.stringify(reg.compraLicencia.licencia)
+ return pendiente.anterior??null
+}
+
+export function guardarCompraLicenciaLocal({precio,arsenal,licencia},almacen=almacenDefecto()){
+ if(congelado||modo!=='cuenta'||!cuentaActivaId||!almacen)return {ok:false,codigo:'bloqueado'}
+ if(controlEscritura&&!controlEscritura())return {ok:false,codigo:'otra_pestana'}
+ const base=PREFIJO_CUENTA+cuentaActivaId,clave=claveInicio('licencia',cuentaActivaId)
+ try{
+  const anterior=resolverLicencia(almacen.getItem(clave),almacen)
+  if(anterior){
+   const e=JSON.parse(anterior)
+   if(e?.aprobada)return {ok:false,codigo:'ya_tiene'}
+  }
+  const actual=leerAtomico(base,almacen)
+  if(!actual)return {ok:false,codigo:'error'}
+  const claves={...(actual.claves||{})}
+  let guardado=claves.arsenal
+  if(guardado!=null)guardado=JSON.parse(guardado)
+  else{
+   let m=null
+   try{m=claves.misiones!=null?JSON.parse(claves.misiones):null}catch{}
+   guardado={plata:m?.plata||0}
+  }
+  const saldoMemoria=arsenal?.plata,saldoGuardado=guardado?.plata||0
+  if(!Number.isFinite(precio)||precio<=0)return {ok:false,codigo:'error'}
+  if(!Number.isFinite(saldoMemoria)||!Number.isFinite(saldoGuardado)||saldoMemoria<precio||saldoGuardado<precio)
+   return {ok:false,codigo:'sin_saldo'}
+  const saldo=Math.min(saldoMemoria,saldoGuardado)-precio
+  const id=Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'-'+Math.random().toString(36).slice(2)
+  const previo=anterior?JSON.parse(anterior):{}
+  almacen.setItem(clave,JSON.stringify({...previo,compraPendiente:{id,anterior}}))
+  claves.arsenal=JSON.stringify({...arsenal,plata:saldo})
+  const r=escribirAtomico(base,{...actual,version:1,claves,compraLicencia:{id,precio,licencia}},almacen,controlEscritura)
+  if(!r.ok){
+   // Si el indicador llegó a cambiar, la compra ya quedó confirmada.
+   const despues=leerAtomico(base,almacen)
+   if(despues?.compraLicencia?.id!==id){
+    if(r.codigo!=='otra_pestana')notificarErrorAlmacen(r.codigo)
+    return {ok:false,codigo:r.codigo}
+   }
+  }
+  // Si esta copia falla, la compra confirmada sigue leyéndose desde la cuenta.
+  try{
+   if(!controlEscritura||controlEscritura())almacen.setItem(clave,JSON.stringify(licencia))
+  }catch{}
+  return {ok:true,precio,saldo}
+ }catch(e){
+  return {ok:false,codigo:clasificarErrorAlmacen(e)}
  }
 }
 

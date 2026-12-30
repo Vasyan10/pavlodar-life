@@ -1,5 +1,18 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "No tienes suficiente dinero para comprar la licencia. Precio: {precio}. Tu saldo: {saldo}.":"Недостаточно денег для покупки прав. Цена: {precio}. У тебя: {saldo}.",
+ "Ya tienes licencia de conducir.":"У тебя уже есть водительские права.",
+ "Para comprar la licencia necesitas entrar en tu cuenta.":"Чтобы купить права, войди в свой аккаунт.",
+ "La compra está en proceso.":"Покупка выполняется.",
+ "No se pudo completar la compra de la licencia. Revisa tu saldo y tu licencia antes de volver a intentarlo.":"Не удалось завершить покупку прав. Проверь баланс и наличие прав, прежде чем пробовать снова.",
+ "Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}. Ruta marcada.":"Ты купил водительские права за {precio}. Теперь можно работать таксистом: {lugar}. Маршрут отмечен.",
+ "Compraste tu licencia de conducir por {precio}. Ya puedes trabajar de taxista: {lugar}.":"Ты купил водительские права за {precio}. Теперь можно работать таксистом: {lugar}.",
+ "El examen es gratuito. También puedes comprar una licencia igual sin examen por {precio}.":"Экзамен бесплатный. Такие же права можно купить без экзамена за {precio}.",
+ "Comprar licencia por {precio}":"Купить права за {precio}",
+ "Confirmar compra de licencia":"Подтверждение покупки прав",
+ "¿Pagar {precio} por tu licencia de conducir?":"Заплатить {precio} за водительские права?",
+ "Tu saldo: {saldo}. Después de la compra: {restante}.":"Твой баланс: {saldo}. После покупки: {restante}.",
+ "Confirmar y pagar":"Подтвердить и оплатить",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Экзамен на права",
  "Llegaste al АвтоЦОН. Habla con el examinador en la entrada para rendir el examen y obtener tu licencia de conducir.": "Ты в АвтоЦОНе. Поговори с экзаменатором у входа, чтобы сдать экзамен и получить водительские права.",
  "Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.": "Для работы водителем нужны водительские права. Сдайте экзамен здесь: {lugar}. Маршрут отмечен на карте.",
