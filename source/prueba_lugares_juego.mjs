@@ -14,7 +14,9 @@ const leer=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8')
 // Lugares iniciales y estaciones de bicicletas; los primeros leen sus coordenadas de la fuente única.
 assert.deepEqual(L.listarLugares().map(l=>l.id).sort(),['autoczon','bicisAutoczon','bicisInicio','centroTrabajo','gruzchik-batyr','gruzchik-city-centre','gruzchik-greenwich','gruzchik-novy-tsum','gruzchik-tsum','gruzchik-tulpar'])
 const centro=L.lugarJuego('centroTrabajo'),avto=L.lugarJuego('autoczon')
-assert.deepEqual([centro.x,centro.z],[C.x,C.z])
+const {LICENCIAS_TRABAJO}=await import('../dist/licenciasTrabajoConfig.js')
+const marcaCentro=LICENCIAS_TRABAJO.taxi.oficina?.entrada??C
+assert.deepEqual([centro.x,centro.z],[marcaCentro.x,marcaCentro.z])
 assert.deepEqual([avto.x,avto.z],[E.x,E.z])
 assert.equal(L.etiquetaLugar('autoczon'),'АвтоЦОН, ул. Космонавтов, 2')
 assert.equal(L.etiquetaLugar('centroTrabajo'),[C.nombre,C.direccion??C.calle].map(v=>tr(v)).join(', '))
@@ -40,7 +42,7 @@ try{
   assert.ok(ids(q).includes('centroTrabajo'),q)
  const d=L.destinoLugar(centro)
  assert.equal(d,antes)
- assert.deepEqual(d.slice(0,4),['Таксопарк Region','ул. Естая, 150/1',42515,39741])
+ assert.deepEqual(d.slice(0,4),['Таксопарк Region','ул. Естая, 150/1',marcaCentro.x,marcaCentro.z])
 }finally{
  for(const k of Object.keys(C))if(!(k in original))delete C[k]
  Object.assign(C,original)
@@ -81,7 +83,7 @@ const m=new Function(...nombres,codigo)(...nombres.map(k=>ctx[k]))
 
 assert.equal(L.marcarLugar('centroTrabajo'),true)
 assert.equal(m.marca,L.destinoLugar(centro))
-assert.deepEqual([m.marca[2],m.marca[3]],[C.x,C.z])
+assert.deepEqual([m.marca[2],m.marca[3]],[marcaCentro.x,marcaCentro.z])
 
 const trabajo=['Trabajo','',40200,39100]
 m.fijar(trabajo);ocupado=true

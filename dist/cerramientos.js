@@ -139,7 +139,7 @@ export async function prepararCelda(id){
  return prepararCerca()
 }
 let creando
-function prepararCerca(){
+export function prepararCerca(){
  if(typeof document==='undefined')return
  return creando??=import('./render.js').then(r=>{
   if(r.mats.cerca||!r.addMat)return
@@ -449,7 +449,7 @@ export function solidosPorteria(p){
  return r
 }
 const casetaEn=p=>p.caseta*(p.ancho/2+(p.pilares||0)+1.75)
-function* porteria(b,p,n){
+export function* porteria(b,p,n){
  const {a,XZ}=marco(p),m=p.ancho/2
  // Plano vertical entre dos puntos del marco. Dibuja barrotes o lámina.
  const caja=(mat,c,s,d,y0,y1,w,f,g=0)=>{const [x,z]=XZ(s,d);b.box(mat,c,x,(y0+y1)/2,z,w,y1-y0,f,a+g)}

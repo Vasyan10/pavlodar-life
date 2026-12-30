@@ -144,7 +144,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  abrir.onclick=alternarPanel
  // Tab abre y cierra la lista de jugadores en línea. No se toca mientras se escribe, con un menú abierto
  // o cuando el foco está en un control: ahí Tab sigue moviendo el foco como siempre.
- const MENUS_ABIERTOS='#barrio:not([hidden]),#help:not([hidden]),#tienda:not([hidden]),#ropa:not([hidden]),#ropero:not([hidden]),#taller:not([hidden]),#casa:not([hidden]),#charla:not([hidden]),#creditos:not([hidden]),#tecladoMando:not([hidden]),#finPartida:not([hidden]),#otraPestana,#cuentaCaja'
+ const MENUS_ABIERTOS='#barrio:not([hidden]),#help:not([hidden]),#tienda:not([hidden]),#ropa:not([hidden]),#ropero:not([hidden]),#taller:not([hidden]),#casa:not([hidden]),#charla:not([hidden]),#creditos:not([hidden]),#tecladoMando:not([hidden]),#finPartida:not([hidden]),#otraPestana,#cuentaCaja,#menuAdmin:not([hidden])'
  addEventListener('keydown',e=>{
   if(e.key!=='Tab'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return
   const el=document.activeElement
@@ -358,13 +358,15 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   setTimeout(()=>li.classList.add('viejo'),12000)
   setTimeout(()=>li.remove(),13200)
  }
- let manejadorComando=null,manejadorDueno=null
+ let manejadorComando=null,manejadorDueno=null,manejadorAdmin=null
+ const duenosExtra=new Set()
  const oyentesConectar=new Set(),oyentesDesconectar=new Set(),oyentesMensaje=new Set()
  const pasajeros=crearPasajerosOnline({p,piso,blocked,say,hud,enviar,obtenerOtros:()=>otros,obtenerYo:()=>yo,obtenerVehiculoPropio:()=>vehiculo(p.seat),alCambiarEstado:alPasajero})
  const autosPropios=crearAutosPropios({p,piso,blocked,say,hud,enviar,obtenerOtros:()=>otros,obtenerYo:()=>yo,crearMovil:ve=>montar(ve),obtenerAutoLocal,ubicarAuto,alConducirAjeno,alSoltarAjeno,alCambiarPasajero:alPasajero,tieneLicencia,registrarFuenteDejados:registrarFuenteAutosDejados})
  function mandar(texto){
   texto=texto.trim().slice(0,120)
   if(!texto)return
+  if(/^\/admin(?:\s|$)/i.test(texto)){manejadorAdmin?.(texto);return}
   if(/^\/(?:car|owner)(?:\s|$)/i.test(texto)){manejadorComando?.(texto);return}
   if(!yo)return
   enviar({t:'chat',texto})
@@ -665,7 +667,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     tr('Entraste a la sala {sala} · invita a tus amigos',{sala}))
    pintar();acercarse();return
   }
-  if(m.t==='dueno'){if(m.ok)ultimaFicha='';manejadorDueno?.(m);if(m.ok&&yo)enviarFicha();return}
+  if(m.t==='dueno'){if(m.ok)ultimaFicha='';manejadorDueno?.(m);duenosExtra.forEach(fn=>fn(m));if(m.ok&&yo)enviarFicha();return}
   if(m.t==='vj'){pasajeros.recibir(m);return}
   if(m.t==='ap'){autosPropios.recibir(m);return}
   for(const fn of oyentesMensaje)if(fn(m)===true)return
@@ -957,6 +959,9 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   alDueno(fn){manejadorDueno=fn},
   alConectar(fn){if(typeof fn==='function'){oyentesConectar.add(fn);if(yo)fn()}return ()=>oyentesConectar.delete(fn)},
   alComando(fn){manejadorComando=fn},
+  alAdmin(fn,dueno){manejadorAdmin=fn;if(dueno)duenosExtra.add(dueno)},
+  reenviarPosicion(){if(!yo)return;ultimaPose='';enviarPosicion(true)},
+  bajarParaViaje(){pasajeros.bajar(true);autosPropios.bajar(true)},
   actualizar(dt,propio){
    reloj+=dt;estado=propio
    if(!autoHecho&&esPavlodar&&autoPermitido)autoConectar()
@@ -1010,7 +1015,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     a.pie=a.s?m.n:alturaRemota(a.pie,m.n,apoyo,m.sa,k)
     const volando=a.s&&o.ve==='a'
     const pie=volando?suelo+(m.h||0):a.s?suelo:suelo-a.n+a.pie
-    o.g.visible=o.lejos<LEJOS*(volando?4:1)
+    const otroInt=!a.s&&a.n>6,miInt=!p.seat&&piso.offset>6,mismoPlano=volando||(otroInt===miInt&&(!miInt||Math.abs(a.n-piso.offset)<4));o.g.visible=mismoPlano&&o.lejos<LEJOS*(volando?4:1)
     o.g.position.set(a.x,pie,a.z)
     const movil=vehiculoDe(o)
     if(movil){movil.visible=o.lejos<530;movil.obj.visible=movil.visible;if(movil.visible)movil.mover(a.x,a.z,a.a,a.n)}

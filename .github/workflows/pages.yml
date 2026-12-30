@@ -43,12 +43,15 @@ jobs:
           node source/prueba_pestanas.mjs
           node source/prueba_servidor_online.mjs
           node source/prueba_servidor_billetera.mjs
+          node source/prueba_avtoczon_jefe.mjs
           node source/prueba_pasajeros_online.mjs
+          node source/prueba_taxi_npc_saltar.mjs
           node source/prueba_autos_propios.mjs
           node source/prueba_concesionario.mjs
           node source/prueba_voz_teclas.mjs
           node source/prueba_tecla_f.mjs
           node source/prueba_centro_trabajo.mjs
+          node source/prueba_kabinety.mjs
           node source/prueba_inicio.mjs
           node source/prueba_sin_encargos_bogotown.mjs
           node source/prueba_lugares_juego.mjs
@@ -67,7 +70,10 @@ jobs:
           node source/prueba_taxi_propio.mjs
           node source/prueba_stavki_taxi_courier.mjs
           node source/prueba_carga_urbana.mjs
+          node source/prueba_dalnoboi.mjs
           node source/prueba_umbrales_trabajo.mjs
+          node source/prueba_licencias_trabajo.mjs
+          node source/prueba_admin.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:
     needs: verify

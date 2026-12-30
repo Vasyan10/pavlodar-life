@@ -23,6 +23,7 @@ function normalizarEstado(raw){
   reintentoHasta:Number.isFinite(+raw.reintentoHasta)?Math.max(0,+raw.reintentoHasta):0,
   fecha:typeof raw.fecha==='string'?raw.fecha:null,
   aciertosTeoria:Number.isFinite(+raw.aciertosTeoria)?Math.max(0,Math.floor(+raw.aciertosTeoria)):0,
+ ...(Number.isSafeInteger(raw.revocada)&&raw.revocada>0?{revocada:raw.revocada}:{}),
  }
 }
 

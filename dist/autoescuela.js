@@ -19,7 +19,7 @@ function esc(s){
 export function autoescuela({
  T,scene,p,altura,say,hud,gente,liberar,detenerControles,parqueo,ubicarAuto,
  subirAuto,soltarAuto,prepararLugar,puntoMini,ocupado=()=>false,buscado=()=>0,
- activo=true,requerida=false,alLicenciaExamen=null,
+ activo=true,requerida=false,alLicenciaExamen=null,trabajo=null,oficina=null,esAdentro=null,salirKabinet=null,
 }){
  if(!activo){
   return {
@@ -100,13 +100,16 @@ export function autoescuela({
  marca.add(columna,aro);marca.visible=false
  scene.add(marca)
 
+ const puntoEx=oficina||ENTRADA_AUTOCZON
  const examinador=gente.crear({
   nombre:'Экзаменатор',
   modelo:0,
   persona:'oficina05',
-  x:ENTRADA_AUTOCZON.x,
-  z:ENTRADA_AUTOCZON.z,
-  a:1.5708,
+  x:puntoEx.x,
+  z:puntoEx.z,
+  a:puntoEx.heading??1.5708,
+  piso:puntoEx.height??0,
+  activo:esAdentro??undefined,
   color:0x35c9bc,
   etiqueta:tr('АвтоЦОН · Examen de conducir'),
   alHablar(){abrir(this)}
@@ -138,6 +141,8 @@ export function autoescuela({
   detenerControles?.();liberar?.()
   fondo.hidden=false
   gente.abrir(panel)
+  const trb=typeof trabajo==='function'?trabajo():trabajo
+  trb?.pedirEstado?.()
   pintar()
  }
 
@@ -150,6 +155,7 @@ export function autoescuela({
  function iniciarTeoria(){
   const est=leerEstadoLicencia()
   if(esperaRestante(est)>0){pintar();return}
+  salirKabinet?.()
   sesion={
    preguntas:prepararTeoria(PREGUNTAS_PDD,CONFIG_EXAMEN),
    indice:0,aciertos:0,respondida:false,elegida:-1,confirmarAbandono:false,
@@ -299,7 +305,7 @@ export function autoescuela({
      +'<p class="sub">'+esc(tr('Teoría: {n} preguntas de ПДД (mínimo {min} correctas). Luego práctica en el autódromo. Si fallas, podrás reintentar en 5 minutos.',{n:CONFIG_EXAMEN.preguntas,min:CONFIG_EXAMEN.aprobar}))+'</p>'
     acciones='<button class="primario" data-teoria="1">'+esc(tr('Comenzar teoría'))+'</button><button class="secundario" data-cerrar="1">'+esc(tr('Cerrar'))+'</button>'
    }
-   caja.innerHTML='<header><div><h3>'+esc(tr('АвтоЦОН'))+'</h3><p class="sub">'+esc(tr(ENTRADA_AUTOCZON.direccion))+'</p></div><button class="secundario" data-cerrar="1">×</button></header>'+cuerpo+'<div class="acciones">'+acciones+'</div>'
+   caja.innerHTML='<header><div><h3>'+esc(tr('АвтоЦОН'))+'</h3><p class="sub">'+esc(tr(ENTRADA_AUTOCZON.direccion))+'</p></div><button class="secundario" data-cerrar="1">×</button></header>'+cuerpo+'<div class="acciones">'+acciones+'</div>'+((typeof trabajo==='function'?trabajo():trabajo)?.renderizarHtml?.()||'')
   }else if(vista==='teoria'&&sesion){
    const q=sesion.preguntas[sesion.indice]
    const ops=q.options.map((texto,i)=>{
@@ -334,6 +340,8 @@ export function autoescuela({
     +'<div class="aviso '+(ok?'ok':'mal')+'">'+esc(msg)+'</div>'
     +'<div class="acciones">'+(ok?'<button class="primario" data-practica="1">'+esc(tr('Comenzar práctica'))+'</button>':'')+'<button class="secundario" data-cerrar="1">'+esc(tr('Cerrar'))+'</button></div>'
   }
+  const trbEvt=typeof trabajo==='function'?trabajo():trabajo
+  trbEvt?.conectarEventos?.(caja)
   for(const b of caja.querySelectorAll('[data-cerrar]'))b.onclick=cerrar
   for(const b of caja.querySelectorAll('[data-teoria]'))b.onclick=iniciarTeoria
   for(const b of caja.querySelectorAll('[data-practica]'))b.onclick=iniciarPractica
@@ -363,11 +371,11 @@ export function autoescuela({
  },true)
 
  const api={
-  get ocupado(){return abierto},
+  get ocupado(){return abierto||!!(typeof trabajo==='function'?trabajo():trabajo)?.ocupado},
   get activa(){return !!practica},
   get sucio(){return !!practica},
   tieneLicencia:()=>tieneLicencia({requerida}),
-  abrir,cerrar,iniciarTeoria,iniciarPractica,
+  abrir,cerrar,iniciarTeoria,iniciarPractica,refrescar(){if(abierto)pintar()},
   choque(impacto,now=performance.now()){
    if(!practica||p.seat!==practica.auto||impacto<3.0)return
    if(now-practica.ultimoChoque<2500)return

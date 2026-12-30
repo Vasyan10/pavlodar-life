@@ -1,3 +1,5 @@
+import * as licenciasPrueba from './licencias_trabajo_prueba.mjs'
+licenciasPrueba.concederLicenciasPrueba()
 // Новые ставки такси и курьера из ceny.json и аренда служебной машины 10%.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -24,6 +26,7 @@ Math.random=()=>{semilla=(Math.imul(semilla,1664525)+1013904223)>>>0;return semi
 let disco=null
 const pagos=[],liberados=[]
 const deps={
+ ...licenciasPrueba,
  cierre:{dentro:null},puntoMini(){},leerPartida:()=>disco,guardarPartida:(k,v)=>{disco=v},
  arsenal:{sumar(n){pagos.push(n);this.plata+=n},plata:0},pesos:n=>n+' ₸',
  calleCercana:()=>[-3,'',0],bloqueo:()=>false,SIN_CALLE:'—',interiorMapa:()=>true,

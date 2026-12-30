@@ -13,6 +13,8 @@
 //   hola {v,id,cupo,jugadores} · l {j:[[id,...d],...]} · forwarded messages with de:<senderId> · sale {de}
 //   voz {de,on} · vs {de,d} (sólo al destinatario) · dueno {ok,token?,revalidado?,motivo?} (sólo al remitente)
 import {Economia} from './economia.js'
+import {Empresas} from './empresas.js'
+import {Admin} from './admin.js'
 import {capacidadVehiculo} from './asientos.js'
 import {crearAutosPropios,limpiarAp,limpiarAs} from './autosPropios.js'
 export {capacidadVehiculo}
@@ -133,7 +135,9 @@ export class Mesa{
   this.apodoDueno=normalizarApodo(opciones?.apodoDueno||APODO_DUENO)
   this.intentosDueno={fallos:0,hasta:0}
   this.economia=new Economia({almacen:opciones?.almacen,ahora:this.ahora})
+  this.empresas=new Empresas({economia:this.economia,almacen:opciones?.almacen,ahora:this.ahora})
   this._pendiente=Promise.resolve()
+  this.admin=new Admin(this)
   this.autos=crearAutosPropios(this,{esVehiculoDueno,CUPO})
  }
  encolarAsync(fn){
@@ -150,7 +154,7 @@ export class Mesa{
    const att=ws.deserializeAttachment()||{}
    const {id,nombre='',f=null,secreto=null,expulsado=false,dueno=false,vj=null,ap=null,as=null,cuentaAuth=false,apodoNorm=''}=att
    const vjLimpio=Array.isArray(vj)&&typeof vj[0]==='string'&&Number.isInteger(vj[1])&&vj[1]>=1?[vj[0],vj[1]]:null
-   this.gente.set(ws,j={ws,id,nombre,d:null,f,secreto,expulsado,dueno:!!dueno,vj:vjLimpio,ap:limpiarAp(ap),as:limpiarAs(as),cuentaAuth:!!cuentaAuth,apodoNorm,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!att.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
+   this.gente.set(ws,j={ws,id,nombre,d:Array.isArray(att.pos)&&att.pos.length===5&&att.pos.every(Number.isFinite)?[att.pos[0],att.pos[1],att.pos[2],0,att.pos[4]]:null,f,secreto,expulsado,dueno:!!dueno,vj:vjLimpio,ap:limpiarAp(ap),as:limpiarAs(as),cuentaAuth:!!cuentaAuth,apodoNorm,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!att.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
   }
   return j
  }
@@ -173,7 +177,7 @@ export class Mesa{
  }
  mandar(j,texto){if(j.expulsado)return;try{j.ws.send(texto)}catch{}}
  guardar(j){
-  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.dueno?{dueno:true}:{}),...(j.vj?{vj:j.vj}:{}),...(j.ap?{ap:j.ap}:{}),...(j.as?{as:j.as}:{}),...(j.cuentaAuth?{cuentaAuth:true,apodoNorm:j.apodoNorm}:{}),...(j.expulsado?{expulsado:true}:{})})
+  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,...(j.d?{pos:[j.d[0],j.d[1],j.d[2],0,j.d[4]]}:{}),f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.dueno?{dueno:true}:{}),...(j.vj?{vj:j.vj}:{}),...(j.ap?{ap:j.ap}:{}),...(j.as?{as:j.as}:{}),...(j.cuentaAuth?{cuentaAuth:true,apodoNorm:j.apodoNorm}:{}),...(j.expulsado?{expulsado:true}:{})})
  }
  pasajerosDe(driverId,todos){
   const lista=[]
@@ -305,7 +309,10 @@ export class Mesa{
    if(!j.nombre||!Array.isArray(m.d)||m.d.length!==DATOS||!m.d.every(Number.isFinite))return true
    // La primera posición y la de parada llegan a todos: quien está lejos y quieto no vuelve a enviar.
    if(!j.d)j.aTodos=true
-   j.d=m.d;j.nuevo=true;this.autos.alMover(j,todos)
+   const primera=!j.d;j.d=m.d;j.nuevo=true;this.autos.alMover(j,todos)
+   if(primera||m.q===1||this.ahora()-(j.posGuardada||0)>=5000){j.posGuardada=this.ahora();this.guardar(j)}
+   this.admin.alMover(j,todos)
+   this.empresas.actualizarPosicion(j,todos,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
    const t=this.ahora()
    // Flush on the 5 Hz cadence, or immediately on a stop confirmation (q:1) rate-limited per player
    // so the final resting position is never stranded when everyone stops moving.
@@ -336,6 +343,7 @@ export class Mesa{
      const restoEv=todos.filter(x=>x!==w)
      this.sacarPasajeros(o.id,'conductor_salio',restoEv)
      this.autos.alSalir(o,restoEv)
+     this.empresas.alSalir(o,restoEv,(d,txt)=>this.mandar(d,txt),w2=>this.recordar(w2))
      o.vj=null;o.ap=null;o.as=null;o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
      this.guardar(o);this.gente.delete(w)
      if(o.nombre)this.avisar(o,JSON.stringify({t:'sale',de:o.id}),todos.filter(x=>x!==w&&x!==ws))
@@ -352,7 +360,9 @@ export class Mesa{
   }
   if(!j.nombre)return true
   if(m.t==='dueno'){this.encolarDueno(j,m);return true}
+  if(m.t==='admin')return this.admin.recibir(j,m,todos)
   if(this.economia.esMensaje(m.t)){this.encolarAsync(async()=>{await this.economia.manejar(j,m,(d,txt)=>this.mandar(d,txt));if(!j.expulsado)this.guardar(j)});return true}
+  if(this.empresas.esMensaje(m.t)){this.encolarAsync(()=>this.empresas.manejar(j,m,todos,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w)));return true}
   if(m.t==='voz')return this.voz(j,m,todos)
   if(m.t==='vs')return this.senal(j,m,todos)
   if(m.t==='vj')return this.viaje(j,m,todos)
@@ -370,7 +380,7 @@ export class Mesa{
    this.avisar(j,JSON.stringify({t:'f',de:j.id,...j.f}),todos)
    return true
   }
-  if(m.t==='chat'&&typeof m.texto==='string'&&/^\/owner\b/i.test(m.texto.trim()))return true
+  if(m.t==='chat'&&typeof m.texto==='string'&&/^\/(?:owner|admin)\b/i.test(m.texto.trim()))return true
   if(!REENVIAR.has(m.t)||PVP.has(m.t))return true
   if(LENTAS.has(m.t)){if(j.pocas<1)return true;j.pocas--}
   m.de=j.id
@@ -454,6 +464,7 @@ export class Mesa{
   if(j.nombre){this.sacarPasajeros(j.id,'conductor_salio',resto);this.autos.alSalir(j,resto)}
   j.vj=null;j.ap=null;j.as=null
   this.gente.delete(ws)
+  this.empresas.alSalir(j,resto,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
   if(j.nombre)this.avisar(j,JSON.stringify({t:'sale',de:j.id}),resto)
   j.voz=false
  }
