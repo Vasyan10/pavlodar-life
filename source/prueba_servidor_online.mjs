@@ -234,6 +234,21 @@ assert.equal(resultado,false,'Debe cerrar conexión que inunda el servidor')
  assert.equal(b.enviados.some(m=>m.t==='tiro'),true,'tiro sólo dibuja el rastro')
 }
 
+// Un jugador lejano recibe la primera posición y la de parada sin esperar.
+{
+ let reloj=10000
+ const sala=new Mesa(()=>reloj,null)
+ const a=crearWs(),b=crearWs(),todos=[a]
+ const pos=(x,q)=>JSON.stringify({t:'p',d:[x,40000,0,0,0,0,0,0,0,0,0],...(q?{q:1}:{})})
+ sala.sumar(a,todos);sala.recibir(a,JSON.stringify({t:'entrar',nombre:'Uno'}),todos);sala.recibir(a,pos(40000),todos)
+ todos.push(b);sala.sumar(b,todos);sala.recibir(b,JSON.stringify({t:'entrar',nombre:'Dos'}),todos)
+ const ve=x=>a.enviados.some(m=>m.t==='l'&&m.j.some(f=>f[1]===x))
+ reloj+=300;sala.recibir(b,pos(40700),todos)
+ assert.ok(ve(40700),'primera posición de un jugador lejano')
+ reloj+=300;sala.recibir(b,pos(40710,true),todos)
+ assert.ok(ve(40710),'posición de parada de un jugador lejano')
+}
+
 assert.equal(SALA_PAVLODAR,'pavlodar')
 
 // Cliente: en Pavlodar no se envían ni se aceptan golpe, baja, puno ni partida, y no hay botón ni contador de bajas.

@@ -65,11 +65,14 @@ export class Mesa{
   if(!m||typeof m!=='object')return true
   if(m.t==='p'){
    if(!j.nombre||!Array.isArray(m.d)||m.d.length!==DATOS||!m.d.every(Number.isFinite))return true
+   // La primera posición y la de parada llegan a todos: quien está lejos y quieto no vuelve a enviar.
+   if(!j.d)j.aTodos=true
    j.d=m.d;j.nuevo=true
    const t=this.ahora()
    // Flush on the 5 Hz cadence, or immediately on a stop confirmation (q:1) rate-limited per player
    // so the final resting position is never stranded when everyone stops moving.
    const parada=m.q===1&&t-j.ultimoQ>=CADA
+   if(parada)j.aTodos=true
    if(t-this.ultimo>=CADA||parada){
     if(parada)j.ultimoQ=t
     this.repartir(todos)
@@ -119,10 +122,10 @@ export class Mesa{
   const lejos=this.vuelta%LEJOS===0
   for(const w of todos){
    const o=this.recordar(w),partes=[]
-   for(const [j,texto] of movidos)if(j!==o&&(lejos||j.nuevo&&this.cerca(j,o,CERCA_MAPA)))partes.push(texto)
+   for(const [j,texto] of movidos)if(j!==o&&(lejos||j.aTodos||j.nuevo&&this.cerca(j,o,CERCA_MAPA)))partes.push(texto)
    if(partes.length)this.mandar(o,'{"t":"l","j":['+partes.join(',')+']}')
   }
-  for(const [j] of movidos){j.nuevo=false;if(lejos)j.debe=false}
+  for(const [j] of movidos){j.nuevo=false;if(lejos||j.aTodos)j.debe=false;j.aTodos=false}
  }
  // When full, evict a socket that never joined within 15s or has been silent for 2 minutes.
  mudo(todos){
