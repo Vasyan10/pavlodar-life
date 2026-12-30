@@ -665,7 +665,7 @@ let centro=null,escuela=null
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa||!!escuela?.activa,buscado:()=>ley.estrellas,
  soloCentro:esPavlodar?SOLO_CENTRO:null,repartoBici:inicioActivo,tieneLicencia:()=>escuela?escuela.tieneLicencia():true,alTerminar:()=>centro?.liberarAuto()})
 escuela=autoescuela({T,scene,p,altura,say,hud:$('#hud'),gente,liberar:()=>raton?.soltar(),detenerControles:stop,parqueo,ubicarAuto,puntoMini,
- ocupado:()=>mision.activa||camello.activo,buscado:()=>ley.estrellas,activo:esPavlodar,requerida:inicioActivo,alLicenciaExamen:()=>cuentaRemota?.notificarExamen?.(),trabajo:()=>trabajoAutoczon,
+ ocupado:()=>mision.activa||camello.activo,buscado:()=>ley.estrellas,activo:esPavlodar,requerida:inicioActivo,alLicenciaExamen:()=>cuentaRemota?.notificarExamen?.(),trabajo:()=>trabajoAutoczon,oficina:esPavlodar?lugarAutoescuela.oficina:null,esAdentro:()=>typeof kabinety!=='undefined'&&kabinety.esAdentro('avtoczon'),salirKabinet:()=>{if(typeof kabinety!=='undefined')kabinety?.salir()},
  prepararLugar:(x,z)=>Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)]),
  subirAuto:q=>{
   if(typeof kabinety!=="undefined")kabinety?.salir()

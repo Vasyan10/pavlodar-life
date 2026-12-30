@@ -20,6 +20,7 @@ import {esPavlodar} from './pavlodarMundo.js'
 import {dibujarSpawn} from './pavlodarSpawn.js'
 import {centroComercialPavlodar} from './comerciosPavlodar.js'
 import {centroPropio,dibujarCentro,dibujarCentroLejos} from './centrosPavlodar.js'
+import {dibujarAvtoczon} from './avtoczonFachada.js'
 import {cvetDoma,tipDoma,raskroyFasad,variantDoma,detalDoma9} from './casasPavlodar.js'
 
 // Cobertura del píxel por una línea aislada o por franjas que se repiten.
@@ -986,6 +987,7 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
   const [id,pisos,perfil,ring,frentes]=predio
    if(ring.length<3)continue
    if(esPavlodar&&dibujarSpawn(b,id,ring,nivel))continue
+   if(esPavlodar&&dibujarAvtoczon(b,id,ring,nivel))continue
    if(esPavlodar&&centroPropio(id)){
      if(nivel<2){if(dibujarCentroLejos(b,id,ring,nivel))continue}
      // Вблизи модель строится здесь, даже если locales.js ещё не загружен.
