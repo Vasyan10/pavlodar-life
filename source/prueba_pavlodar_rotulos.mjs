@@ -30,7 +30,7 @@ function entorno(pavlodar=true){
  }}
  class CanvasTexture{constructor(c){this.image=c;this.repeat={set(){}};this.offset={y:0}}}
  class Material{constructor(o){Object.assign(this,o)}}
- const T={CanvasTexture,MeshPhongMaterial:Material,SRGBColorSpace:'srgb'}
+ const T={MeshBasicMaterial:Material,Vector2:class{constructor(x,y){this.x=x;this.y=y}},ShapeUtils:{triangulateShape:p=>p.slice(2).map((_,i)=>[0,i+1,i+2])},CanvasTexture,MeshPhongMaterial:Material,SRGBColorSpace:'srgb'}
  const mats={escaparates:{}}
  const ctx=vm.createContext({console,document,T,mats,addMat(){},esPavlodar:pavlodar,HITOS:datos.HITOS,cristalesParque(){},altura:()=>0,entrepiso:()=>3.65})
  const tiendas=leer('../dist/tiendas.js').toString('utf8')
@@ -44,6 +44,7 @@ function entorno(pavlodar=true){
   ctx.reconocidos.push(local.txt);return true
  }
  ctx.cafes=()=>false
+ Object.assign(ctx,cargar('centrosPavlodar.js',ctx,['centroPropio','dibujarCentro','fachadas','FACHADA']))
  Object.assign(ctx,cargar('comerciosPavlodar.js',ctx,['centroComercialPavlodar','pintarNombre','centrosDelSector','construirCentro','edificioDelLocal','nombreProtegido','rotuloInquilino','entradaComercial']))
  const {locales}=cargar('locales.js',ctx,['locales'])
  function construir(d,nivel=2){
@@ -101,13 +102,45 @@ const largo='Республиканский научно-практически�
  assert.deepEqual([...e.ctx.reconocidos],['MINISO'])
  assert.equal(r.textos.length,0)
 }
-// ЦУМ: rótulo grande con su nombre en el propio edificio.
+// ЦУМ (63, bronce) y Новый ЦУМ (63/1, azul): modelo propio en los tres niveles; rótulos del ЦУМ hacia la calle Сатпаева.
 {
  const e=entorno(true),d=tile('156_157'),antes=JSON.stringify(d),r=e.construir(d)
  assert.equal(JSON.stringify(d),antes,'no modificar los datos de la celda')
- const grandes=r.caras.filter(c=>c.m==='rotulos'&&c.p.every(p=>p[1]>5))
- assert.ok(grandes.some(c=>c.p.every(p=>p[0]>40013&&p[0]<40059&&p[2]<40191&&p[2]>40186)),'falta el rótulo grande del ЦУМ')
- assert.ok(r.textos.some(t=>t.t==='ЦУМ'))
+ const resumen=[],casos=[[2033043091,'156_157'],[2003478866,'156_158']]
+ assert.equal(e.ctx.FACHADA[2033043091],'bronce');assert.equal(e.ctx.FACHADA[2003478866],'azul')
+ for(const [id,celda] of casos){
+  const datosCelda=tile(celda),ring=datosCelda[1].find(p=>p[0]===id)[3]
+  assert.ok(e.ctx.centroPropio(id))
+  // locales.js dibuja el modelo propio (nivel 2) en lugar del revestimiento y el rótulo genéricos.
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),dentro=c=>c.p.every(p=>p[0]>Math.min(...xs)-1.6&&p[0]<Math.max(...xs)+1.6&&p[2]>Math.min(...zs)-1.6&&p[2]<Math.max(...zs)+1.6)
+  const sector=e.construir(datosCelda),encima=sector.caras.filter(dentro)
+  assert.equal(encima.filter(c=>c.m==='rotulos').length,0,'rótulo genérico sobre '+id)
+  const modelo=[];e.ctx.dibujarCentro({face(m,p,c,uv){modelo.push(m)}},id,ring,2)
+  assert.equal(encima.filter(c=>c.m==='centrosLetreros').length,modelo.filter(m=>m==='centrosLetreros').length,'falta el modelo propio de '+id)
+  assert.ok(encima.length>=modelo.length,'modelo incompleto: '+id)
+  // Debe tapar la caja genérica de edificios.js: 4 plantas de 3.65 m.
+  assert.ok(Math.max(...encima.flatMap(c=>c.p.map(p=>p[1])))>.16+3.65*4+.27+.5,'la caja genérica asoma sobre '+id)
+  let previas=Infinity
+  for(const nivel of [2,1,0]){
+   const caras=[],b={face(m,p,c,uv){for(const q of p)assert.ok(q.every(Number.isFinite),'vértice no finito');assert.ok(Number.isInteger(c)&&c>=0&&c<=0xffffff,'color no válido');caras.push({m,p,c,uv})}}
+   assert.equal(e.ctx.dibujarCentro(b,id,ring,nivel),true)
+   assert.ok(caras.length>12&&caras.length<previas,'nivel '+nivel+': '+caras.length+' caras');previas=caras.length
+   resumen.push(id+'/'+nivel+': '+caras.length)
+   if(nivel===2)assert.ok(caras.length<1500,'demasiadas caras: '+caras.length)
+   const rotulos=caras.filter(c=>c.m==='centrosLetreros')
+   // El edificio azul no muestra rótulo en las fotos.
+   assert.equal(rotulos.length,e.ctx.FACHADA[id]==='bronce'?(nivel?3:1):0)
+   for(const f of rotulos){
+    assert.ok(f.p.every(p=>p[0]<Math.min(...xs)+5),'el rótulo debe mirar a Сатпаева')
+    // Desde la calle, al oeste, el norte (z menor) queda a la izquierda.
+    assert.ok(f.p[0][2]<f.p[1][2]&&f.uv[0]<f.uv[2],'texto reflejado')
+   }
+   // Nada sobresale del predio más de lo que ocupa una marquesina.
+   for(const c of caras)for(const p of c.p)assert.ok(p[0]>Math.min(...xs)-1.6&&p[0]<Math.max(...xs)+1.6&&p[2]>Math.min(...zs)-1.6&&p[2]<Math.max(...zs)+1.6)
+  }
+ }
+ console.log('Caras del modelo propio (id/nivel): '+resumen.join(', '))
+ assert.equal(e.ctx.dibujarCentro({face(){assert.fail()}},2030503213,[[0,0],[1,0],[1,1]],2),false)
  // Los edificios reservados junto a la aparición conservan sus rótulos anteriores.
  for(const n of ['Бургер Кинг','Makdi','Крендель'])assert.ok(!r.textos.some(t=>t.t===n),'cambió el entorno de aparición: '+n)
  assert.equal(e.ctx.centroComercialPavlodar(2005206128),null)
@@ -134,7 +167,7 @@ const largo='Республиканский научно-практически�
     const r=e.construir(d)
     maxCaras=Math.max(maxCaras,r.caras.length)
    }
-   if(vistos.has(id)){
+   if(vistos.has(id)&&!e.ctx.centroPropio(h.id)){
     const r=e.construir(d)
     assert.ok(r.textos.some(t=>t.t.toLocaleLowerCase('ru-RU')===h.nombre.toLocaleLowerCase('ru-RU'))||
       r.textos.filter(t=>h.nombre.toLocaleLowerCase('ru-RU').includes(t.t.toLocaleLowerCase('ru-RU'))).length>=1,
