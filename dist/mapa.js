@@ -16,6 +16,7 @@ import {listarLugares,buscarLugares,destinoLugar,etiquetaLugar,conectarRutaLugar
 import './centroTrabajo.js'
 import './inicio.js'
 import './courierBici.js'
+import './datosGruzchik.js'
 const partida=['Balcony 93','Carrera 16',5.45,-140.25,-1.45,.13]
 const chico=[
  ['Esquina de la 93','Carrera 16',.45,4.97,-.12,.21],

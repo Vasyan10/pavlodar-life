@@ -228,6 +228,7 @@ function rendimiento(c){
  // La reserva de parqueados reutiliza un mismo objeto para distintos modelos.
  return c.sport?DEPORTIVO:c.ride?POR_MOTO[c.modelo]||null:c.taxi?TAXI:POR_MODELO[c.real]||null
 }
+export const carga={lenta:false}
 export function step(dt,f,s,brake,run,piso,marcha){
  let p=actor,c=p.seat,hit=0
  if(c?.avion)return c.paso(dt)
@@ -263,7 +264,8 @@ export function step(dt,f,s,brake,run,piso,marcha){
   }
  }else{
   // A pie: caminata a 1,7 m/s y, con Shift (o la palanca a fondo), carrera a 5,25 m/s.
-  let speed=(run?5.25:1.7)*dt/max(1,hypot(f,s))
+  let speed=(run&&!carga.lenta?5.25:1.7)*dt/max(1,hypot(f,s))
+  if(carga.lenta)speed*=1.15/1.7
   let x=p.x+speed*(sin(p.a)*f+cos(p.a)*s),z=p.z+speed*(-cos(p.a)*f+sin(p.a)*s)
   const cruce=marcha?.iniciar(dt,x-p.x,z-p.z)
   if(cruce){x=p.x+cruce.u*cruce.paso;z=p.z+cruce.w*cruce.paso}

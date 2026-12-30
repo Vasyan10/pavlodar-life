@@ -12,7 +12,7 @@ const ids=q=>L.buscarLugares(q).map(l=>l.id)
 const leer=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8')
 
 // Lugares iniciales y estaciones de bicicletas; los primeros leen sus coordenadas de la fuente única.
-assert.deepEqual(L.listarLugares().map(l=>l.id).sort(),['autoczon','bicisAutoczon','bicisInicio','centroTrabajo'])
+assert.deepEqual(L.listarLugares().map(l=>l.id).sort(),['autoczon','bicisAutoczon','bicisInicio','centroTrabajo','gruzchik-batyr','gruzchik-city-centre','gruzchik-greenwich','gruzchik-novy-tsum','gruzchik-tsum','gruzchik-tulpar'])
 const centro=L.lugarJuego('centroTrabajo'),avto=L.lugarJuego('autoczon')
 assert.deepEqual([centro.x,centro.z],[C.x,C.z])
 assert.deepEqual([avto.x,avto.z],[E.x,E.z])

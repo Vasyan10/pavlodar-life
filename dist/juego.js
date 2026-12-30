@@ -66,6 +66,8 @@ import {inicioHabilitado} from './inicio.js'
 import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
 import {trabajos} from './trabajos.js'
 import {tieneLicenciaGuardada} from './courierBici.js'
+import {gruzchik} from './gruzchik.js'
+import {carga} from './control.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {autoescuelaLugar} from './autoescuelaLugar.js'
 import {COMIDAS,taller} from './economia.js'
@@ -642,6 +644,7 @@ if(inicioActivo){
 const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id),inicio:inicioActivo})
 let centro=null
 const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
+const gruz=gruzchik({p,altura,say,hud:$('#hud'),activo:esPavlodar,ocupado:()=>mision.activa||camello.activo})
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa,buscado:()=>ley.estrellas,
  soloCentro:esPavlodar?SOLO_CENTRO:null,repartoBici:inicioActivo,tieneLicencia:tieneLicenciaGuardada,alTerminar:()=>centro?.liberarAuto()})
 centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parqueo,camello,ubicarAuto,puntoMini,activo:esPavlodar,soltarAuto:q=>{
@@ -1018,6 +1021,7 @@ for(const cuando of ['cambio-idioma','guardar-lugar'])addEventListener(cuando,()
 })
 function use(){
  if(paused||viajando||jugador.marcha.enVuelo||jugador.salto>.025)return
+ if(gruz?.usar()){uiTime=-1e4;return}
  // Adentro de la casa E solo sirve para lo de la casa.
  if(hogar.usar()){uiTime=-1e4;return}
  const cabina=p.seat?.avion?null:elevador()
@@ -1497,7 +1501,7 @@ function tick(now){
    scene.userData.vidaZonaG?.(dt)
    gente.actualizar(dt,now)
   }
-  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
+  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);gruz.actualizar(dt);carga.lenta=!!gruz.lleva;jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
   fachadas.actualizar({x:p.x,z:p.z,vx:p.v*sin(p.a),vz:-p.v*cos(p.a),dx:sin(p.a+p.aim),dz:-cos(p.a+p.aim)})
   if(now-uiTime>90){
    const volando=p.seat?.avion

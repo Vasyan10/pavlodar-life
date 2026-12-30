@@ -15,6 +15,7 @@ import {MISION_INICIAL,progresoInicial,completarLlegadaInicial} from './inicio.j
 import {distancia} from './cartografia.js'
 import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
 import {estacionBiciCercana,tieneLicenciaGuardada} from './courierBici.js'
+import {mallGruzchikCercano} from './datosGruzchik.js'
 import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {traffic} from './cars.js'
@@ -246,6 +247,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,in
   if(ahora-licenciaHora>1000){licenciaHora=ahora;licenciaVista=tieneLicenciaGuardada()}
   if(licenciaVista)return ''
   return '<div class="meta" style="display:block">🚲 '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)})+'</div>'
+   +'<div class="meta" style="display:block">📦 '+tr('Sin licencia también puedes trabajar de cargador en un centro comercial: {lugar}.',{lugar:etiquetaLugar(mallGruzchikCercano(p).id)})+'</div>'
  }
  function pintar(dist){
   let html

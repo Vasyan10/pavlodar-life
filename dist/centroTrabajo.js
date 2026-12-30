@@ -4,6 +4,7 @@ import {tr} from './idioma.js'
 import {registrarLugar,datosCentro,etiquetaLugar,nombreLugar,direccionLugar,lugarJuego} from './lugaresJuego.js'
 import {doble,glifo} from './leyendas.js'
 import {tieneLicenciaGuardada} from './courierBici.js'
+import {mallGruzchikCercano} from './datosGruzchik.js'
 
 registrarLugar({
  id:'centroTrabajo',
@@ -194,7 +195,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
    return '<div class="fila'+(o.disponible?'':' inactivo')+'"><div><b>'+tr(o.nombre)+'</b>'+(enCurso?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr(o.descripcion)+'</small></div>'+accion+'</div>'
   }).join('')
   caja.innerHTML='<header><h3>'+nombreLugar(lugarJuego('centroTrabajo'))+'</h3><button class="salir">'+doble(tr('Salir (E)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
-   +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+(tieneLicenciaGuardada()?'':'<p class="sub">'+tr('Sin licencia puedes repartir en bicicleta. Busca «курьер» en el mapa; hay bicicletas cerca del inicio y del АвтоЦОН.')+'</p>')+filas
+   +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+(tieneLicenciaGuardada()?'':'<p class="sub">'+tr('Sin licencia puedes repartir en bicicleta. Busca «курьер» en el mapa; hay bicicletas cerca del inicio y del АвтоЦОН.')+'</p><p class="sub">'+tr('Sin licencia también puedes trabajar de cargador en un centro comercial. Busca «грузчик» en el mapa.')+'</p>')+filas
   caja.querySelector('.salir').onclick=cerrar
   for(const b of caja.querySelectorAll('[data-contratar]'))b.onclick=()=>contratar(oficioDe(b.dataset.contratar))
   for(const b of caja.querySelectorAll('[data-renunciar]'))b.onclick=()=>{camello.terminar(tr('Renunciaste al turno'));cerrar()}
