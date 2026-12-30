@@ -189,10 +189,22 @@ function dinamica(p,c,dt,f,s,freno,manejo=false){
  // Ручник с поворотом: ослабленное торможение сразу, газ помогает нести занос.
  if(manejo){
   const previa=hypot(anterior,p.vl||0)
-  p.desliz=anterior>3&&frenoDeMano(freno,s,{v:anterior,steer:p.steer})
+  // S отменяет занос. У экзаменационной машины заноса ручником нет.
+  const examen=c.deTrabajo==='examen'
+  const mano=frenoDeMano(freno,s,{v:anterior,steer:p.steer})
+  p.desliz=!examen&&f>=0&&anterior>3&&mano
   p.rapidezPrevia=previa
   p.limiteManejo=maxSpeed
-  if(p.desliz){
+  p.cancelarZanosa=!examen&&anterior>0&&f<0&&(!!p.cancelarZanosa||!!p.zanoso||(p.rueda||0)>0||mano)
+  // Экзаменационная машина тормозит пробелом без снижения бокового сцепления.
+  p.frenoExamen=examen&&!!freno&&anterior>0
+  if(p.cancelarZanosa||p.frenoExamen){
+   const natural=.95+arrastre*previa*previa
+   const total=max(0,previa-(retencion+natural+(freno?0:gravedad))*dt)
+   p.totalCancelado=total
+   p.v=previa>0?total*anterior/previa:0
+   if(previa>0)p.vl=(p.vl||0)*total/previa
+  }else if(p.desliz){
    const natural=.95+arrastre*previa*previa
    p.perdidaDesliz=perdidaZanosa(f,natural)
    const total=min(maxSpeed,max(0,previa-p.perdidaDesliz*dt))
@@ -261,7 +273,7 @@ export function step(dt,f,s,brake,run,piso,marcha){
   let giro=dinamica(p,c,dt,f,s,brake,manejo)
   let a,x,z
   if(manejo){
-   const paso=pasoLateral(p,dt,f,s,brake,giro,!!p.desliz,p.rapidezPrevia,p.limiteManejo)
+   const paso=pasoLateral(p,dt,f,s,c.deTrabajo==='examen'?false:brake,giro,!!p.desliz,p.rapidezPrevia,p.limiteManejo)
    giro=paso.giro;a=p.a+giro;x=p.x+paso.dx;z=p.z+paso.dz
   }else{
    if(p.vl)p.vl=0
