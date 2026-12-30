@@ -15,8 +15,8 @@ const textos={
 }
 const T=textos[idioma]||textos.es
 const errores={
- ru:{sin_permiso:'Нет прав администратора',sin_jugador:'Игрок уже не в сети',mismo_jugador:'Выберите другого игрока',sin_cuenta:'У игрока нет серверного аккаунта',monto_invalido:'Введите целое положительное число',max_saldo:'Превышен максимальный баланс',sin_posicion:'Позиция игрока неизвестна',texto_invalido:'Введите текст до 300 символов',error:'Ошибка сервера'},
- en:{sin_permiso:'No administrator permission',sin_jugador:'Player is no longer online',mismo_jugador:'Choose another player',sin_cuenta:'Player has no server account',monto_invalido:'Enter a positive whole number',max_saldo:'Maximum balance exceeded',sin_posicion:'Player position is unknown',texto_invalido:'Enter text up to 300 characters',error:'Server error'}
+ ru:{sin_fondos:'Недостаточно средств',sin_permiso:'Нет прав администратора',sin_jugador:'Игрок уже не в сети',mismo_jugador:'Выберите другого игрока',sin_cuenta:'У игрока нет серверного аккаунта',monto_invalido:'Введите целое положительное число',max_saldo:'Превышен максимальный баланс',sin_posicion:'Позиция игрока неизвестна',texto_invalido:'Введите текст до 300 символов',error:'Ошибка сервера'},
+ en:{sin_fondos:'Insufficient funds',sin_permiso:'No administrator permission',sin_jugador:'Player is no longer online',mismo_jugador:'Choose another player',sin_cuenta:'Player has no server account',monto_invalido:'Enter a positive whole number',max_saldo:'Maximum balance exceeded',sin_posicion:'Player position is unknown',texto_invalido:'Enter text up to 300 characters',error:'Server error'}
 }
 function textoError(c){return errores[idioma]?.[c]||(idioma==='ru'?'Не удалось выполнить действие':'No se pudo realizar la acción')+' ('+c+')'}
 
@@ -191,7 +191,7 @@ export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCu
    const filaR=el('div','filaReg')
    const cuando=new Date(f.t||0)
    const hora=Number.isFinite(cuando.getTime())?cuando.toLocaleString('ru-RU',{hour12:false}):''
-   filaR.append(el('span','',hora),el('span','',String(f.admin||'')+' · '+String(f.accion||'')),el('span','',String(f.objetivo||'')),el('span','',f.ok?'успех':'ошибка'+(f.codigo?' '+f.codigo:'')))
+   filaR.append(el('span','',hora),el('span','',String(f.admin||'')+' · '+String(f.accionRu||f.accion||'')),el('span','',String(f.objetivo||'')),el('span','',f.ok?'успех':'ошибка'+(f.codigo?' '+f.codigo:'')))
    if(Number.isSafeInteger(f.monto))filaR.append(el('span','',dinero(f.monto)))
    registro.append(filaR)
   }

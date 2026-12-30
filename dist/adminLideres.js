@@ -26,6 +26,14 @@ function estilo(){
  #menuAdmin .wbLid .acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
  #menuAdmin .wbLid label{display:flex;gap:5px;align-items:center;font-size:12px}
  #menuAdmin .wbLid .pag{display:flex;gap:8px;align-items:center;justify-content:center;font-size:12px}
+ #menuAdmin .wbLid button{flex:0 0 auto}
+ #menuAdmin .wbLid .nazad{align-self:flex-start;width:auto}
+ #menuAdmin .wbLid .tr>span{min-width:0;overflow-wrap:anywhere}
+ @media(max-width:710px){
+  #menuAdmin .wbLid .bar,#menuAdmin .wbLid .acts{flex-wrap:wrap}
+  #menuAdmin .wbLid .acts input{flex:1 1 100%;width:100%}
+  #menuAdmin .wbLid .tr{grid-template-columns:1.2fr 1fr;font-size:11px}
+ }
  `
  document.head.appendChild(s)
 }
@@ -88,7 +96,7 @@ function pintar(){
 }
 
 function pintarAkim(raiz){
- raiz.append(btn('← К должностям',()=>{vista='lista';pintar()}))
+ const nazad=btn('← К должностям',()=>{vista='lista';pintar()});nazad.classList.add('nazad');raiz.append(nazad)
  const e=akim||{}
  raiz.append(api.el('div','',e.abierta?'Выборы открыты':(e.ganador?'Победитель ждёт назначения: '+e.ganador.nombre:'Выборы не открыты')))
  if(e.akim)raiz.append(api.el('div','','Аким: '+e.akim.nombre+' ('+e.akim.id+')'))
