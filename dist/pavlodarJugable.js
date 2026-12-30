@@ -1,5 +1,6 @@
 // Los identificadores de la partida se conservan; los accesos pertenecen a Pavlodar.
 import {esPavlodar} from './pavlodarMundo.js'
+export {esPavlodar}
 import {SERVICIOS} from './pavlodarServicios.js'
 import {tr} from './idioma.js'
 export function adaptarMisiones(lugares,misiones){
