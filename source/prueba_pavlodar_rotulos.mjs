@@ -342,5 +342,56 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   resumen.push('lejos '+nivel+': '+caras.length)
  }
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2069855909,ring,2),false)
+ {
+  // Все три входа есть вблизи и вдали; окна не пересекают двери.
+  const варианты=[]
+  for(const nivel of [2,1,0]){
+   const caras=[];e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2069855909,ring,nivel)
+   варианты.push(caras)
+  }
+  for(const nivel of [1,0]){
+   const caras=[];e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2069855909,ring,nivel)
+   варианты.push(caras)
+  }
+  const центр=c=>[0,1,2].map(k=>c.p.reduce((n,p)=>n+p[k],0)/c.p.length)
+  const входы=[[41624.89,40034.55,'ниша на юго-западе'],[41647.8,40018.2,'под вывеской'],[41675.4,39936.9,'северное скругление']]
+  for(const caras of варианты){
+   const двери=caras.filter(c=>c.c===0x477181)
+   for(const [x,z,имя] of входы){
+    const свои=двери.filter(c=>{const p=центр(c);return Math.hypot(p[0]-x,p[2]-z)<2.5})
+    assert.ok(свои.length>0,'вход Тулпара: '+имя)
+   }
+   assert.equal(двери.length,5,'три входа Тулпара')
+   const тёмные=caras.filter(c=>c.c===0x24282a)
+   assert.equal(тёмные.length,1,'тёмный вход только в нише')
+   assert.ok(Math.hypot(центр(тёмные[0])[0]-41624.89,центр(тёмные[0])[2]-40034.55)<1.5,'тёмный вход в нише')
+   assert.ok(caras.some(c=>{
+    if(c.c!==0x263033)return false
+    const p=центр(c),x=p[0]-41630.68,z=p[2]-40036.33
+    const вдоль=(x*.686-z*.728),поперёк=Math.abs(x*.728+z*.686)
+    return вдоль>0&&вдоль<8&&поперёк<1.5
+   }),'окна на месте прежнего входа')
+   for(const d of caras.filter(c=>c.c===0x477181||c.c===0xe6e7df)){
+    // Оси вдоль двери и по вертикали.
+    const [A,B]=d.p,L=Math.hypot(B[0]-A[0],B[2]-A[2])
+    if(L<.01)continue
+    const ux=(B[0]-A[0])/L,uz=(B[2]-A[2])/L
+    const proj=c=>{
+     const u=c.p.map(p=>(p[0]-A[0])*ux+(p[2]-A[2])*uz)
+     const v=c.p.map(p=>-(p[0]-A[0])*uz+(p[2]-A[2])*ux)
+     const y=c.p.map(p=>p[1])
+     return [Math.min(...u),Math.max(...u),Math.min(...v),Math.max(...v),Math.min(...y),Math.max(...y)]
+    }
+    const a=proj(d)
+    for(const w of caras.filter(c=>c.c===0x263033||c.c===0xd8dad5)){
+     const b=proj(w)
+     const overlap=Math.min(a[1],b[1])-Math.max(a[0],b[0])>.02&&
+       Math.min(a[5],b[5])-Math.max(a[4],b[4])>.02
+     const рядом=Math.max(b[2],a[2])<=Math.min(b[3],a[3])+.8&&Math.min(b[3],a[3])>=Math.max(b[2],a[2])-.8
+     assert.ok(!(overlap&&рядом),'окно Тулпара перекрывает дверь')
+    }
+   }
+  }
+ }
  console.log('Тулпар (уровень): '+resumen.join(', '))
 }

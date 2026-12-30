@@ -638,13 +638,54 @@ function ventanaTulpar(q,a,e,y0,y1,detalle){
   for(let k=1;k<n;k++){const x=a+(e-a)*k/n;q.lamina(x-.045,x+.045,y0+.11,y1-.11,.22,0xd8dad5)}
  }
 }
-function cintaTulpar(q,L,detalle,desde=.4){
+const TULPAR_DVER=0x477181,TULPAR_RAMA_DVER=0xe6e7df
+// Главные входы на контуре OSM: 11101853849 под вывеской и 2481219565 на северном скруглении.
+const TULPAR_VHODY=[[41647.8,40018.2],[41675.4,39936.9]]
+
+// Оба входа стоят на стыках рёбер: каждая половина двери лежит на соседнем ребре.
+function vhodyTulpar(f){
+ const out=[]
+ for(const [x,z] of TULPAR_VHODY){
+  const s=f.s(x,z),c=Math.max(0,Math.min(f.L,s)),p=f.p(c,0)
+  if(Math.hypot(p[0]-x,p[2]-z)>1.2)continue
+  const a=Math.max(0,c-1.8),e=Math.min(f.L,c+1.8)
+  if(e-a>.1)out.push({a,e,c,levo:c-1.8>=-.001,pravo:c+1.8<=f.L+.001})
+ }
+ return out
+}
+
+// Две створки в светлой раме; фрагменты состыкованы без рамок поперёк стыка.
+function dverTulpar(q,a,e,levo,pravo){
+ q.lamina(a,e,.04,3.65,.24,TULPAR_RAMA_DVER,'solid')
+ q.lamina(a+(levo?.14:0),e-(pravo?.14:0),.10,3.48,.30,TULPAR_DVER,'solid')
+ q.lamina(a+(levo?.14:0),e-(pravo?.14:0),2.78,2.90,.35,TULPAR_RAMA_DVER,'solid')
+}
+
+function cintaTulpar(q,L,detalle,desde=.4,dveri=[]){
  const a=Math.max(.4,desde),e=L-.4
  if(e-a<1)return
- // Верхний ряд сплошной, нижний разбит на группы.
+ // Верхний ряд сплошной, нижний разбит на группы и обходит двери.
  ventanaTulpar(q,a,e,4.15,5.85,detalle)
- const n=Math.max(1,Math.round((e-a)/6.2)),paso=(e-a)/n
- for(let k=0;k<n;k++)ventanaTulpar(q,a+k*paso+.35,a+(k+1)*paso-.35,1.15,2.65,detalle)
+ if(!dveri.length){
+  const n=Math.max(1,Math.round((e-a)/6.2)),paso=(e-a)/n
+  for(let k=0;k<n;k++)ventanaTulpar(q,a+k*paso+.35,a+(k+1)*paso-.35,1.15,2.65,detalle)
+  return
+ }
+ let kuski=[[a,e]]
+ for(const d of dveri){
+  const u0=d.a-.45,u1=d.e+.45,next=[]
+  for(const [v0,v1] of kuski){
+   if(u1<=v0||u0>=v1){next.push([v0,v1]);continue}
+   if(u0>v0)next.push([v0,u0])
+   if(u1<v1)next.push([u1,v1])
+  }
+  kuski=next
+ }
+ for(const [v0,v1] of kuski){
+  if(v1-v0<1.5)continue
+  const n=Math.max(1,Math.round((v1-v0)/6.2)),paso=(v1-v0)/n
+  for(let k=0;k<n;k++)ventanaTulpar(q,v0+k*paso+.35,v0+(k+1)*paso-.35,1.15,2.65,detalle)
+ }
 }
 
 function fachadaTulpar(b,F,H,nivel,daleko){
@@ -669,16 +710,27 @@ function fachadaTulpar(b,F,H,nivel,daleko){
  let base=0
  for(const f of tramos){
   const q=pincel(b,f)
-  cintaTulpar(q,f.L,detalle,base<1?7.2:.4)
-  q.lamina(base<1?7.2:0,f.L,6.55,H-.08,.08,0xaeb1ae)
-  if(base<1){
-   // Тёмный вход у юго-западного конца; небольшой козырёк.
-   q.lamina(0,Math.min(7.2,f.L),BAJO,H-.15,.10,TULPAR_OSCURO)
-   q.lamina(.7,Math.min(5.6,f.L-.4),.15,3.3,.16,0x182827)
-   q.pieza(1.1,4.6,3.35,3.7,.16,.45,0xb5523a)
-  }
+  cintaTulpar(q,f.L,detalle,.4,vhodyTulpar(f))
+  q.lamina(0,f.L,6.55,H-.08,.08,0xaeb1ae)
   base+=f.L
  }
+ // Тёмный вход в нише 5,3 м у юго-западного конца, как на фото Commons 2017.
+ for(const f of F){
+  const p=f.p(f.L/2,0)
+  if(f.nx>.55&&f.nz>.45&&Math.hypot(p[0]-41624.89,p[2]-40034.55)<1.5){
+   const q=pincel(b,f),c=f.L/2
+   q.lamina(0,f.L,BAJO,H-.15,.10,TULPAR_OSCURO,'solid')
+   dverTulpar(q,c-1.8,c+1.8,true,true)
+   q.lamina(c-.06,c+.06,.10,3.48,.36,TULPAR_RAMA_DVER,'solid')
+   q.pieza(c-2.05,c+2.05,3.75,4.10,.10,.65,0xb5523a,'solid')
+  }
+  const vh=vhodyTulpar(f)
+  for(const d of vh){
+   const q=pincel(b,f)
+   dverTulpar(q,d.a,d.e,true,true)
+  }
+ }
+
  if(tramos.length){
   // Широкая пологая арка переходит между двумя участками одной плоскости.
   const ancho=Math.min(largo*.40,15.5)
