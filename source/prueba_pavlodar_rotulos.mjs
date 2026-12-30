@@ -344,3 +344,31 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2069855909,ring,2),false)
  console.log('Тулпар (уровень): '+resumen.join(', '))
 }
+
+// ТЦ «Артур» (2069713818), Назарбаева 41: своя модель, жёлтая надпись и дальний вид.
+{
+ const e=entorno(true)
+ assert.equal(e.ctx.FACHADA[2069713818],'artur')
+ assert.ok(e.ctx.centroPropio(2069713818))
+ const ring=tile('163_156')[1].find(p=>p[0]===2069713818)[3]
+ let previas=Infinity
+ const resumen=[]
+ for(const nivel of [2,1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
+  assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel+': '+caras.length)
+  previas=caras.length
+  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'надпись «Артур»')
+  assert.ok(caras.some(c=>c.c===0x4d6a78),'дверь главного входа')
+  resumen.push(nivel+': '+caras.length)
+ }
+ for(const nivel of [1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
+  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'надпись «Артур» вдали')
+  assert.ok(caras.some(c=>c.c===0xa3a7a6),'серый фасад Артура вдали')
+  resumen.push('lejos '+nivel+': '+caras.length)
+ }
+ assert.equal(e.ctx.dibujarCentroLejos({face(){}},2069713818,ring,2),false)
+ console.log('Артур (уровень): '+resumen.join(', '))
+}
