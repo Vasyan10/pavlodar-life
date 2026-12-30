@@ -67,12 +67,12 @@ const context=vm.createContext({...deps,document,console,Math,Object,Set,Map,JSO
 context.globalThis=context
 new vm.Script(src+'\nthis.trabajos=trabajos;').runInContext(context)
 
-function partida(){
+function partida(conLicencia=false){
  const hud=mkEl(),mensajes=[]
  const p={x:39999,z:39987.2,v:0,seat:null}
  const api=context.trabajos({T,scene:new Obj(),p,altura:()=>0,say:m=>mensajes.push(m),hud,
   gente:{crear:q=>Object.assign(q,{g:new Obj()})},paradas:[['Далеко','',41000,39987]],
-  soloCentro:new Set(['taxi','app','ambulancia']),tieneLicencia:()=>false,repartoBici:true})
+  soloCentro:new Set(['taxi','app','ambulancia']),tieneLicencia:()=>conLicencia,repartoBici:true})
  const mover=q=>{p.x=q.x;p.z=q.z;p.v=0;if(p.seat){p.seat.x=q.x;p.seat.z=q.z}}
  const tick=(dt=.1)=>api.actualizar(dt,0)
  return {api,p,hud,mensajes,mover,tick,panel:hud.children[0]}
@@ -144,8 +144,17 @@ const bici=()=>({ride:true,tipo:'bike',x:39991,z:39984,salud:100,courier:'bicisI
  assert.equal(pagos.length,antes)
 }
 {
- // Существующие мотоциклы сохраняют длинные доставки.
- const g=partida()
+ // Мотоцикл без прав: доставка запрещена, отказ как у такси с маршрутом в АвтоЦОН.
+ {
+  const g=partida()
+  g.p.seat={ride:true,tipo:'moto',x:g.p.x,z:g.p.z,salud:100}
+  g.tick();g.api.alternar()
+  assert.equal(g.api.activo,false,'Мотоцикл без прав не должен начинать доставку')
+  assert.ok(g.mensajes.at(-1).includes('АвтоЦОН'),g.mensajes.at(-1))
+  assert.ok(g.mensajes.at(-1).includes('Sin licencia puedes repartir en bicicleta'),g.mensajes.at(-1))
+ }
+ // С правами мотоциклы сохраняют длинные доставки.
+ const g=partida(true)
  g.p.seat={ride:true,tipo:'moto',x:g.p.x,z:g.p.z,salud:100}
  g.tick();g.api.alternar()
  const s=g.api.estado()
@@ -155,10 +164,31 @@ const bici=()=>({ride:true,tipo:'bike',x:39991,z:39984,salud:100,courier:'bicisI
  assert.ok(d(s.origen,original)>=260-.01&&d(s.origen,original)<=950*1.25+.01)
  assert.equal(s.destino.bici,undefined)
  g.api.alternar();g.api.alternar()
+}
+{
+ // В машине без прав такси недоступно, подсказка предлагает велокурьера.
+ const g=partida()
  g.p.seat={x:g.p.x,z:g.p.z,salud:100}
  g.api.alternar()
  assert.equal(g.api.activo,false)
- assert.ok(g.mensajes.at(-1).includes('Sin licencia puedes repartir en bicicleta'))
+ assert.ok(g.mensajes.at(-1).includes('Sin licencia puedes repartir en bicicleta'),g.mensajes.at(-1))
+ assert.ok(g.mensajes.at(-1).includes('АвтоЦОН'),g.mensajes.at(-1))
+}
+
+{
+ // Смена велосипеда на мотоцикл посреди заказа без прав не передаёт заказ мотоциклу.
+ const g=partida()
+ const b=bici()
+ g.p.seat=b;g.tick();g.api.alternar()
+ assert.equal(g.api.activo,true)
+ const moto={ride:true,tipo:'moto',x:g.p.x,z:g.p.z,salud:100}
+ g.p.seat=moto
+ g.tick();g.tick()
+ assert.equal(g.api.activo,true)
+ assert.equal(g.api.estado().carro?.deTrabajo??null,null)
+ assert.ok(g.mensajes.some(m=>m.includes('АвтоЦОН')&&m.includes('Sin licencia puedes repartir en bicicleta')),'Нет отказа при пересадке на мотоцикл')
+ g.p.seat=b;g.tick()
+ assert.equal(g.api.activo,true,'Возврат на велосипед не должен срывать заказ')
 }
 
 const textos=['Велосипеды для курьеров','Велосипеды у АвтоЦОНа','ул. Кривенко','ул. Космонавтов, 2',
