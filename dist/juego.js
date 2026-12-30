@@ -1134,17 +1134,29 @@ const nombreVia=()=>{const [d,via]=calleCercana(p.x,p.z);return nombreTroncal(p.
   }
   return tr(nombreVia())
  }
-let revisionMini=-1,zoomMini=0,mapX,mapZ,miniX,miniZ,conJugadores=false
+let revisionMini=-1,zoomMini=0,mapX,mapZ,miniX,miniZ,conJugadores=false,ultimaVersionRuta=-1
+function objetivoRutaActual(){
+ const trabajo=camello.puntos()[0]
+ if(trabajo)return {x:trabajo.x,z:trabajo.z,nombre:trabajo.nombre,color:'#1da51d',fuente:'camello'}
+ if(mision.activa){
+  const clave=mision.puntos().find(q=>q.clave)
+  if(clave)return {x:clave.x,z:clave.z,nombre:clave.nombre,color:'#7c3aed',fuente:'mision'}
+ }
+ return null
+}
+
 function mini(){
  const scale=(p.seat?2.09:3.5)*escalaMini
  const marca=navegacion.marca
+ navegacion.sincronizarRuta(objetivoRutaActual())
+ const versionRuta=navegacion.versionRuta
  const u=cos(rumboMini),v=sin(rumboMini)
  // Repintar también el primer cuadro tras salir de la sala para borrar las marcas.
  if(!p.seat&&!mision.sucio&&!camello.sucio&&!red.activo&&!conJugadores&&!ley.estrellas&&zoomMini===scale&&revisionMini===ciudad.revision&&
-    p.x===miniX&&p.z===miniZ&&marca===ultimaMarca&&
+    p.x===miniX&&p.z===miniZ&&marca===ultimaMarca&&versionRuta===ultimaVersionRuta&&
     !etiquetasMini.some(q=>(q.ux*u+q.uz*v<0)!==q.inverso))return
  conJugadores=red.activo||ley.estrellas>0
- miniX=p.x;miniZ=p.z;ultimaMarca=marca
+ miniX=p.x;miniZ=p.z;ultimaMarca=marca;ultimaVersionRuta=versionRuta
  const xp=Math.round(p.x*scale),zp=Math.round(p.z*scale)
  if(revisionMini!==ciudad.revision||zoomMini!==scale||abs(xp-mapX)>79||abs(zp-mapZ)>79){
   revisionMini=ciudad.revision;zoomMini=scale;mapX=xp;mapZ=zp
@@ -1180,9 +1192,10 @@ function mini(){
   map.restore()
  }
  map.restore()
+ navegacion.dibujarRutaMini(map,scale)
  etiquetasMini=nombresMini(map,tramosMini,p,scale,rumboMini)
  const encargo=enEncargo()
- if(!encargo){tienda.mini(map,p,scale);mecanica.mini(map,p,scale);vestuario.mini(map,p,scale);hogar.mini(map,p,scale)}
+ if(!encargo){navegacion.dibujarPoisMini(map,scale,rumboMini);tienda.mini(map,p,scale);mecanica.mini(map,p,scale);vestuario.mini(map,p,scale);hogar.mini(map,p,scale)}
  if(!encargo||mision.activa)mision.mini(map,scale)
  else mision.sucio=false
  camello.mini(map,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
