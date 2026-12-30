@@ -19,7 +19,8 @@ import {T,mats} from './render.js'
 
 export const TSUM=2033043091,NUEVO_TSUM=2003478866
 export const BATYR=2039298150,GREENWICH=2023431775,TULPAR=2069855909
-export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul',[BATYR]:'batyr',[GREENWICH]:'greenwich',[TULPAR]:'tulpar'}
+export const ARTUR=2069713818
+export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul',[BATYR]:'batyr',[GREENWICH]:'greenwich',[TULPAR]:'tulpar',[ARTUR]:'artur'}
 export const centroPropio=id=>Object.hasOwn(FACHADA,id)
 // Обычная коробка торгового центра: .16+3.65*4+.27 = 15.03 м, на 30 см от контура — её облицовка.
 const FUERA=.34
@@ -31,7 +32,7 @@ const BAJO=-.4
 // ---------- вывески: один атлас 1024×768 на все здания модуля ----------
 const ATLAS={
  tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72],
- batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64],tulpar:[648,84,368,112],tulparGlass:[8,520,368,112]
+ batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64],tulpar:[648,84,368,112],tulparGlass:[8,520,368,112],artur:[400,520,368,112]
 }
 function letreros(){
  if(mats.centrosLetreros||typeof document==='undefined')return
@@ -163,6 +164,20 @@ function letreros(){
   g.fillText('ТОРГОВЫЙ ДОМ',gx+gw/2,gy+gh*.82)
   g.restore()
  }
+
+ // ТД «Артур»: жёлтая надпись, нарисована здесь.
+ {
+  const [x,y,w,h]=ATLAS.artur
+  g.save()
+  g.textAlign='center';g.textBaseline='middle'
+  g.font='900 94px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
+  g.fillStyle='#8a7414'
+  g.fillText('Артур',x+w/2+3,y+h/2+3)
+  g.fillStyle='#f2d43a'
+  g.fillText('Артур',x+w/2,y+h/2)
+  g.restore()
+ }
+
  const t=new T.CanvasTexture(c)
  t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  // Как у остальных вывесок (locales.js): освещается солнцем, ночью слегка светится.
@@ -773,8 +788,186 @@ function fachadaTulpar(b,F,H,nivel,daleko){
  }
 }
 
+// ---------- ТЦ «Артур», Назарбаева 41 ----------
+// Фото Commons 17.11.2017: длинный светло-серый корпус в 3 этажа, тёмный стеклянный
+// вход с жёлтой надписью «Артур» и светлым козырьком на колоннах.
+// Уличная сторона — западный корпус вдоль проспекта Назарбаева.
+// z растёт с севера на юг: для смотрящего на восток слева север, справа юг.
+// Главный вход по OSM (entrance=main) на западной стене, [41822.6, 39893.3].
+// Синее стекло сотами — предположительно на северо-западном скруглённом углу (Alamy, 10.05.2022).
+// Сквозные проезды (арки OSM 169713818) вырезает arcos.js из всех граней,
+// поэтому стены рисуются целиком; окна ставятся целиком рядом с проёмами.
+const ALTO_ARTUR=11.6
+const ARTUR_GRIS=0xd8d9d3,ARTUR_VIDRIO=0x65879a,ARTUR_OSCURO=0x1d2a31,ARTUR_AZUL=0x1f4f86
+const ARTUR_VHOD=[41822.6,39893.3]
+const ARTUR_RAMA=0xe9ebe6,ARTUR_KOZYREK=0xe4e5df
+
+function artur(b,id,ring,nivel){
+ const fuera=contorno(ring,FUERA),F=fachadas(fuera),H=ALTO_ARTUR
+ letreros()
+ techo(b,fuera,H,0x8e9190)
+ for(const f of F){
+  const q=pincel(b,f)
+  q.lamina(0,f.L,BAJO,H,0,ARTUR_GRIS,'solid')
+  q.lamina(0,f.L,BAJO,.65,.08,0xb9bcb6,'solid')
+ }
+ fachadaArtur(b,F,H,nivel,false)
+}
+
+// Группа высоких окон: светлая рама, голубовато-серое стекло и импосты.
+function oknoArtur(q,a,e,y0,y1,lejos){
+ q.lamina(a,e,y0,y1,.10,ARTUR_RAMA,'solid')
+ q.lamina(a+.12,e-.12,y0+.12,y1-.12,.16,ARTUR_VIDRIO,'solid')
+ if(!lejos){
+  const n=e-a>4.8?4:3
+  for(let k=1;k<n;k++){
+   const x=a+(e-a)*k/n
+   q.lamina(x-.055,x+.055,y0+.12,y1-.12,.21,ARTUR_RAMA,'solid')
+  }
+ }
+}
+
+function fachadaArtur(b,F,H,nivel,daleko){
+ const detalle=nivel===2&&!daleko,lejos=daleko||nivel===0
+ // Западная стена уличного корпуса: смотрит на проспект.
+ const ulica=F.filter(f=>f.nx<-.8&&f.L>3&&f.p(f.L/2,0)[0]<41836&&f.p(f.L/2,0)[2]>39816&&f.p(f.L/2,0)[2]<39986)
+ // z как общая координата слева направо, с севера на юг.
+ const tramo=(a,e,fn)=>{
+  for(const f of ulica){
+   const za=f.p(0,0)[2],ze=f.p(f.L,0)[2]
+   const lo=Math.max(a,Math.min(za,ze)),hi=Math.min(e,Math.max(za,ze))
+   if(hi-lo<.01)continue
+   const s0=Math.max(0,Math.min(f.L,(lo-za)/(ze-za)*f.L))
+   const s1=Math.max(0,Math.min(f.L,(hi-za)/(ze-za)*f.L))
+   fn(pincel(b,f),Math.min(s0,s1),Math.max(s0,s1))
+  }
+ }
+ const vhod=ARTUR_VHOD[1]
+ const a=vhod-16,e=vhod+18 // тёмный блок 34 м; дверь внутри него
+ const ryady=[[1.15,3.25],[4.4,6.5],[7.65,9.75]]
+ // Окна не режутся проёмами арок и не заходят на тёмный блок.
+ const zakryto=[[a-1.2,e+1.2],[39823.2,39834.4],[39955.1,39966.9]]
+ for(const f of ulica){
+  const q=pincel(b,f),za=f.p(0,0)[2],ze=f.p(f.L,0)[2]
+  let svobodno=[[Math.min(za,ze)+.7,Math.max(za,ze)-.7]]
+  for(const [u0,u1] of zakryto){
+   const next=[]
+   for(const [v0,v1] of svobodno){
+    if(u1<=v0||u0>=v1){next.push([v0,v1]);continue}
+    if(u0>v0)next.push([v0,u0])
+    if(u1<v1)next.push([u1,v1])
+   }
+   svobodno=next
+  }
+  for(const [v0,v1] of svobodno){
+   const L=v1-v0
+   if(L<3.2)continue
+   const n=Math.max(1,Math.round(L/7.6)),paso=L/n
+   const w=Math.min(5.2,L<4.5?L-.2:paso-1.8)
+   for(let k=0;k<n;k++){
+    const c=v0+(k+.5)*paso
+    const s0=(c-w/2-za)/(ze-za)*f.L,s1=(c+w/2-za)/(ze-za)*f.L
+    for(const [y0,y1] of ryady)oknoArtur(q,Math.min(s0,s1),Math.max(s0,s1),y0,y1,lejos)
+   }
+  }
+ }
+ if(ulica.length){
+  // Тёмный стеклянный блок входа.
+  tramo(a,e,(q,s0,s1)=>{
+   q.lamina(s0,s1,BAJO,H-.12,.10,ARTUR_OSCURO,'solid')
+   if(!lejos){
+    for(const y of [3.6,7.2])q.lamina(s0,s1,y,y+.07,.15,0x3a474d,'solid')
+    if(detalle){
+     const n=Math.max(1,Math.round((s1-s0)/3.2))
+     for(let k=1;k<n;k++){const x=s0+(s1-s0)*k/n;q.lamina(x-.035,x+.035,.1,H-.2,.15,0x3a474d,'solid')}
+    }
+   }
+  })
+  // Дверь главного входа: OSM node 5240565212, entrance=main, на контуре здания.
+  tramo(vhod-2.3,vhod+2.3,(q,s0,s1)=>{
+   q.lamina(s0,s1,.04,3.35,.20,0xd5d8d2)
+   q.lamina(s0+.12,s1-.12,.12,3.18,.26,0x4d6a78)
+  })
+  if(!lejos){
+   tramo(vhod-.06,vhod+.06,(q,s0,s1)=>q.lamina(s0,s1,.12,3.18,.30,0xd5d8d2))
+   if(detalle)for(const g of [vhod-.28,vhod+.28])tramo(g-.035,g+.035,(q,s0,s1)=>q.lamina(s0,s1,1.15,1.85,.34,0xe6e8e4))
+  }
+
+  // Плоскость вдоль улицы: s на юг, d на запад, к проспекту.
+  const ux=.0492,uz=Math.sqrt(1-ux*ux),nx=-uz,nz=ux
+  const local=(x,z)=>[(x-ARTUR_VHOD[0])*ux+(z-ARTUR_VHOD[1])*uz,(x-ARTUR_VHOD[0])*nx+(z-ARTUR_VHOD[1])*nz]
+  const ploskost={p:(s,y,d=0)=>[ARTUR_VHOD[0]+ux*s+nx*d,y,ARTUR_VHOD[1]+uz*s+nz*d]}
+  const q=pincel(b,ploskost)
+  const profil=(z0,z1)=>{
+   const vals=[]
+   for(const f of ulica){
+    const p0=f.p(0,0),p1=f.p(f.L,0)
+    for(const z of [p0[2],p1[2],z0,z1]){
+     if(z<Math.min(z0,z1)-.001||z>Math.max(z0,z1)+.001)continue
+     if(z<Math.min(p0[2],p1[2])-.001||z>Math.max(p0[2],p1[2])+.001)continue
+     const x=p0[0]+(p1[0]-p0[0])*(z-p0[2])/(p1[2]-p0[2])
+     vals.push(local(x,z)[1])
+    }
+   }
+   return [Math.min(...vals),Math.max(...vals)]
+  }
+  const sZ=z=>local(ARTUR_VHOD[0]+(z-ARTUR_VHOD[1])*ux/uz,z)[0]
+
+  // Надпись в верхней правой части тёмного блока, южнее двери.
+  // Непрерывная текстура лежит на стене и не отрывается от неё на изломах.
+  const n0=e-12.0,n1=e-1.0
+  const [x,y,w,h]=ATLAS.artur
+  for(const f of ulica){
+   const za=f.p(0,0)[2],ze=f.p(f.L,0)[2]
+   const lo=Math.max(n0,Math.min(za,ze)),hi=Math.min(n1,Math.max(za,ze))
+   if(hi-lo<.01)continue
+   const s0=(lo-za)/(ze-za)*f.L,s1=(hi-za)/(ze-za)*f.L
+   pincel(b,f).letrero(Math.min(s0,s1),Math.max(s0,s1),8.05,11.05,.22,
+    [x+w*(lo-n0)/(n1-n0),y,w*(hi-lo)/(n1-n0),h])
+  }
+
+  // Цельный светлый козырёк слева (севернее) двери; колонны не закрывают дверь.
+  const k0=a-1.6,k1=39886.3 // ровная стена севернее выступа входа
+  const [kMin,kMax]=profil(k0,k1)
+  const s0=sZ(k0),s1=sZ(k1),pered=kMax+3.5
+  q.pieza(s0,s1,3.8,4.4,kMin-.25,pered,ARTUR_KOZYREK,'solid',true)
+  // Немного более светлая верхняя кромка лобовой панели.
+  if(!lejos)q.lamina(s0,s1,4.28,4.4,pered+.015,0xf0f0e9,'solid')
+  for(const s of [s0+.65,(s0+s1)/2,s1-.65]){
+   q.pieza(s-.18,s+.18,BAJO,3.8,pered-.75,pered-.39,0xdcded8,'solid',true)
+  }
+ }
+ // Северо-западный скруглённый угол: предполагаемое место синего стекла сотами.
+ const krug=F.filter(f=>{const p=f.p(f.L/2,0);return p[0]<41862&&p[2]<39819.8&&p[2]>39784&&(f.nx<-.05||f.nz<-.05)})
+ for(const f of krug){
+  const q=pincel(b,f),L=f.L
+  q.lamina(0,L,BAJO,H-.1,.10,ARTUR_AZUL,'solid')
+  if(!lejos&&L>1.2){
+   // Несколько смещённых шестиугольников; вдали остаётся одна синяя плоскость.
+   const n=Math.max(1,Math.round(L/4.8)),peso=L/n
+   const rows=detalle?2:1
+   for(let r=0;r<rows;r++)for(let k=0;k<n;k++){
+    const rx=Math.min(1.6,peso*.36),ry=1.65
+    const cx=(k+.5)*peso+(r%2?(k<n-1?peso*.10:-peso*.10):0)
+    const cy=6.8+r*2.8
+    const hex=[[-rx,0],[-rx/2,ry],[rx/2,ry],[rx,0],[rx/2,-ry],[-rx/2,-ry]]
+    const inner=hex.map(([u,v])=>[cx+u*.78,cy+v*.78])
+    // Шестиугольник из двух четырёхугольников.
+    // Корректное разбиение: верх и низ через горизонтальную диагональ.
+    const split=(pts,c,d)=>{
+      const P=i=>f.p(pts[i][0],pts[i][1],d)
+      b.face('solid',[P(0),P(1),P(2),P(3)].reverse(),c)
+      b.face('solid',[P(0),P(3),P(4),P(5)].reverse(),c)
+    }
+    split(hex,0xa9bac5,.16)
+    split(inner,0x2877bd,.21)
+   }
+  }
+ }
+}
+
 export function dibujarCentro(b,id,ring,nivel){
- const modelo={azul,bronce,batyr,greenwich,tulpar}[FACHADA[id]]
+ const modelo={azul,bronce,batyr,greenwich,tulpar,artur}[FACHADA[id]]
  if(!modelo||ring.length<3)return false
  modelo(b,id,ring,nivel)
  return true
@@ -783,7 +976,7 @@ export function dibujarCentro(b,id,ring,nivel){
 // Средний и дальний вид: стены цвета главного фасада, крыша и одна вывеска.
 export function dibujarCentroLejos(b,id,ring,nivel){
  if(!centroPropio(id)||ring.length<3||nivel>=2)return false
- if(id===BATYR||id===GREENWICH||id===TULPAR)return lejosMall(b,id,ring)
+ if(id===BATYR||id===GREENWICH||id===TULPAR||id===ARTUR)return lejosMall(b,id,ring)
  const bronce=id===TSUM,H=bronce?18.4:16.4,color=bronce?0x5e4636:0x27509a
  const cont=contorno(ring,FUERA),F=fachadas(cont)
  techo(b,cont,H,bronce?0x7d8083:0x85898c)
@@ -801,12 +994,13 @@ export function dibujarCentroLejos(b,id,ring,nivel){
 
 // Батыр молл и Greenwich вдали: стены цвета фасада и крупные надписи на западной стороне (к пруду).
 function lejosMall(b,id,ring){
- const batyr=id===BATYR,H=batyr?ALTO_BATYR:id===TULPAR?ALTO_TULPAR:ALTO_GREEN
+ const batyr=id===BATYR,H=batyr?ALTO_BATYR:id===TULPAR?ALTO_TULPAR:id===ARTUR?ALTO_ARTUR:ALTO_GREEN
  const cont=contorno(ring,FUERA),F=fachadas(cont)
  letreros()
  techo(b,cont,H,0x8d9094)
- for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,batyr?ROJO:id===TULPAR?TULPAR_GRIS:VERDE)
+ for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,batyr?ROJO:id===TULPAR?TULPAR_GRIS:id===ARTUR?ARTUR_GRIS:VERDE,'solid')
  if(batyr)zapadBatyr(b,F,H,0,true)
+ else if(id===ARTUR)fachadaArtur(b,F,H,0,true)
  else if(id===GREENWICH){
   const oeste=hacia(F,-1,0)
   if(oeste)fachadaGreenwich(b,oeste,H,0,true)

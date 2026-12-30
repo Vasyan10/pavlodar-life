@@ -20,7 +20,7 @@ import {tr,sinIdioma} from './idioma.js'
 import {leerPartida,guardarPartida,apodoCuentaActiva,estadoAlmacen} from './almacenCuenta.js'
 import {doble,glifo,segun} from './leyendas.js'
 import {esPavlodar} from './pavlodarMundo.js'
-import {crearVoz} from './voz.js'
+import {crearVoz,TECLA_VOZ} from './voz.js'
 import {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas,autoConexionPermitida,servidoresDisponibles} from './redConfig.js'
 export {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas}
 
@@ -88,6 +88,16 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   #abrirSala.indicador[data-estado=conectado]{color:#a8ef9c}
   #abrirSala.indicador[data-estado=conectando]{color:#ffd84f}
   #abrirSala.indicador[data-estado=desconectado]{color:#c4ccce}
+  #enLinea.ciudad{box-sizing:border-box;width:min(380px,calc(100vw - 32px));min-width:0;max-width:min(380px,calc(100vw - 32px))}
+  #enLinea.ciudad li{align-items:center;flex-wrap:wrap;gap:4px 8px;padding:3px 0}
+  #enLinea.ciudad li>span{flex:1 1 7em;overflow-wrap:break-word;min-width:0}
+  #enLinea.ciudad li i{display:flex;align-items:center;gap:4px;flex-shrink:0;margin-left:auto}
+  #enLinea.ciudad button.vozJugador{margin:0;padding:2px 8px;font-size:12px;background:#ffffff26;color:#fff;cursor:pointer;white-space:nowrap}
+  #enLinea.ciudad button.vozJugador[aria-pressed=true]{background:#8a2b2b;color:#fff}
+  #enLinea .vozLista{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0;padding:7px 0;border-bottom:1px solid #ffffff26}
+  #enLinea .vozLista button{margin:0;padding:4px 10px;font-size:12px;cursor:pointer}
+  #enLinea .vozLista button.encendida{background:#1f6f4a;color:#eafff1}
+  #enLinea .vozLista small{margin:0;flex-basis:100%}
   #enLinea.ciudad button.alternar{display:block;margin:8px 0 0;padding:2px 8px;font-size:11px;font-weight:500;background:#ffffff18;color:#ddd}
   /* Celular acostado: no hay alto para otra fila, así que el botón va junto a los de arriba. */
   @media(pointer:coarse) and (max-height:480px){
@@ -120,19 +130,26 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(esPavlodar)indicador()
   else abrir.textContent=abierto?tr('Ocultar panel ×'):yo?tr('Mi sala'):tr('Jugar en línea')
  }
- abrir.onclick=()=>{if(panel.hidden){nombre=apodoActual();pintar()}mostrar(panel.hidden)}
+ function alternarPanel(){
+  const abierto=panel.hidden
+  if(abierto){nombre=apodoActual();pintar()}
+  mostrar(abierto)
+  // Con la lista abierta se suelta el cursor para poder pulsar los botones de voz.
+  if(abierto&&esPavlodar)liberar?.()
+ }
+ abrir.onclick=alternarPanel
  // Tab abre y cierra la lista de jugadores en línea. No se toca mientras se escribe, con un menú abierto
  // o cuando el foco está en un control: ahí Tab sigue moviendo el foco como siempre.
  const MENUS_ABIERTOS='#barrio:not([hidden]),#help:not([hidden]),#tienda:not([hidden]),#ropa:not([hidden]),#ropero:not([hidden]),#taller:not([hidden]),#casa:not([hidden]),#charla:not([hidden]),#creditos:not([hidden]),#tecladoMando:not([hidden]),#finPartida:not([hidden]),#otraPestana,#cuentaCaja'
  addEventListener('keydown',e=>{
   if(e.key!=='Tab'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return
   const el=document.activeElement
-  if(el&&el!==document.body&&el.id!=='game'&&(el.matches?.('input,textarea,select,a[href],[contenteditable],[tabindex]:not([tabindex="-1"])')||(el.tagName==='BUTTON'&&el.id!=='abrirSala'&&el.id!=='salaMando')))return
+  const dentroLista=!panel.hidden&&esPavlodar&&el?.tagName==='BUTTON'&&panel.contains(el)
+  if(!dentroLista&&el&&el!==document.body&&el.id!=='game'&&(el.matches?.('input,textarea,select,a[href],[contenteditable],[tabindex]:not([tabindex="-1"])')||(el.tagName==='BUTTON'&&el.id!=='abrirSala'&&el.id!=='salaMando')))return
   if(!form.hidden||document.querySelector(MENUS_ABIERTOS))return
   if(document.getElementById('cargaInicial')?.hidden===false)return
   e.preventDefault()
-  if(panel.hidden){nombre=apodoActual();pintar()}
-  mostrar(panel.hidden)
+  alternarPanel()
  },true)
  hud.appendChild(abrir)
  mostrar(!esPavlodar&&opciones.has('sala'))
@@ -151,11 +168,23 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    panel.innerHTML=`<b>${tr('Jugadores en la ciudad')}</b><small>${tr('El servidor en línea aún no está activo. El modo de un jugador funciona con normalidad.')}</small>`
    return
   }
-  const listaJugadores=[...otros.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(o=>`<li><span style="color:${o.color}">${esc(o.nombre||'…')}</span><i><button class="ir" data-id="${esc(o.id)}">${tr('Ir')}</button></i></li>`).join('')
+  function vozBotonJugador(o){
+   const callado=voz.silenciado(o.id,o.nombre)
+   const etiqueta=esc(tr(callado?'Volver a escuchar a {nombre}':'Silenciar a {nombre}',{nombre:o.nombre||'…'}))
+   return '<button type="button" class="vozJugador" data-id="'+esc(o.id)+'" aria-pressed="'+callado+'" title="'+etiqueta+'" aria-label="'+etiqueta+'">'+(callado?'🔇':'🔊')+' '+tr(callado?'Silenciado':'Silenciar')+'</button>'
+  }
+  const listaJugadores=[...otros.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(o=>`<li><span style="color:${o.color}">${esc(o.nombre||'…')}</span><i>${vozBotonJugador(o)}<button class="ir" data-id="${esc(o.id)}">${tr('Ir')}</button></i></li>`).join('')
   const estadoRed=yo||enGracia()?tr('{n} en línea',{n:otros.size+1}):ws&&!corteDesde&&reintentos===0?tr('conectando…'):tr('Fuera de línea')
   const cuenta=apodoCuentaActiva().trim().slice(0,MAX_NOMBRE)
   const propio=ws||otros.size?nombre:(cuenta||nombre)
   let html=`<b>${tr('Jugadores en la ciudad')}</b> · ${estadoRed}<ul><li><span>${tr('{nombre} (tú)',{nombre:esc(propio)})}</span></li>${listaJugadores}</ul>`
+  if(yo&&voz){
+   const v=voz.vista()
+   let control='<div class="vozLista"><button type="button" class="vozListaPrincipal'+(v.activo?' encendida':'')+'" aria-pressed="'+v.activo+'">🎙 '+tr(v.activo?'Apagar la voz':'Activar la voz')+'</button>'
+   if(v.activo&&!v.sinMicro&&!voz.pulsarParaHablar)control+='<button type="button" class="gris vozListaMicro">'+(v.mudo?'🔇 '+tr('Micrófono apagado'):'🎤 '+tr('Micrófono encendido'))+'</button>'
+   if(voz.pulsarParaHablar&&!v.sinMicro)control+='<small>'+tr('Mantén {tecla} para hablar',{tecla:TECLA_VOZ})+'</small>'
+   html=html.replace('<ul>',control+'</div><ul>')
+  }
   if(ws)html+=`<button class="alternar salir">${tr('Desconectarse')}</button>`
   else{
    if(!cuenta)html+=`<input class="nombre" placeholder="${tr('Tu nombre')}" maxlength="${MAX_NOMBRE}" value="${esc(nombre)}">`
@@ -173,6 +202,13 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     if(!cuenta)guardarPartida('nombre',nombre)
     sala=SALA_PAVLODAR;salidaManual=false;autoHecho=true;buscarAmigo=false
     conectar(true)
+   }
+   const vozPrincipalLista=panel.querySelector('.vozListaPrincipal'),vozMicroLista=panel.querySelector('.vozListaMicro')
+   if(vozPrincipalLista)vozPrincipalLista.onclick=()=>voz.alternar()
+   if(vozMicroLista)vozMicroLista.onclick=()=>voz.alternarMicro()
+   for(const b of panel.querySelectorAll('.vozJugador'))b.onclick=()=>{
+    const o=otros.get(b.dataset.id)
+    if(o)voz.alternarSilencio(o.id,o.nombre)
    }
    for(const b of panel.querySelectorAll('.ir'))b.onclick=()=>{
     const o=otros.get(b.dataset.id)
@@ -279,6 +315,14 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   }
  }
 
+ panel.addEventListener('click',e=>{
+  if(esPavlodar&&e.detail&&e.target.closest?.('.vozJugador,.vozLista button')){
+   const a=document.activeElement
+   if(a&&panel.contains(a)&&a.tagName==='BUTTON')a.blur()
+  }
+ })
+ voz?.alCambiar(()=>pintar())
+
  // ---- Chat en pantalla ----
  // Enter abre la caja, Enter envía, Esc cierra. Los mensajes se desvanecen solos.
  const RAPIDAS=[tr('¡Voy por ti!'),'😂','GG',tr('¡Ayuda!'),tr('¿Dónde están?'),tr('Nos vemos en el Parque de la 93')]
@@ -318,6 +362,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  }
  function mostrarChat(){
   if(!yo)return
+  voz?.soltarHabla()
   liberar?.()
   form.hidden=false;caja.value='';caja.placeholder=segun(tr('Escribe y presiona Enter · Esc para cerrar'),tr('Elige una frase'));caja.focus()
  }
@@ -847,6 +892,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   // Para el mapa grande (G)
   puntos:()=>[...otros.values()].filter(o=>o.listo&&Math.hypot(o.ahora.x-p.x,o.ahora.z-p.z)<=CERCA_MAPA).map(o=>({x:o.ahora.x,z:o.ahora.z,nombre:o.nombre||'…',color:o.color})),
   get activo(){return !!yo},
+  soltarVoz(){voz?.soltarHabla()},
   // Los que van manejando, para que la ciclovía no ponga niños cerca.
   motores(lista){for(const o of otros.values())if(o.listo&&o.ahora.s)lista.push(o.ahora)},
   // Llamado por accion.js en cada disparo propio

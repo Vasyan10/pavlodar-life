@@ -395,3 +395,45 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  }
  console.log('Тулпар (уровень): '+resumen.join(', '))
 }
+
+// ТЦ «Артур» (2069713818), Назарбаева 41: своя модель, жёлтая надпись и дальний вид.
+{
+ const e=entorno(true)
+ assert.equal(e.ctx.FACHADA[2069713818],'artur')
+ assert.ok(e.ctx.centroPropio(2069713818))
+ const ring=tile('163_156')[1].find(p=>p[0]===2069713818)[3]
+ let previas=Infinity
+ const resumen=[]
+ for(const nivel of [2,1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
+  assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel+': '+caras.length)
+  previas=caras.length
+  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Артур»')
+  assert.ok(caras.some(c=>c.c===0x4d6a78),'дверь главного входа')
+  const dark=caras.filter(c=>c.c===0x1d2a31).flatMap(c=>c.p.map(p=>p[2]))
+  const dz0=Math.min(...dark),dz1=Math.max(...dark)
+  assert.ok(dz1-dz0>=30&&dz1-dz0<=35,'ширина тёмного блока')
+  for(const c of caras.filter(c=>c.c===0x65879a||c.c===0xe9ebe6)){
+   const zs=c.p.map(p=>p[2]),z0=Math.min(...zs),z1=Math.max(...zs)
+   assert.ok(z1<=dz0-1||z0>=dz1+1,'окно заходит на тёмный блок')
+  }
+  for(const c of caras.filter(c=>c.c===0x65879a)){
+   const zs=c.p.map(p=>p[2])
+   assert.ok(Math.max(...zs)-Math.min(...zs)>=2.8,'узкое окно')
+   assert.ok(Math.max(...zs)<39823.2||Math.min(...zs)>39834.4,'окно у северной арки')
+   assert.ok(Math.max(...zs)<39955.1||Math.min(...zs)>39966.9,'окно у южной арки')
+  }
+  assert.equal(caras.filter(c=>c.c===0xe4e5df).length,6,'цельный козырёк')
+  resumen.push(nivel+': '+caras.length)
+ }
+ for(const nivel of [1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
+  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Артур» вдали')
+  assert.ok(caras.some(c=>c.c===0xd8d9d3&&c.m==='solid'),'светло-серый фасад Артура вдали')
+  resumen.push('lejos '+nivel+': '+caras.length)
+ }
+ assert.equal(e.ctx.dibujarCentroLejos({face(){}},2069713818,ring,2),false)
+ console.log('Артур (уровень): '+resumen.join(', '))
+}
