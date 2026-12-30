@@ -50,6 +50,7 @@ jobs:
           node source/prueba_examen_conducir.mjs
           node source/prueba_compra_licencia.mjs
           node source/prueba_tramos_examen.mjs
+          node source/prueba_licencia_conducir.mjs
           node source/prueba_courier_bici.mjs
           node source/prueba_autoescuela_lugar.mjs
           node source/prueba_garaje_dueno.mjs
