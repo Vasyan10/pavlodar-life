@@ -1201,7 +1201,6 @@ function use(){
  const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=2.8||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+1.2||!escuela.tieneLicencia())
  const usarPas=!usarAp&&!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
  if(puesto&&(jugadorSalud.vida<100||(!cerca&&!usarAp&&!usarPas))&&comer(puesto))return
- if(usarAp&&cercaAp.esDueno&&!escuela.tieneLicencia()){const rechazo=restriccionVehiculo(garajeJuego?.obtenerAuto?.(cercaAp.cid));if(rechazo){soltarVista();say(tr(rechazo));uiTime=-1e4;return}}
  if(usarAp){soltarVista();red.pedirAutoPropio(cercaAp.dueno,cercaAp.asiento,cercaAp.cid);uiTime=-1e4;return}
  if(usarPas){soltarVista();red.pedirPasajero(cercaPas.id);uiTime=-1e4;return}
  const robo=!camionGruz&&ocupado(cerca)

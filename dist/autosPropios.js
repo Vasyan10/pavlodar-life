@@ -696,7 +696,7 @@ export function crearAutosPropios({
  function etiquetaAccion(cand){
   if(!cand)return ''
   if(cand.cerrado&&!cand.esDueno)return '🔒 '+tr('Vehículo cerrado')
-  if(cand.asiento===0||(cand.esDueno&&!tieneLicencia())){
+  if(cand.asiento===0){
    return cand.esDueno
     ?tr('Subir al carro')
     :tr('Conducir vehículo de {nombre}',{nombre:cand.nombre})

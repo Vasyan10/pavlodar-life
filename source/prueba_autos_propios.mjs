@@ -194,6 +194,17 @@ const veGr=claveVehiculoDueno()
  // En puerta derecha con licencia -> asiento 1 (pasajero)
  p.x=1.8
  assert.equal(ap.candidato()?.asiento,1)
+ // Dueño SIN licencia en su propio coche -> asiento 1 (pasajero, nunca volante 0) y etiqueta de pasajero
+ {
+  const prevYo=yo
+  yo='owner1';licencia=false;p.x=-1.8
+  const c=ap.candidato()
+  assert.equal(c?.esDueno,true)
+  assert.equal(c?.asiento,1,'dueño sin licencia entra como pasajero')
+  assert.ok(ap.etiquetaAccion(c).includes('pasajero')||ap.etiquetaAccion(c).includes('Esperar'),'etiqueta de pasajero para dueño sin licencia')
+  assert.equal(ap.puedePasarAlVolante,false)
+  yo=prevYo;licencia=true
+ }
  // En puerta izquierda SIN licencia -> asiento 1 (solo pasajero)
  p.x=-1.8;licencia=false
  assert.equal(ap.candidato()?.asiento,1)
