@@ -6,8 +6,6 @@ import {configLicenciaTrabajo,enPuntoLicenciaTrabajo} from '../../dist/licencias
 import {precioCamion} from '../../dist/camionesPrecio.js'
 
 export const SALDO_INICIAL=50000
-export const MAX_REEMBOLSO=60_000_000
-export const MAX_REEMBOLSOS=20
 export const MAX_SALDO=1_000_000_000
 export const MAX_SALDO_MIGRACION=5_000_000
 export const MAX_INGRESO_EVENTO=250_000
@@ -215,14 +213,9 @@ export class Economia{
 
   let resp
   if(tipo==='reembolso'){
-   // Возврат за снятую с продажи машину автосалона: не доход от работы, лимиты дохода не применяются.
-   // Не больше самой дорогой машины каталога и не больше 20 возвратов на аккаунт.
-   if(monto>MAX_REEMBOLSO)return {t:'cuenta_mov',ok:false,opId,codigo:'limite_reembolso',estado:resumen(c)}
-   if((c.reembolsos||0)>=MAX_REEMBOLSOS)return {t:'cuenta_mov',ok:false,opId,codigo:'limite_reembolso',estado:resumen(c)}
-   c.reembolsos=(c.reembolsos||0)+1
-   c.saldo=Math.min(MAX_SALDO,c.saldo+monto)
-   c.actualizado=new Date(ahora).toISOString()
-   resp={t:'cuenta_mov',ok:true,opId,estado:resumen(c)}
+   // Отключено: сумму возврата заявлял клиент, проверить её сервер не мог. Снятые машины теперь
+   // заменяются новой машиной без денежных возвратов. Отклонённая операция не меняет гараж игрока.
+   return {t:'cuenta_mov',ok:false,opId,codigo:'reembolso_otkluchen',estado:resumen(c)}
   }else if(tipo==='ingreso'){
    if(monto>MAX_INGRESO_EVENTO){
     return {t:'cuenta_mov',ok:false,opId,codigo:'limite_evento',estado:resumen(c)}
