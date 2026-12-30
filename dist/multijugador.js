@@ -17,12 +17,15 @@ import {figurasSala} from './figurasSala.js'
 import {enSala,tocaAuto} from './espacio.js'
 import {semilla,iniciarCaida,posarCaida,libreParaCaer,personaJugador} from './enemigos.js'
 import {tr,sinIdioma} from './idioma.js'
+import {leerPartida,guardarPartida,apodoCuentaActiva} from './almacenCuenta.js'
 import {doble,glifo,segun} from './leyendas.js'
 
 const opciones=new URLSearchParams(location.search)
 const SERVIDOR='wss://salas.bogo.town'
 function preferencia(clave){
- try{return localStorage.getItem('bogotown.'+clave)||''}catch{return ''}
+ const v=leerPartida(clave)||''
+ if(clave==='nombre'&&!v)return apodoCuentaActiva().slice(0,18)
+ return v
 }
 const ENVIO=.1,PREMIO=2000,CUPO=50
 // Se dibuja con un pequeño atraso, entre dos posiciones conocidas: así el paso y los carros van parejos aunque la red no.
@@ -88,7 +91,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    panel.querySelector('.entrar').onclick=()=>{
     nombre=panel.querySelector('.nombre').value.trim().slice(0,18)||tr('Jugador')
     sala=(panel.querySelector('.sala').value.trim().toLowerCase().replace(/[^\w-]/g,'')||'parche').slice(0,32)
-    try{localStorage.setItem('bogotown.nombre',nombre);localStorage.setItem('bogotown.sala',sala)}catch{}
+    guardarPartida('nombre',nombre);guardarPartida('sala',sala)
     buscarAmigo=true;conectar(true)
    }
    return
