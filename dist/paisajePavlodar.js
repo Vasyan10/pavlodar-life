@@ -1150,16 +1150,24 @@ const AVTODROM_PROEZDY=[{"w":1.76,"pts":[[40324.76,36732.82],[40320.75,36732.82]
 const AVTODROM_LOT=[[40281,36831.6],[40297,36831.6],[40297,36838.4],[40281,36838.4]]
 const AVTODROM_VYEZD=[[40297,36835],[40306.35,36834.89],[40306.64,36849.69]]
 // Проём в северном ограждении напротив пешеходного прохода от АвтоЦОНа (указатели World Builder стоят около x 40316–40330).
-const AVTODROM_PROEM=[40310.5,40323]
+const AVTODROM_PROEM=[40311.5,40323.8]
 const AVTODROM_START=[40311.5,40321.5]
 // Занятые места World Builder (PR #111): /workspace/shared/avtoczon-zona.json, источник dist/autoescuelaLugar.js.
 const ZONA111_KRUGI=[[40325.35,36650.25,5.8],[40323.95,36642.65,1.85],[40327.78,36650.2,2.9],[40324,36661,2.05],[40330.5,36695,2.05],[40316,36725,2.35],[40279.2,36841,2.45],[40316.5,36849.5,4.8],[40327.6,36655.25,0.2],[40323.2,36655.25,0.2],[40327.6,36645.25,0.2],[40323.2,36645.25,0.2],[40323.95,36642.65,1.66],[40325.08,36662.11,0.14],[40322.89,36659.92,0.14],[40332.05,36695.02,0.14],[40328.95,36695.02,0.14],[40317.85,36725.02,0.14],[40314.15,36725.02,0.14],[40280.56,36842.39,0.14],[40277.81,36839.64,0.14],[40316.5,36844.95,0.23],[40316.5,36854.05,0.23],[40325,36650.2,4],[40331,36655,1.2],[40331,36656.8,1.2],[40386.84,36634.03,3],[40383.89,36634.07,2],[40284,36835,3.2],[40287.2,36835,3.2],[40290.4,36835,3.2],[40293.6,36835,3.2]]
 const ZONA111_KONUSY=[[40281.5,36832.1],[40281.5,36837.9],[40314.58,36846.19],[40314.7,36852.89],[40334.67,36845.81],[40334.79,36852.51],[40344.41,36841.01],[40343.91,36823.02],[40343.41,36805.02],[40344.51,36844.51],[40350.01,36840.86],[40349.51,36822.86],[40349.01,36804.87],[40350.19,36847.35],[40345.98,36851.76],[40350.1,36844.35],[40342.98,36851.81],[40342.79,36782.42],[40342.28,36764.43],[40341.78,36746.44],[40348.38,36782.26],[40347.88,36764.27],[40347.38,36746.28],[40340.61,36735.65],[40344.92,36732.07],[40346.65,36735.2],[40333.9,36735.62],[40337.4,36735.62],[40333.9,36730.02],[40340.4,36730.02],[40337.4,36730.02],[40323.78,36740.74],[40323.68,36737.24],[40318.18,36740.9],[40317.99,36734.4],[40322.25,36730.02],[40318.08,36737.4],[40323.98,36747.99],[40322.83,36755.36],[40318.47,36751.15],[40318.38,36748.15],[40337.86,36760.42],[40337.99,36778.42],[40337.81,36753.92],[40333.47,36749.65],[40337.83,36756.92],[40330.47,36749.68],[40332.26,36760.46],[40332.39,36778.46],[40332.23,36756.96],[40333.82,36793.3],[40338.07,36788.96],[40330.94,36793.33],[40338.05,36785.96],[40330.86,36787.74],[40317.21,36794.07],[40317.12,36787.37],[40297.56,36794.33],[40279.56,36794.57],[40297.47,36787.63],[40279.47,36787.87],[40262.84,36789.92],[40267.19,36794.18],[40262.81,36786.92],[40270.19,36794.14],[40268.41,36786.88],[40262.67,36771.95],[40268.27,36771.89],[40263.98,36763.12],[40262.63,36767.49],[40268.56,36766.34],[40269.63,36759.53],[40273.67,36760.56],[40280.65,36761.66],[40277.64,36761.49],[40283.59,36766.43],[40278.92,36767.36],[40282.98,36759.79],[40287.71,36762.78],[40284.21,36757.13],[40289.81,36757.29],[40283.96,36753.14],[40289.21,36751.19],[40283.13,36747.84],[40288.73,36748.22],[40285.41,36742.82],[40290.34,36739.86],[40291.39,36745.36],[40294.5,36739.96],[40300.18,36742.72],[40302.18,36744.95],[40296.01,36746.46],[40298.01,36748.69],[40307.71,36759.96],[40307.59,36753.47],[40305.84,36749.03],[40307.65,36756.47],[40302.11,36760.07],[40301.99,36753.57],[40302.05,36756.57],[40308.18,36784.01],[40302.58,36784.12],[40309.01,36798.8],[40309.36,36816.8],[40302.31,36798.93],[40302.66,36816.93],[40309.86,36842.82],[40303.16,36842.95]]
-const ZONA111_PUTI=[{"r":1.5,"pts":[[40325,36650.2],[40325.4,36656.5],[40327,36660],[40327,36724],[40314,36729],[40314,36829],[40298,36829],[40296,36831.6],[40296,36833]]},{"r":1.5,"pts":[[40383.89,36634.07],[40330,36650.2],[40325,36650.2]]},{"r":1.5,"pts":[[40331,36655.9],[40340,36655.9]]},{"r":3,"pts":[[40297,36835],[40306.35,36834.89],[40306.64,36849.69]]},{"r":2.2,"pts":[[40284,36835],[40306.35,36834.89]]},{"r":2.2,"pts":[[40287.2,36835],[40306.35,36834.89]]},{"r":2.2,"pts":[[40290.4,36835],[40306.35,36834.89]]},{"r":2.2,"pts":[[40293.6,36835],[40306.35,36834.89]]}]
+const ZONA111_PUTI=[{"r":1.5,"pts":[[40325,36650.2],[40325.4,36656.5],[40327,36660],[40327,36724],[40314,36729],[40314,36829],[40298,36829],[40296,36831.6],[40296,36833]]},{"r":1.5,"pts":[[40383.89,36634.07],[40330,36650.2],[40325,36650.2]]},{"r":1.5,"pts":[[40331,36655.9],[40340,36655.9]]},{"r":6,"pts":[[40306.64,36849.69],[40326.73,36849.31],[40347.43,36848.93],[40345.81,36790.34],[40344.32,36737.14],[40343.63,36734.9],[40341.9,36732.82],[40324.76,36732.82],[40320.75,36732.82],[40321.31,36752.57],[40324.76,36752.54],[40335,36752.44],[40335.28,36790.48],[40326.52,36790.59],[40325.16,36790.61],[40305.51,36790.87],[40265.65,36791.4],[40265.55,36779.92],[40265.41,36765.96],[40268.01,36762.26],[40271.15,36762.4],[40273.57,36763.68],[40280.84,36764.83],[40284.54,36762.55],[40286.97,36758.71],[40287.11,36753.57],[40285.68,36749.73],[40286.25,36745.88],[40289.39,36742.89],[40292.38,36742.32],[40297.09,36743.47],[40304.76,36752.02],[40305.22,36776.07],[40305.51,36790.87],[40306.35,36834.89],[40306.64,36849.69]]},{"r":3,"pts":[[40297,36835],[40306.35,36834.89],[40306.64,36849.69]]},{"r":2.2,"pts":[[40284,36835],[40306.35,36834.89]]},{"r":2.2,"pts":[[40287.2,36835],[40306.35,36834.89]]},{"r":2.2,"pts":[[40290.4,36835],[40306.35,36834.89]]},{"r":2.2,"pts":[[40293.6,36835],[40306.35,36834.89]]}].map(p=>({...p,x0:Math.min(...p.pts.map(q=>q[0]))-p.r,x1:Math.max(...p.pts.map(q=>q[0]))+p.r,z0:Math.min(...p.pts.map(q=>q[1]))-p.r,z1:Math.max(...p.pts.map(q=>q[1]))+p.r}))
 function zanyato111(x,z,r=0){
  for(const [px,pz,pr] of ZONA111_KRUGI)if(Math.hypot(px-x,pz-z)<pr+r)return true
  for(const [px,pz] of ZONA111_KONUSY)if(Math.hypot(px-x,pz-z)<.6+r)return true
- for(const p of ZONA111_PUTI)if(avtodromDoLinii(x,z,p.pts)<p.r+r)return true
+ for(const p of ZONA111_PUTI){
+  if(x<p.x0-r||x>p.x1+r||z<p.z0-r||z>p.z1+r)continue
+  if(avtodromDoLinii(x,z,p.pts)<=p.r+r)return true
+ }
+ // Учебная площадка (areas, training-lot). Внутри контура автодрома: проезды и разметка свободны, это проверяют коридоры.
+ const lot=[...AVTODROM_LOT,AVTODROM_LOT[0]]
+ if(enPoligono(x,z,AVTODROM_LOT)||avtodromDoLinii(x,z,lot)<=r)return true
+ // Обзор указателей у входа в АвтоЦОН со стороны востока (улица Космонавтов).
+ if(x>=40322.5-r&&x<=40386+r&&z>=36644-r&&z<=36656.5+r)return true
  return false
 }
 const AVTODROM_ZAPAS=1.0 // запас от края проезда до твёрдого объекта, м
@@ -1179,6 +1187,66 @@ export function avtodromZapas(x,z){
  return m
 }
 
+// Щиты дорожных знаков с символами. Рисуются без canvas, общая текстура на тип знака.
+function znakMaterial(tip){
+ const N=64,data=new Uint8Array(N*N*4)
+ // Цифры 2 и 0, сетка 5×7.
+ const cifry={2:['01110','10001','00001','00010','00100','01000','11111'],0:['01110','10001','10001','10001','10001','10001','01110']}
+ const treug=(u,v,k)=>{
+  // Треугольник вершиной вниз: верхняя сторона v=1.
+  const top=k,bottom=-k*.95,half=.98*k
+  if(v>top||v<bottom)return false
+  const w=half*(v-bottom)/(top-bottom)
+  return Math.abs(u)<=w
+ }
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  const u=(i+.5)/N*2-1,v=(j+.5)/N*2-1
+  let c=null
+  if(tip==='krug'){
+   const r=Math.hypot(u,v)
+   if(r<=.98)c=r>.74?[210,38,44]:[244,244,240]
+   if(c){
+    const row=Math.floor((.46-v)/.92*7)
+    for(const [d,x0] of [[2,-.52],[0,.06]]){
+     const col=Math.floor((u-x0)/.46*5)
+     if(row>=0&&row<7&&col>=0&&col<5&&cifry[d][row][col]==='1')c=[25,25,25]
+    }
+   }
+  }else if(tip==='treug'){
+   if(treug(u,v-.02,.98))c=[210,38,44]
+   // Внутренний треугольник меньше и смещён к центру.
+   const inner=(u2,v2)=>{
+    const top=.68,bottom=-.55,half=.62
+    if(v2>top||v2<bottom)return false
+    return Math.abs(u2)<=half*(v2-bottom)/(top-bottom)
+   }
+   if(c&&inner(u,v))c=[244,244,240]
+  }else{
+   if(Math.abs(u)<=.96&&Math.abs(v)<=.96)c=[29,95,191]
+   if(Math.abs(v-.12)<=.72&&(v-.12)<=.68-.0){
+    // Белый треугольник вершиной вверх.
+    const top=.70,bottom=-.70
+    if(v<=top&&v>=bottom&&Math.abs(u)<=.76*(top-v)/(top-bottom))c=[244,244,240]
+   }
+   const seg=(x1,y1,x2,y2,w)=>{
+    const dx=x2-x1,dy=y2-y1,t=Math.max(0,Math.min(1,((u-x1)*dx+(v-y1)*dy)/(dx*dx+dy*dy)))
+    return Math.hypot(u-x1-dx*t,v-y1-dy*t)<=w
+   }
+   if(Math.hypot(u,v-.34)<.12||seg(0,.18,-.03,-.17,.09)||seg(-.03,-.17,.20,-.50,.08)||seg(-.03,-.17,-.24,-.50,.08)||
+      seg(0,.12,.23,-.06,.065)||seg(0,.12,-.23,.00,.065))c=[25,25,25]
+   if(Math.abs(v+.60)<.07&&Math.abs(u)<.68&&(Math.floor((u+.68)/.17)%2===0))c=[25,25,25]
+  }
+  const k=(j*N+i)*4
+  if(c){data[k]=c[0];data[k+1]=c[1];data[k+2]=c[2];data[k+3]=255}
+ }
+ const texZ=new T.DataTexture(data,N,N,T.RGBAFormat)
+ texZ.colorSpace=T.SRGBColorSpace
+ texZ.magFilter=T.LinearFilter
+ texZ.minFilter=T.LinearFilter
+ texZ.needsUpdate=true
+ return new T.MeshLambertMaterial({map:texZ,alphaTest:.5,transparent:false,side:T.DoubleSide})
+}
+
 function stroitAvtodrom(dannye,d,n,g,R,tverdoe,krugloe){
  const fino=n===2
  const vias=[],predios=[],derevya=[]
@@ -1192,43 +1260,88 @@ function stroitAvtodrom(dannye,d,n,g,R,tverdoe,krugloe){
  const kontur=AVTODROM_KONTUR,cx=40306,cz=36791
  const vnutr=(x,z,s)=>{const dx=cx-x,dz=cz-z,l=Math.hypot(dx,dz)||1;return [x+dx/l*s,z+dz/l*s]}
 
- // 1. Сетчатое ограждение по контуру, проём на северной стороне.
- for(let i=0;i<kontur.length;i++){
-  const a=kontur[i],b=kontur[(i+1)%kontur.length]
+ // 1. Сетчатое ограждение вокруг автодрома. Стороны, попавшие в коридоры #111, сдвигаем наружу целиком.
+ const naruzhu=(i)=>{
+  const a=kontur[i],b=kontur[(i+1)%kontur.length],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+  let nx=-(b[1]-a[1])/len,nz=(b[0]-a[0])/len
+  const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2
+  if((mx-cx)*nx+(mz-cz)*nz<0){nx=-nx;nz=-nz}
+  return [nx,nz]
+ }
+ const vProemeBase=(x0,x1,a,b)=>{
+  const sever=Math.abs(b[1]-a[1])<3&&Math.max(a[1],b[1])<36734
+  const yug=Math.abs(b[1]-a[1])<3&&Math.min(a[1],b[1])>36850
+  const pr=sever?AVTODROM_PROEM:yug?AVTODROM_START:null
+  return !!pr&&Math.max(x0,x1)>pr[0]&&Math.min(x0,x1)<pr[1]
+ }
+ const sdvigi=[]
+ const nado=(i)=>{
+  const a=kontur[i],b=kontur[(i+1)%kontur.length],[nx,nz]=naruzhu(i)
+  for(let o=0;o<=10;o+=.25){
+   let ok=true
+   for(let k=0;k<=60&&ok;k++){
+    const x=a[0]+(b[0]-a[0])*k/60+nx*o,z=a[1]+(b[1]-a[1])*k/60+nz*o
+    if(vProemeBase(x,x,a,b))continue
+    for(const p of ZONA111_PUTI){
+     if(p.r>=2.2){
+      if(avtodromDoLinii(x,z,p.pts)<=p.r+.3){ok=false;break}
+     }
+    }
+   }
+   if(ok)return o
+  }
+  return 0
+ }
+ kontur.forEach((_,i)=>{sdvigi[i]=nado(i)})
+ if(sdvigi.length===5){const o=Math.max(sdvigi[1],sdvigi[2]);sdvigi[1]=o;sdvigi[2]=o}
+ const ugol=(i)=>{
+  const j=(i+kontur.length-1)%kontur.length,n1=naruzhu(j),n2=naruzhu(i)
+  const a=kontur[j],p=kontur[i]
+  const c1=(p[0])*n1[0]+p[1]*n1[1]+sdvigi[j]
+  const c2=p[0]*n2[0]+p[1]*n2[1]+sdvigi[i]
+  const det=n1[0]*n2[1]-n1[1]*n2[0]
+  if(Math.abs(det)<1e-6)return [p[0]+n2[0]*sdvigi[i],p[1]+n2[1]*sdvigi[i]]
+  return [(c1*n2[1]-n1[1]*c2)/det,(n1[0]*c2-c1*n2[0])/det]
+ }
+ const ograda=kontur.map((_,i)=>ugol(i))
+ postavleno.sdvigi=sdvigi
+ for(let i=0;i<ograda.length;i++){
+  const a=ograda[i],b=ograda[(i+1)%ograda.length]
   const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),ry=Math.atan2(dx,dz)
   const nSec=Math.max(1,Math.round(len/3)),sec=len/nSec
-  const sever=Math.abs(dz)<3&&Math.max(a[1],b[1])<36730
+  const tochka=k=>[a[0]+dx*k/nSec,a[1]+dz*k/nSec]
+  const proem=k=>{const p=tochka(k),q=tochka(k+1);return vProemeBase(p[0],q[0],a,b)}
   for(let k=0;k<nSec;k++){
-   const t0=k/nSec,t1=(k+1)/nSec
-   const p0=[a[0]+dx*t0,a[1]+dz*t0],p1=[a[0]+dx*t1,a[1]+dz*t1]
-   const mx=(p0[0]+p1[0])/2,mz=(p0[1]+p1[1])/2
-   const yug=Math.abs(dz)<3&&Math.min(a[1],b[1])>36850
-   const vProeme=(q0,q1,pr)=>Math.max(q0[0],q1[0])>pr[0]&&Math.min(q0[0],q1[0])<pr[1]
-   const proem=(sever&&vProeme(p0,p1,AVTODROM_PROEM))||(yug&&vProeme(p0,p1,AVTODROM_START))
-   const PR=sever?AVTODROM_PROEM:AVTODROM_START
-   const stolb=(p,vorota)=>{
-    if(!chisto(p[0],p[1],.15))return
-    const y=altura(p[0],p[1]),h=vorota?2.3:2.0
-    B.stolb.push(mat4(p[0],y+h/2,p[1],vorota?.16:.1,h,vorota?.16:.1,ry))
+   if(proem(k))continue
+   const p0=tochka(k),p1=tochka(k+1)
+   // Если сдвинутая секция всё ещё пересекает коридор, пробуем отодвинуть её дальше наружу.
+   const [nx,nz]=naruzhu(i)
+   let vybor=null
+   for(const o of [0,.5,1,1.5,2]){
+    const q0=[p0[0]+nx*o,p0[1]+nz*o],q1=[p1[0]+nx*o,p1[1]+nz*o]
+    let ok=true
+    for(let j=0;j<=8&&ok;j++){
+     const x=q0[0]+(q1[0]-q0[0])*j/8,z=q0[1]+(q1[1]-q0[1])*j/8
+     if(!chisto(x,z,.2)||zanyato111(x,z,.25))ok=false
+    }
+    if(ok){vybor=[q0,q1];break}
    }
-   if(!proem&&!(k>0&&((sever&&vProeme([a[0]+dx*(k-1)/nSec,a[1]+dz*(k-1)/nSec],p0,AVTODROM_PROEM))||(yug&&vProeme([a[0]+dx*(k-1)/nSec,a[1]+dz*(k-1)/nSec],p0,AVTODROM_START)))))stolb(p0,false)
-   if(k===nSec-1&&!proem)stolb(p1,false)
-   if(proem){
-    // стойки ворот по краям проёма
-    if(!(k>0&&vProeme([a[0]+dx*(k-1)/nSec,a[1]+dz*(k-1)/nSec],p0,PR)))stolb(p0,true)
-    const sled=[a[0]+dx*(k+2)/nSec,a[1]+dz*(k+2)/nSec]
-    if(k===nSec-1||!vProeme(p1,sled,PR))stolb(p1,true)
-    continue
-   }
-   if(!chisto(mx,mz,.2)||!chisto(p0[0],p0[1],.1)||!chisto(p1[0],p1[1],.1))continue
-   if(zanyato111(mx,mz,.3)||zanyato111(p0[0],p0[1],.2)||zanyato111(p1[0],p1[1],.2))continue
-   const y0=altura(p0[0],p0[1]),y1=altura(p1[0],p1[1]),ym=(y0+y1)/2
+   if(!vybor)continue
+   const [u,v]=vybor
+   const mx=(u[0]+v[0])/2,mz=(u[1]+v[1])/2
+   const y0=altura(u[0],u[1]),y1=altura(v[0],v[1]),ym=(y0+y1)/2
    const rx=-Math.atan2(y1-y0,sec),l3=Math.hypot(sec,y1-y0)
    B.setka.push(mat4(mx,ym+1.0,mz,.03,1.7,l3,ry,rx))
    B.relsa.push(mat4(mx,ym+1.9,mz,.06,.06,l3,ry,rx))
-   tverdoe(mx,mz,.12,sec+.05,ry)
-   postavleno.tverdye.push({tip:'ograda',x:mx,z:mz,r:.1})
+   tverdoe(mx,mz,.12,sec-.05,ry)
+   postavleno.tverdye.push({tip:'ograda',x:mx,z:mz,r:.1,x1:u[0],z1:u[1],x2:v[0],z2:v[1]})
    postavleno.ograda++
+   for(const [q,vorota] of [[u,k>0&&proem(k-1)],[v,k<nSec-1&&proem(k+1)]]){
+    if(!vorota&&q===v&&k<nSec-1)continue
+    if(B.stolb.some(m=>Math.hypot(m.elements[12]-q[0],m.elements[14]-q[1])<.2))continue
+    const y=altura(q[0],q[1]),h=vorota?2.3:2.0
+    B.stolb.push(mat4(q[0],y+h/2,q[1],vorota?.16:.1,h,vorota?.16:.1,ry))
+   }
   }
  }
 
@@ -1239,10 +1352,12 @@ function stroitAvtodrom(dannye,d,n,g,R,tverdoe,krugloe){
   const len=Math.hypot(b[0]-a[0],b[1]-a[1]),cnt=Math.max(1,Math.round(len/24))
   for(let k=0;k<=cnt;k++){
    const t=k===0?.06:k===cnt?.94:k/cnt
-   const p=vnutr(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,1.3)
+   const bx=a[0]+(b[0]-a[0])*t,bz=a[1]+(b[1]-a[1])*t,[nx,nz]=naruzhu(i)
+   const p=[1.3].map(v=>vnutr(bx,bz,v)).concat([1,1.5,2,2.5,3,3.5,4].map(v=>[bx+nx*(sdvigi[i]+v),bz+nz*(sdvigi[i]+v)]))
+    .find(q=>chisto(q[0],q[1],.3)&&!zanyato111(q[0],q[1],.55)&&!cercaArbol(q[0],q[1],1.5,derevya))
+   if(!p)continue
    if(p[1]<36732&&p[0]>AVTODROM_PROEM[0]-3&&p[0]<AVTODROM_PROEM[1]+3)continue
    if(fonari.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<9))continue
-   if(!chisto(p[0],p[1],.3)||zanyato111(p[0],p[1],.3))continue
    fonari.push(p)
   }
  }
@@ -1269,26 +1384,26 @@ function stroitAvtodrom(dannye,d,n,g,R,tverdoe,krugloe){
    if(!best||dd<best.dd)best={dd,nx:-vz/l,nz:vx/l,px:a[0]+vx*t,pz:a[1]+vz*t}
   }
   let vybor=null
-  for(const s of [1,-1])for(const off of [2.6,3.0,3.4,3.8,4.2]){
-   const px=best.px+best.nx*off*s,pz=best.pz+best.nz*off*s
-   if(chisto(px,pz,.25,1.2)&&!zanyato111(px,pz,.4)){vybor=[px,pz];break}
+  const ogradaSeg=postavleno.tverdye.filter(o=>o.tip==='ograda')
+  const dalekoOtOgrady=(px,pz)=>ogradaSeg.every(o=>Math.sqrt(distSeg2(px,pz,o.x1,o.z1,o.x2,o.z2))>=.8)
+  search:
+  for(const along of [0,3,-3,6,-6,9,-9,12,-12])for(const off of [6.7,7,7.4,7.8,8.3,9,9.8,10.6,12,14])for(const s of [1,-1]){
+   const px=best.px+best.nx*off*s-best.nz*along,pz=best.pz+best.nz*off*s+best.nx*along
+   if(!chisto(px,pz,.25,1.2)||zanyato111(px,pz,.65)||naDorozhkeIgry(px,pz,d?.[2]))continue
+   if(!dalekoOtOgrady(px,pz))continue
+   if(fonari.some(q=>Math.hypot(q[0]-px,q[1]-pz)<1.5))continue
+   if(postavleno.tverdye.some(o=>o.tip==='znak'&&Math.hypot(o.x-px,o.z-pz)<4))continue
+   vybor=[px,pz];break search
   }
   if(!vybor)return
   const [px,pz]=vybor,y=altura(px,pz)
   // лицевая сторона щита смотрит навстречу движению: heading h
   const ry=-h
-  B.znakStolb.push(mat4(px,y+1.25,pz,.08,2.5,.08))
-  if(tip==='krug'){
-   B.znakBelyy.push(mat4(px,y+2.45,pz,.62,.62,.05,ry,Math.PI/2))
-   B.znakKrasnyy.push(mat4(px,y+2.45,pz,.7,.7,.03,ry,Math.PI/2))
-  }else if(tip==='treug'){
-   B.znakBelyy.push(mat4(px,y+2.45,pz,.8,.7,.05,ry,0,Math.PI))
-   B.znakKrasnyy.push(mat4(px,y+2.45,pz,.9,.8,.03,ry,0,Math.PI))
-  }else{
-   B.znakSiniy.push(mat4(px,y+2.45,pz,.62,.62,.05,ry,0,Math.PI/4))
-  }
+  B.znakStolb.push(mat4(px,y+1.02,pz,.08,2.04,.08))
+  const list=B['simvol_'+tip]||(B['simvol_'+tip]=[])
+  list.push(mat4(px,y+2.45,pz,.9,.9,1,ry))
   krugloe(px,pz,.07)
-  postavleno.tverdye.push({tip:'znak',x:px,z:pz,r:.07})
+  postavleno.tverdye.push({tip:'znak',x:px,z:pz,r:.07,simvol:tip==='krug'?'20':tip==='treug'?'уступите дорогу':'пешеходный переход'})
   postavleno.znaki++
  }
  znak(40333,36844,0,'krug')          // ограничение скорости, восточный проезд на север
@@ -1326,10 +1441,11 @@ function stroitAvtodrom(dannye,d,n,g,R,tverdoe,krugloe){
  for(let i=0;i<kontur.length;i++){
   const a=kontur[i],b=kontur[(i+1)%kontur.length],len=Math.hypot(b[0]-a[0],b[1]-a[1])
   for(let s=3;s<len-2;s+=4.5){
-   const t=s/len,p=vnutr(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,1.6)
+   const t=s/len,bx=a[0]+(b[0]-a[0])*t,bz=a[1]+(b[1]-a[1])*t,[nx,nz]=naruzhu(i)
+   const p=[vnutr(bx,bz,1.6)].concat([1.2,1.7,2.2,2.7,3.2].map(v=>[bx+nx*(sdvigi[i]+v),bz+nz*(sdvigi[i]+v)]))
+    .find(q=>chisto(q[0],q[1],.9,.8)&&!cercaArbol(q[0],q[1],2,derevya)&&!zanyato111(q[0],q[1],.9)&&!fonari.some(f=>Math.hypot(f[0]-q[0],f[1]-q[1])<1.5))
+   if(!p)continue
    if(p[1]<36733&&p[0]>AVTODROM_PROEM[0]-3&&p[0]<AVTODROM_PROEM[1]+3)continue
-   if(!chisto(p[0],p[1],.9,.8)||cercaArbol(p[0],p[1],2,derevya)||zanyato111(p[0],p[1],.9))continue
-   if(fonari.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<1.5))continue
    kusty.push(p)
   }
  }
@@ -1339,15 +1455,17 @@ function stroitAvtodrom(dannye,d,n,g,R,tverdoe,krugloe){
  }
  for(const p of [[40270,36700],[40280,36700],[40290,36700],[40300,36700],[40270,36710],[40290,36710],[40300,36710],[40330,36690],[40340,36690],[40330,36706],[40340,36706]])
   if(chisto(p[0],p[1],.9,.8)&&!naDorozhkeIgry(p[0],p[1],d?.[2])&&!cercaArbol(p[0],p[1],2.5,derevya)&&!zanyato111(p[0],p[1],.9))kusty.push(p)
+ for(let i=kusty.length-1;i>=0;i--){const q=kusty[i];if(postavleno.tverdye.some(o=>o.tip==='znak'&&Math.hypot(o.x-q[0],o.z-q[1])<1.5))kusty.splice(i,1)}
  kusty.forEach(([x,z],i)=>{
   const y=altura(x,z),s=1.3+(i%3)*.2
   B.kust.push(mat4(x,y+.55,z,s,1.1,s))
   postavleno.kust.push([x,z])
  })
  const derevyaNov=[]
- for(const p of [[40264,36740],[40263.5,36840],[40349.5,36740],[40349.8,36840],[40266,36702],[40286,36706],[40304,36702],[40336,36698],[40330,36714]]){
+ for(const p of [[40256.5,36740],[40257,36840],[40354.5,36740],[40357,36840],[40266,36702],[40286,36706],[40304,36702],[40336,36698],[40330,36714]]){
   const [x,z]=p
   if(!chisto(x,z,1.0,.8)||cercaArbol(x,z,5.5,derevya)||naDorozhkeIgry(x,z,d?.[2])||zanyato111(x,z,2.2))continue
+  if(fonari.some(q=>Math.hypot(q[0]-x,q[1]-z)<2))continue
   if(derevyaNov.some(q=>Math.hypot(q[0]-x,q[1]-z)<6))continue
   if(!enPoligono(x,z,kontur)&&z>36728&&z<36855)continue
   derevyaNov.push(p)
@@ -1385,9 +1503,11 @@ function stroitAvtodrom(dannye,d,n,g,R,tverdoe,krugloe){
  dob(R.geo.avCyl,M.hierro,B.fonar,'fonari',true)
  dob(R.geo.box,M.avLampa,B.lampa,'lampy')
  dob(R.geo.avCyl,M.avStolb,B.znakStolb,'znaki-stolby')
- dob(R.geo.avCyl,M.avKrasnyy,B.znakKrasnyy,'znaki-krasnye')
- dob(R.geo.avCyl,M.avBelyy,B.znakBelyy,'znaki-belye')
- dob(R.geo.box,M.avSiniy,B.znakSiniy,'znaki-sinie')
+ R.geo.avZnak??=new T.PlaneGeometry(1,1)
+ for(const tip of ['krug','treug','siniy']){
+  M['avZnak_'+tip]??=znakMaterial(tip)
+  dob(R.geo.avZnak,M['avZnak_'+tip],B['simvol_'+tip]||[],'znak-'+tip)
+ }
  dob(R.geo.box,M.avPodstavka,B.podstavka,'konusy-podstavki')
  dob(R.geo.avKonus,M.avKonus,B.konus,'konusy')
  dob(R.geo.avCyl,M.avBelyy,B.polosa,'konusy-polosy')

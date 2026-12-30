@@ -74,6 +74,7 @@ import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {taxiNpc as crearTaxiNpc} from './taxiNpc.js'
 import {autoescuela} from './autoescuela.js'
 import {autoescuelaLugar} from './autoescuelaLugar.js'
+import {avtosalonAster} from './avtosalonAster.js'
 import {COMIDAS,taller} from './economia.js'
 import {arsenal,pesos} from './arsenal.js'
 import {personajes,puntoMini} from './personajes.js'
@@ -649,6 +650,7 @@ if(inicioActivo){
 }
 const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id),inicio:inicioActivo})
 const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
+const площадкаАвтосалона=avtosalonAster({activo:esPavlodar})
 const gruz=gruzchik({p,altura,say,hud:$('#hud'),activo:esPavlodar,ocupado:()=>mision.activa||camello.activo||!!escuela?.activa})
 let centro=null,escuela=null
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa||!!escuela?.activa,buscado:()=>ley.estrellas,
