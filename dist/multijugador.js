@@ -19,17 +19,28 @@ import {semilla,iniciarCaida,posarCaida,libreParaCaer,personaJugador} from './en
 import {tr,sinIdioma} from './idioma.js'
 import {leerPartida,guardarPartida,apodoCuentaActiva} from './almacenCuenta.js'
 import {doble,glifo,segun} from './leyendas.js'
+import {esPavlodar} from './pavlodarMundo.js'
+import {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas} from './redConfig.js'
+export {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas}
 
-const opciones=new URLSearchParams(location.search)
-const SERVIDOR='wss://salas.bogo.town'
+const opciones=new URLSearchParams(globalThis.location?.search||'')
 function preferencia(clave){
  const v=leerPartida(clave)||''
- if(clave==='nombre'&&!v)return apodoCuentaActiva().slice(0,18)
+ if(clave==='nombre'&&!v)return apodoCuentaActiva().trim().slice(0,MAX_NOMBRE)
  return v
 }
-const ENVIO=.1,PREMIO=2000,CUPO=50
-// Se dibuja con un pequeño atraso, entre dos posiciones conocidas: así el paso y los carros van parejos aunque la red no.
-const ATRASO=.14,ADELANTO=.25
+function apodoActual(){
+ const deCuenta=apodoCuentaActiva().trim().slice(0,MAX_NOMBRE)
+ return deCuenta||preferencia('nombre').trim().slice(0,MAX_NOMBRE)
+}
+// 5 Hz máx. al moverse, más un latido espaciado. Sin premio en dinero en Pavlodar para evitar abuso económico PvP.
+// Jugadores en el minimapa y en el mapa grande: sólo a esta distancia.
+const CERCA_MAPA=500
+// En Pavlodar no hay daño entre jugadores ni partidas a muerte.
+const SIN_PVP=esPavlodar
+const ENVIO=.2,KEEPALIVE_MS=25000,PREMIO=esPavlodar?0:2000,CUPO=50,MAX_REINTENTOS=4
+// Se dibuja con un pequeño atraso ajustado a 5 Hz, entre dos posiciones conocidas.
+const ATRASO=.24,ADELANTO=.35
 // Personajes completos a la vez, los más cercanos. Cada uno son unos miles de triángulos y su propio esqueleto, así que
 // el cupo baja solo si el equipo no llega a unos 40 cuadros por segundo y vuelve a subir si le sobra.
 const PERSONAJES=telefono?[4,8]:[8,28],CERCA=140,LEJOS=420
@@ -38,8 +49,10 @@ const PERSONA_CHOQUE={ancho:.2,largo:.2,centro:0},MOTO_CHOQUE={ancho:.36,largo:.
 const COLORES=['#ff5c5c','#4fc3ff','#ffd84f','#7dff9b','#ff8cf0','#4f7dff','#c6ff4f','#4fffe0']
 
 export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,ir}){
- let ws=null,yo=null,nombre=preferencia('nombre'),sala=opciones.get('sala')||preferencia('sala')||'parche'
- let reloj=0,tiempo=0,envio=0,reintento=0,ultimaPose='',enviada=0,ultimaFicha='',ultimoTiro=0,bajas=0,caido=false,estado=null,visto=0,buscarAmigo=false
+ const servidor=resolverServidor()
+ let ws=null,yo=null,nombre=apodoActual(),sala=esPavlodar?SALA_PAVLODAR:(opciones.get('sala')||preferencia('sala')||'parche')
+ let repetirFinal=0
+ let reloj=0,tiempo=0,envio=0,reintento=0,reintentos=0,ultimaPose='',enviada=0,movioPendiente=false,ultimaFicha='',ultimoTiro=0,bajas=0,caido=false,estado=null,visto=0,buscarAmigo=false
  // Los que ya estaban al entrar: sólo el recién llegado se corre.
  const antes=new Set()
  const otros=new Map()
@@ -77,7 +90,20 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   abrir.setAttribute('aria-expanded',String(abierto))
   abrir.textContent=abierto?tr('Ocultar panel ×'):yo?tr('Mi sala'):tr('Jugar en línea')
  }
- abrir.onclick=()=>mostrar(panel.hidden)
+ abrir.onclick=()=>{if(panel.hidden){nombre=apodoActual();pintar()}mostrar(panel.hidden)}
+ // Tab abre y cierra la lista de jugadores en línea. No se toca mientras se escribe, con un menú abierto
+ // o cuando el foco está en un control: ahí Tab sigue moviendo el foco como siempre.
+ const MENUS_ABIERTOS='#barrio:not([hidden]),#help:not([hidden]),#tienda:not([hidden]),#ropa:not([hidden]),#ropero:not([hidden]),#taller:not([hidden]),#casa:not([hidden]),#charla:not([hidden]),#creditos:not([hidden]),#tecladoMando:not([hidden]),#finPartida:not([hidden]),#otraPestana,#cuentaCaja'
+ addEventListener('keydown',e=>{
+  if(e.key!=='Tab'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return
+  const el=document.activeElement
+  if(el&&el!==document.body&&el.id!=='game'&&(el.matches?.('input,textarea,select,a[href],[contenteditable],[tabindex]:not([tabindex="-1"])')||(el.tagName==='BUTTON'&&el.id!=='abrirSala'&&el.id!=='salaMando')))return
+  if(!form.hidden||document.querySelector(MENUS_ABIERTOS))return
+  if(document.getElementById('cargaInicial')?.hidden===false)return
+  e.preventDefault()
+  if(panel.hidden){nombre=apodoActual();pintar()}
+  mostrar(panel.hidden)
+ },true)
  hud.appendChild(abrir)
  mostrar(opciones.has('sala'))
  // Que escribir el nombre no mueva al jugador ni dispare atajos
@@ -86,23 +112,39 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  hud.appendChild(panel)
 
  function pintar(){
-  if(!ws){
+  if(!servidor){
    panel.innerHTML=`<b>${tr('Jugar en línea')}</b>
-    <input class="nombre" placeholder="${tr('Tu nombre')}" maxlength="18" value="${esc(nombre)}">
-    <input class="sala" placeholder="${tr('Sala')}" maxlength="32" value="${esc(sala)}">
+    <small>${tr('El servidor en línea aún no está activo. El modo de un jugador funciona con normalidad.')}</small>`
+   return
+  }
+  if(!ws){
+   nombre=apodoActual()
+   const cuentaApodo=apodoCuentaActiva().trim().slice(0,MAX_NOMBRE)
+   const campoNombre=cuentaApodo
+    ?`<small>${tr('Cuenta: {nombre}',{nombre:esc(cuentaApodo)})}</small>`
+    :`<input class="nombre" placeholder="${tr('Tu nombre')}" maxlength="${MAX_NOMBRE}" value="${esc(nombre)}">`
+   const campoSala=esPavlodar
+    ?`<small>${tr('Ciudad: Pavlodar')}</small>`
+    :`<input class="sala" placeholder="${tr('Sala')}" maxlength="32" value="${esc(sala)}">`
+   panel.innerHTML=`<b>${tr('Jugar en línea')}</b>
+    ${campoNombre}
+    ${campoSala}
     <button class="entrar">${tr('Entrar')}</button><small>${tr('Al entrar compartes tu nombre y posición en el juego con los demás de la sala.')}</small>`
    panel.querySelector('.entrar').onclick=()=>{
-    nombre=panel.querySelector('.nombre').value.trim().slice(0,18)||tr('Jugador')
-    sala=(panel.querySelector('.sala').value.trim().toLowerCase().replace(/[^\w-]/g,'')||'parche').slice(0,32)
-    guardarPartida('nombre',nombre);guardarPartida('sala',sala)
+    const inputNombre=panel.querySelector('.nombre')
+    nombre=(cuentaApodo||inputNombre?.value.trim()||'').slice(0,MAX_NOMBRE)||tr('Jugador')
+    sala=esPavlodar?SALA_PAVLODAR:((panel.querySelector('.sala')?.value.trim().toLowerCase().replace(/[^\w-]/g,'')||'parche').slice(0,32))
+    if(!cuentaApodo)guardarPartida('nombre',nombre)
+    if(!esPavlodar)guardarPartida('sala',sala)
     buscarAmigo=true;conectar(true)
    }
    return
   }
-  const lista=[...otros.values()].sort((a,b)=>(b.bajas||0)-(a.bajas||0)||a.nombre.localeCompare(b.nombre)).map(o=>`<li><span style="color:${o.color}">${esc(o.nombre||'…')}</span><i>${tr('{n} bajas',{n:o.bajas||0})} <button class="ir" data-id="${esc(o.id)}">${tr('Ir')}</button></i></li>`).join('')
-  panel.innerHTML=`<b>${tr('Sala {sala}',{sala:esc(sala)})}</b> · ${yo?tr('{n} en línea',{n:otros.size+1}):tr('conectando…')}
-   <ul><li><span>${tr('{nombre} (tú)',{nombre:esc(nombre)})}</span><i>${tr('{n} bajas',{n:bajas})}</i></li>${lista}</ul>
-   <button class="partida">${partida?tr('Partida en juego'):tr('Empezar partida (10 bajas · 5 min)')}</button>
+  const lista=[...otros.values()].sort((a,b)=>SIN_PVP?a.nombre.localeCompare(b.nombre):(b.bajas||0)-(a.bajas||0)||a.nombre.localeCompare(b.nombre)).map(o=>`<li><span style="color:${o.color}">${esc(o.nombre||'…')}</span><i>${SIN_PVP?'':tr('{n} bajas',{n:o.bajas||0})+' '}<button class="ir" data-id="${esc(o.id)}">${tr('Ir')}</button></i></li>`).join('')
+  const estadoRed=yo?tr('{n} en línea',{n:otros.size+1}):reintentos>0?tr('Sin conexión · reintentando…'):tr('conectando…')
+  panel.innerHTML=`<b>${esPavlodar?tr('Ciudad: Pavlodar'):tr('Sala {sala}',{sala:esc(sala)})}</b> · ${estadoRed}
+   <ul><li><span>${tr('{nombre} (tú)',{nombre:esc(nombre)})}</span><i>${SIN_PVP?'':tr('{n} bajas',{n:bajas})}</i></li>${lista}</ul>
+   ${SIN_PVP?'':`<button class="partida">${partida?tr('Partida en juego'):tr('Empezar partida (10 bajas · 5 min)')}</button>`}
    <button class="invitar">${tr('Copiar invitación')}</button> <button class="gris salir">${tr('Salir')}</button>`
   panel.querySelector('.invitar').onclick=()=>{
    const url=new URL(location.href);url.pathname=sinIdioma(url.pathname);url.search='?sala='+encodeURIComponent(sala)
@@ -115,6 +157,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    irCon(o)
   }
   const boton=panel.querySelector('.partida')
+  if(!boton)return
   boton.disabled=!!partida
   boton.onclick=()=>{if(partida||!yo)return;enviar({t:'partida',dura:300,meta:10});empezarPartida(300,10,'')}
  }
@@ -162,7 +205,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    final.querySelector('button').onclick=()=>{final.hidden=true}
    final.hidden=false
    partida=null;marcador.hidden=true
-   if(!empate&&lider.nombre.endsWith('(tú)')){arsenal.sumar(10000);say(tr('¡Ganaste la partida! +{plata}',{plata:pesos(10000)}))}
+   if(!empate&&lider.nombre.endsWith('(tú)')){if(esPavlodar)say(tr('¡Ganaste la partida!'));else{arsenal.sumar(10000);say(tr('¡Ganaste la partida! +{plata}',{plata:pesos(10000)}))}}
   }
  }
 
@@ -232,32 +275,41 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  // prueban las salas -2 a -5 y se vuelve a la pedida. Quien ya había entrado espera la suya, para no separarse.
  let pedida='',intento=1,entro=false
  function conectar(nueva){
+  if(!servidor){pintar();return}
   desconectar(true)
-  if(nueva){pedida=sala;intento=1;entro=false}
+  if(nueva){pedida=sala;intento=1;entro=false;reintentos=0}
   let w,abrio=false
-  try{w=new WebSocket(SERVIDOR+'/plaza/'+encodeURIComponent(sala))}catch{pintar();say(tr('No se pudo conectar a la sala'));return}
+  try{w=new WebSocket(servidor+'/plaza/'+encodeURIComponent(sala))}catch{ws=null;pintar();say(tr('No se pudo conectar a la sala'));return}
   ws=w;yo=null;pintar()
   w.onmessage=e=>{if(ws!==w||typeof e.data!=='string'||e.data.length>32768)return;let m;try{m=JSON.parse(e.data)}catch{return};recibir(m)}
   w.onopen=()=>{abrio=true}
   w.onclose=e=>{
    if(ws!==w)return
    if(e?.code===1008){desconectar(false);say(tr('La sala cerró tu conexión por mandar demasiados mensajes'));return}
-   const otra=!abrio&&!entro&&globalThis.navigator?.onLine!==false
+   const otra=!esPavlodar&&!abrio&&!entro&&globalThis.navigator?.onLine!==false
    if(otra){intento=intento%5+1;sala=intento>1?pedida.slice(0,30)+'-'+intento:pedida}
-   limpiarSala();yo=null;mostrar(!panel.hidden);pintar()
-   // Reintenta en silencio si se cayó la conexión
-   reintento=setTimeout(()=>{if(ws===w)conectar()},otra&&intento>1?250:2500)
+   limpiarSala();yo=null
+   if(reintentos>=MAX_REINTENTOS){
+    ws=null;reintentos=0;mostrar(!panel.hidden);pintar()
+    say(tr('No se pudo conectar al servidor en línea. Puedes seguir jugando solo.'))
+    return
+   }
+   const espera=[1500,3000,6000,10000][reintentos++]
+   mostrar(!panel.hidden);pintar()
+   // Reintento acotado para no saturar si el servidor está caído.
+   reintento=setTimeout(()=>{if(ws===w)conectar()},otra&&intento>1?250:espera)
   }
   w.onerror=()=>{}
  }
  function desconectar(silencio){
   clearTimeout(reintento)
   const w=ws;ws=null;yo=null
+  if(!silencio)reintentos=0
   try{w?.close()}catch{}
   limpiarSala()
   if(!silencio){sala=pedida||sala;mostrar(false);pintar();say(tr('Saliste de la sala'))}
  }
- function enviar(m){if(ws?.readyState===1)ws.send(JSON.stringify(m))}
+ function enviar(m){if(SIN_PVP&&(m.t==='golpe'||m.t==='baja'||m.t==='puno'||m.t==='partida'))return;if(ws?.readyState===1)ws.send(JSON.stringify(m))}
  // Lo que cambia poco va aparte: en qué anda (carro, moto, bus) y sus bajas.
  function vehiculo(c){
   if(!c)return ''
@@ -278,11 +330,31 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   enviarFicha()
   const d=[n(p.x,2),n(p.z,2),n(piso.offset,2),c?n(c.avion?c.nivel:0,1):n(piso.apoyo()+(propio?.elevacion||0),3),n(c?c.a??p.a:p.a,3),quieto?0:n(p.v,2),c?1:0,
    propio?.modelo>0?propio.modelo:0,propio?.apuntar?1:0,n(propio?.pitch,2),quieto?0:n(propio?.salto,2)]
-  // Quien está quieto sólo avisa una vez por segundo.
-  const clave=d.join()
-  if(clave===ultimaPose&&performance.now()-enviada<950)return
-  ultimaPose=clave;enviada=performance.now()
-  enviar({t:'p',d})
+  // Sólo envía al moverse (hasta 5 Hz), manda un cierre (q:1) al detenerse y un latido cada 25 s.
+  const clave=d.join(),ahoraMs=performance.now()
+  if(clave!==ultimaPose){
+   const paro=quieto||(movioPendiente&&d[5]===0)
+   ultimaPose=clave;enviada=ahoraMs;movioPendiente=!paro
+   repetirFinal=ahoraMs+1000
+   enviar(paro?{t:'p',d,q:1}:{t:'p',d})
+   return
+  }
+  if(movioPendiente){
+   enviada=ahoraMs;movioPendiente=false;repetirFinal=ahoraMs+1000
+   enviar({t:'p',d,q:1})
+   return
+  }
+  // Una sola confirmación posterior: si el servidor descartó la posición final por exceso de mensajes,
+  // los demás no se quedan con la anterior hasta el latido de 25 s.
+  if(repetirFinal&&ahoraMs>=repetirFinal){
+   repetirFinal=0;enviada=ahoraMs
+   enviar({t:'p',d,q:1})
+   return
+  }
+  if(ahoraMs-enviada>=KEEPALIVE_MS){
+   enviada=ahoraMs
+   enviar({t:'p',d})
+  }
  }
  // El juego se detiene en pausa, al viajar y con la pestaña oculta. Sin este
  // latido los demás no ven a quien entró así, o lo ven caminando en el sitio.
@@ -326,18 +398,19 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(Math.hypot(p.x-o.meta.x,p.z-o.meta.z)>25)irCon(o)
  }
  function posicion(o,d){
-  if(!Array.isArray(d)||d.length!==11||!d.every(Number.isFinite)||Math.abs(d[0])>15500||Math.abs(d[1])>25000)return
+  if(!Array.isArray(d)||d.length!==11||!d.every(Number.isFinite)||!coordenadasValidas(d[0],d[1]))return
   const [x,z,n,h,a,v,s,m,ap,pi,sa]=d
   Object.assign(o.meta,{x,z,n,h:h>=-2&&h<=(s?4000:12)?h:null,a,v,s:!!s,m:Number.isInteger(m)&&m>=0&&m<ARMAS.length?m:0,ap:!!ap,
    pi:Math.max(-1.6,Math.min(1.6,pi)),sa:Math.max(0,Math.min(32,sa))})
   const llega=performance.now()/1000,ultima=o.camino.at(-1)
-  // La red entrega unas antes y otras después, aunque salieron parejas. Se les devuelve el compás: si no, el carro que
-  // va derecho se ve a tirones.
+  // La red entrega unas antes y otras después, aunque salieron parejas (5 Hz). Se les devuelve el compás.
   const espera=ultima?llega-ultima.t:0
-  if(ultima&&espera<.35)o.compas+=(Math.max(.05,Math.min(.25,espera))-o.compas)*.1
-  const debia=ultima?ultima.t+o.compas:llega,t=ultima&&Math.abs(llega-debia)<.09?debia+(llega-debia)*.12:llega
+  if(ultima&&espera<.6)o.compas+=(Math.max(.12,Math.min(.4,espera))-o.compas)*.1
+  const debia=ultima?ultima.t+o.compas:llega,t=ultima&&Math.abs(llega-debia)<.14?debia+(llega-debia)*.12:llega
   // Un salto grande (murió, viajó con el mapa) no se recorre: empieza de nuevo allá.
   if(ultima&&Math.hypot(x-ultima.x,z-ultima.z)>40){o.camino.length=0;o.salto=true}
+  // Tras estar quieto, empieza a moverse desde la última posición conocida.
+  else if(ultima&&espera>.6)o.camino.push({...ultima,t:t-ENVIO})
   o.camino.push({t,x,z,a,n})
   if(o.camino.length>12)o.camino.shift()
   if(!o.listo){
@@ -358,8 +431,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(m.t==='hola'){
    if(yo||m.de||typeof m.id!=='string'||!Array.isArray(m.jugadores)||m.jugadores.length>=CUPO||
       m.jugadores.some(j=>typeof j?.id!=='string'||typeof j.nombre!=='string'))return
-   yo=m.id;mostrar(false);ultimaPose=ultimaFicha='';enviar({t:'entrar',nombre});enviarPosicion()
-   for(const j of m.jugadores){antes.add(j.id);const o=otro(j.id);o.nombre=j.nombre.slice(0,18);etiquetar(o);ficha(o,j.f);posicion(o,j.d)}
+   yo=m.id;reintentos=0;mostrar(false);ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar({t:'entrar',nombre});enviarPosicion(true)
+   for(const j of m.jugadores){antes.add(j.id);const o=otro(j.id);o.nombre=j.nombre.slice(0,MAX_NOMBRE);etiquetar(o);ficha(o,j.f);posicion(o,j.d)}
    const desviada=!entro&&sala!==pedida;entro=true
    say(desviada?tr('No se pudo entrar a {llena}. Quedaste en la sala {sala}.',{llena:pedida,sala}):m.jugadores.length>6?tr('Entraste a la sala {sala} · {n} en línea',{sala,n:m.jugadores.length+1}):
     m.jugadores.length?tr('Entraste a la sala {sala} · {nombres}',{sala,nombres:m.jugadores.map(j=>j.nombre).join(', ')}):
@@ -380,14 +453,15 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   const anunciar=(o,texto)=>{if(otros.size<=8)say(texto);linea('',texto,'#9fe6ff')}
   if(m.t==='sale'){const o=otros.get(m.de);if(o){if(o.nombre)anunciar(o,tr('{nombre} salió',{nombre:o.nombre}));quitar(o);otros.delete(m.de);pintar()}return}
   const o=otro(m.de)
-  if(m.t==='entrar'){const nuevo=!o.nombre;o.nombre=m.nombre.slice(0,18);etiquetar(o);if(nuevo)anunciar(o,tr('{nombre} entró a la sala',{nombre:o.nombre}));pintar()}
+  if(m.t==='entrar'){const nuevo=!o.nombre;o.nombre=m.nombre.slice(0,MAX_NOMBRE);etiquetar(o);if(nuevo)anunciar(o,tr('{nombre} entró a la sala',{nombre:o.nombre}));pintar()}
   else if(m.t==='f')ficha(o,m)
   else if(m.t==='tiro'){trazo(m);o.ataque=0;sonar?.(ARMAS[o.meta.m]?.id,{x:+m.x,z:+m.z})}
   else if(m.t==='puno')o.ataque=0
   else if(m.t==='cae'){o.caida=0.001;linea('',tr('{nombre} cayó',{nombre:o.nombre||tr('Alguien')}),'#ff8a7a')}
   else if(m.t==='chat')linea(o.nombre||'…',m.texto.slice(0,120),o.color)
-  else if(m.t==='partida')empezarPartida(m.dura,m.meta,o.nombre)
+  else if(m.t==='partida'){if(!SIN_PVP)empezarPartida(m.dura,m.meta,o.nombre)}
   else if(m.t==='golpe'){
+   if(SIN_PVP)return
    const antes=salud.muerto
    // Los puños pegan completo, como a los peatones; las balas, a la mitad.
    salud.dañar(Math.min(120,+m.daño||0)*(m.p?1:.5),tr(m.c?'Te atropelló {nombre}':'Te dio {nombre}',{nombre:o.nombre||tr('alguien')}))
@@ -395,9 +469,10 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    if(!antes&&salud.muerto)enviar({t:'baja',a:m.de})
   }
   else if(m.t==='baja'){
-   bajas++;arsenal.sumar(PREMIO);enviarFicha()
+   if(SIN_PVP)return
+   bajas++;if(PREMIO>0)arsenal.sumar(PREMIO);enviarFicha()
    linea('',tr('Le diste de baja a {nombre}',{nombre:o.nombre||tr('alguien')}),'#ffdb61')
-   say(tr('¡Le diste de baja a {nombre}! +{plata}',{nombre:o.nombre||tr('alguien'),plata:pesos(PREMIO)}));pintar()
+   say(PREMIO>0?tr('¡Le diste de baja a {nombre}! +{plata}',{nombre:o.nombre||tr('alguien'),plata:pesos(PREMIO)}):tr('¡Le diste de baja a {nombre}!',{nombre:o.nombre||tr('alguien')}));pintar()
   }
  }
 
@@ -408,7 +483,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(o)return o
   const color=COLORES[semilla(id)%COLORES.length],g=new T.Group()
   g.visible=false;scene.add(g)
-  o={id,nombre:'',color,g,persona:personaJugador(id),av:null,figura:null,fase:semilla(id)%97/97,movil:null,ve:'',puesto:'',ataque:-1,caida:0,tumbo:null,camino:[],compas:.1,salto:false,
+  o={id,nombre:'',color,g,persona:personaJugador(id),av:null,figura:null,fase:semilla(id)%97/97,movil:null,ve:'',puesto:'',ataque:-1,caida:0,tumbo:null,camino:[],compas:.2,salto:false,
    meta:{x:0,z:0,n:0,h:0,a:0,v:0,s:false,m:0,ap:false,pi:0,sa:0},ahora:{x:0,z:0,n:0,a:0,v:0,vx:0,vz:0},listo:false,bajas:0,lejos:0,vida:100,dolor:0,cuerpo:{x:0,z:0,a:0,nivel:0,contorno:PERSONA_CHOQUE},atropello:-9}
   otros.set(id,o)
   etiquetar(o);figuras.pedir()
@@ -476,7 +551,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   const c=document.createElement('canvas');c.width=256;c.height=64
   const x=c.getContext('2d')
   x.font='bold 34px system-ui';x.textAlign='center';x.textBaseline='middle'
-  x.lineWidth=7;x.strokeStyle='#000c';x.strokeText(o.nombre||'…',128,28);x.fillStyle=o.color;x.fillText(o.nombre||'…',128,28)
+  x.lineWidth=7;x.strokeStyle='#000c';x.strokeText(o.nombre||'…',128,28,240);x.fillStyle=o.color;x.fillText(o.nombre||'…',128,28,240)
   // Sin heridas no hay barra.
   if(o.vida<100&&o.vida>0){x.fillStyle='#0b1518d9';x.fillRect(78,50,100,11);x.fillStyle=o.vida>60?'#4cd964':o.vida>30?'#ffcc33':'#ff4d3d';x.fillRect(80,52,96*o.vida/100,7)}
   const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false,fog:false}))
@@ -499,7 +574,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  // Rayo de una bala contra los demás jugadores (cilindro de pie, caja en carro).
  // Misma firma que tocarPeaton: devuelve {t,golpe(daño)} con t en [0,1] del tramo.
  function tocar(x,y,z,tx,ty,tz,radio=0){
-  if(!yo)return null
+  if(!yo||SIN_PVP)return null
   let mejor=null
   const u=tx-x,v=ty-y,w=tz-z
   for(const o of otros.values()){
@@ -587,6 +662,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   for(const o of otros.values()){
    if(!o.listo)continue
    const a=o.ahora,dx=(a.x-p.x)*scale,dz=(a.z-p.z)*scale,r=Math.hypot(dx,dz)
+   // Sólo jugadores a menos de CERCA_MAPA metros.
+   if(Math.hypot(a.x-p.x,a.z-p.z)>CERCA_MAPA)continue
    map.save();map.setTransform(1,0,0,1,0,0);map.translate(220,220)
    map.lineWidth=5;map.strokeStyle='#0b1518';map.fillStyle=o.caida?'#888':o.color
    if(r<185){
@@ -603,7 +680,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  return {
   tocar,mini,
   // Para el mapa grande (G)
-  puntos:()=>[...otros.values()].filter(o=>o.listo).map(o=>({x:o.ahora.x,z:o.ahora.z,nombre:o.nombre||'…',color:o.color})),
+  puntos:()=>[...otros.values()].filter(o=>o.listo&&Math.hypot(o.ahora.x-p.x,o.ahora.z-p.z)<=CERCA_MAPA).map(o=>({x:o.ahora.x,z:o.ahora.z,nombre:o.nombre||'…',color:o.color})),
   get activo(){return !!yo},
   // Los que van manejando, para que la ciclovía no ponga niños cerca.
   motores(lista){for(const o of otros.values())if(o.listo&&o.ahora.s)lista.push(o.ahora)},

@@ -1,0 +1,17 @@
+{
+  // Сервер общего онлайна Pavlodar Life (Cloudflare Workers + SQLite Durable Objects, Free tier).
+  // Деплой: cd servidor && npx wrangler deploy
+  "name": "pavlodar-life-online",
+  "main": "src/index.js",
+  "compatibility_date": "2026-01-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "PLAZAS", "class_name": "Plaza" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Plaza"] }
+  ]
+}

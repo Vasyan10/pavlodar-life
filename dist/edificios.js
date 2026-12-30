@@ -20,6 +20,7 @@ import {esPavlodar} from './pavlodarMundo.js'
 import {dibujarSpawn} from './pavlodarSpawn.js'
 import {centroComercialPavlodar} from './comerciosPavlodar.js'
 import {centroPropio,dibujarCentro,dibujarCentroLejos} from './centrosPavlodar.js'
+import {cvetDoma,tipDoma,polosyTip5} from './casasPavlodar.js'
 
 // Cobertura del píxel por una línea aislada o por franjas que se repiten.
 // Medir la huella antes de fract/mod evita derivadas espurias al cruzar la junta.
@@ -981,7 +982,8 @@ function carpinteria(f,{pieza,panel,cornisa,L,n,entrada,inicio,ancho,paso,planta
 
 export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
  preparar()
- for(const [id,pisos,perfil,ring,frentes] of datos){
+ for(const predio of datos){
+  const [id,pisos,perfil,ring,frentes]=predio
    if(ring.length<3)continue
    if(esPavlodar&&dibujarSpawn(b,id,ring,nivel))continue
    if(esPavlodar&&centroPropio(id)){
@@ -1029,7 +1031,10 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
    const autopista=typeof fichaAuto==='function'&&!protegido&&!ficha?.hito&&!norte?fichaAuto(id):null
    const individual=ficha?.hito
    const piel=individual?ficha:norte
-   const color=piel?new T.Color(piel.color).multiplyScalar(piel.intensidad):aspecto.color
+   let color=piel?new T.Color(piel.color).multiplyScalar(piel.intensidad):aspecto.color
+   // Жилые дома Павлодара первой партии: цвет по типу, остальная геометрия прежняя.
+   const tipZh=esPavlodar&&!piel?tipDoma(predio):0
+   if(tipZh){const c=cvetDoma(predio);if(c!==null)color=new T.Color(c)}
    const estilo=piel?.acabado??aspecto.estilo
    const serie=piel?.piel===2&&aspecto.serie===1?4:aspecto.serie
    const plantas=Math.max(1,Math.min(127,Math.round(pisos))), paso=alturas[uso]
@@ -1048,6 +1053,8 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
      const [a,c]=ring[j],[d,e]=ring[(j+1)%ring.length], l=(d-a)**2+(e-c)**2
      if(l>mayor){principal=j;mayor=l}
    }
+   const snyatPolosy=tipZh===5&&nivel===2?polosyTip5(b,color,alto,paso):null
+   try{
    cubierta(b,ring,alto,color,azotea,plantas,uso,serie,nivel,principal)
    const indice=nivel===2&&sector&&suelo?vecindad(suelo,sector):null
    const patio=indice&&principal===-1&&plantas>1&&uso!==6
@@ -1431,5 +1438,6 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
        for(let j=1;j<n;j++)pieza(j*ancho,(alto+.029)*.5,.232,alto-.029,.196,remate)
      }
    }
+   }finally{if(snyatPolosy)snyatPolosy()}
  }
 }
