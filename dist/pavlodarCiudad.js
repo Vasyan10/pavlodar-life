@@ -7,12 +7,14 @@ import {descomprimir} from './chico.js'
 import {registrar,retirar} from './espacio.js'
 import {construirPavlodar,liberarPavlodar} from './ciudad.js'
 import {locales} from './locales.js'
+import {prepararPaisaje,montarPaisaje} from './paisajePavlodar.js'
 
 export function sectoresPavlodar(preparar){
  const activos=new Map(),cache=new Map(),peticiones=new Map(),errores=new Map()
  let objetivos=[],tarea=null,revision=0,ultX=Infinity,ultZ=Infinity,ultimo=0,alcance=Infinity,solo=false,alCeder=null,vecindad=null
  const cambios=()=>{revision++;vecindad=null;renderer.shadowMap.needsUpdate=true}
  function pedir(t){
+  prepararPaisaje(t.id)
   if(cache.has(t.id)||peticiones.has(t.id)||errores.has(t.id))return
   if(!CELDAS[t.id]){cache.set(t.id,[[],[],[],[],[],[],[],[],[]]);return}
   if(peticiones.size>=6)return
@@ -57,6 +59,7 @@ export function sectoresPavlodar(preparar){
     if(r.done){
      const q=tarea,previo=activos.get(q.id)
      if(previo)liberarPavlodar(previo.g);else registrar(q.id,q.d)
+     montarPaisaje(q,q.d,q.n,q.g)
      scene.add(q.g);activos.set(q.id,q);tarea=null;cambios()
     }
    }catch(e){
