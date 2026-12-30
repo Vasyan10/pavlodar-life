@@ -31,14 +31,15 @@ const ACCESO={[TSUM]:[40045.08,40178.08],[NUEVO_TSUM]:[40094.86,40245.66],[BATYR
 
 const BAJO=-.4
 
-// ---------- вывески: один атлас 1024×768 на все здания модуля ----------
+// ---------- вывески: один атлас 1024×1024 на все здания модуля; ниже 768 — Bayanmall ----------
+const ATLAS_H=1024
 const ATLAS={
  tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72],
- batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64],tulpar:[648,84,368,112],tulparGlass:[8,520,368,112],artur:[400,520,368,112],kvazar:[8,640,400,128],bayan:[420,640,560,120]
+ batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64],tulpar:[648,84,368,112],tulparGlass:[8,520,368,112],artur:[400,520,368,112],kvazar:[8,640,400,128],bayan:[8,772,768,248],bayanLenta:[784,772,232,120]
 }
 function letreros(){
  if(mats.centrosLetreros||typeof document==='undefined')return
- const c=document.createElement('canvas');c.width=1024;c.height=768
+ const c=document.createElement('canvas');c.width=1024;c.height=ATLAS_H
  const g=c.getContext('2d')
  const texto=(t,[x,y,w,h],estilo,cara,canto,grosor)=>{
   let n=h*.92
@@ -218,22 +219,45 @@ function letreros(){
   g.restore()
  }
 
- // Bayanmall: белый щит, бордовая надпись «Баян» и зелёный блок «MALL».
+ // Bayanmall: белый щит, бордовая надпись «Баян» с подчёркиванием и зелёный блок «MALL».
  {
   const [x,y,w,h]=ATLAS.bayan
   g.save()
-  g.fillStyle='#f6f6f3';g.fillRect(x,y,w,h)
-  g.fillStyle='#d5d5d0';g.fillRect(x+4,y+4,w-8,6);g.fillRect(x+4,y+h-10,w-8,6);g.fillRect(x+4,y+4,6,h-8);g.fillRect(x+w-10,y+4,6,h-8)
+  g.beginPath();g.rect(x,y,w,h);g.clip()
+  g.fillStyle='#fafaf7';g.fillRect(x,y,w,h)
+  g.fillStyle='#c9c9c3';g.fillRect(x+3,y+3,w-6,5);g.fillRect(x+3,y+h-8,w-6,5);g.fillRect(x+3,y+3,5,h-6);g.fillRect(x+w-8,y+3,5,h-6)
   g.textAlign='left';g.textBaseline='middle'
-  g.font='italic 900 108px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
-  g.fillStyle='#8d1d3a'
-  g.fillText('Баян',x+28,y+h*.46)
-  const bw=250,bh=46
-  g.fillStyle='#1f7a45'
-  g.fillRect(x+w-bw-28,y+h-bh-22,bw,bh)
-  g.font='900 34px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
-  g.fillStyle='#f4f7f2';g.textAlign='center'
-  g.fillText('MALL',x+w-bw/2-28,y+h-bh/2-22)
+  g.font='italic 900 150px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
+  const tw=g.measureText('Баян').width
+  g.save()
+  g.translate(x+38,y+h*.39)
+  g.scale((w-76)/tw,1)
+  g.fillStyle='#8b1e46';g.fillText('Баян',0,0)
+  g.restore()
+  // Подчёркивание, повторяющее наклон букв.
+  g.fillStyle='#8b1e46'
+  g.beginPath()
+  g.moveTo(x+30,y+h*.70);g.lineTo(x+w-62,y+h*.66);g.lineTo(x+w-68,y+h*.715);g.lineTo(x+25,y+h*.755);g.fill()
+  const bw=112,bh=39,bx=x+w-bw-34,by=y+h*.76
+  g.fillStyle='#287a43';g.fillRect(bx,by,bw,bh)
+  g.font='900 25px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
+  g.fillStyle='#ffffff';g.textAlign='center'
+  g.fillText('MALL',bx+bw/2,by+bh/2+1)
+  g.restore()
+ }
+ {
+  const [x,y,w,h]=ATLAS.bayanLenta
+  const t='КИІМ АЯҚ КИІМ ӘЛЕМІ'
+  g.save()
+    g.beginPath();g.rect(x,y,w,h);g.clip()
+  g.font='900 64px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
+  g.textAlign='center';g.textBaseline='middle'
+  g.fillStyle='#8b1e46'
+  const tw=g.measureText(t).width
+  g.translate(x+w/2,y+h/2)
+  // Физическая полоса широко растягивает этот участок атласа.
+  g.scale((w-16)/tw,1)
+  g.fillText(t,0,0)
   g.restore()
  }
  const t=new T.CanvasTexture(c)
@@ -282,7 +306,7 @@ function pincel(b,f){
  // Текст идёт по s, то есть слева направо для смотрящего снаружи: не зеркалится.
  const letrero=(s0,s1,y0,y1,d,[x,y,w,h])=>{
   if(!mats.centrosLetreros)return
-  const a=x/1024,e=(x+w)/1024,t=1-y/768,q=1-(y+h)/768
+  const a=x/1024,e=(x+w)/1024,t=1-y/ATLAS_H,q=1-(y+h)/ATLAS_H
   lamina(s0,s1,y0,y1,d,0xffffff,'centrosLetreros',[a,q,e,q,e,t,a,t])
  }
  return {P,lamina,pieza,letrero}
@@ -1268,16 +1292,15 @@ function fachadaKvazar(b,F,H,nivel,daleko){
 }
 
 // ---------- Bayanmall, проспект Назарбаева, 36 (2090830955, OSM way 390830955) ----------
-// Главный фасад смотрит на восток, на площадь с фонтаном и проспект Назарбаева
-// (трамвай в старых кадрах перед фасадом, фонтан на спутнике восточнее стены).
-// s идёт с севера на юг, слева направо для зрителя с площади: слева скруглённый
-// северо-восточный угол, ленточное остекление в два яруса, широкая лестница и вход
-// у узла OSM 6622552606, справа белый рельеф. На крыше щит «Баян MALL».
-const ALTO_BAYAN=9.6
-const BY_SVET=0xe6e4de,BY_SERY=0xc9cdd0,BY_SERY_T=0xaeb4b8,BY_STEKLO=0x8fb4c4,BY_STEKLO_N=0x7ea6b8
-const BY_RAMA=0xf2f1ec,BY_STEP=0x8d7d78,BY_STEP_T=0x7a6b66,BY_DVER=0x5d7f8e,BY_REL=0xf4f3ef,BY_COKOL=0x8f8a84
+// Главный фасад смотрит на восток, на площадь с фонтаном и проспект Назарбаева.
+// s идёт с юга на север: слева направо для зрителя с площади.
+// Слева скруглённый юго-восточный угол, затем две ленты остекления на подиуме,
+// широкая лестница и вход у узла OSM 6622552606, справа белый рельеф.
+const ALTO_BAYAN=10.2
+const BY_SVET=0xe6e4de,BY_SERY=0xd3d5d3,BY_SERY_T=0xb5bbbd,BY_STEKLO=0x8fb4c4,BY_STEKLO_N=0x7ea6b8
+const BY_RAMA=0xf2f1ec,BY_STEP=0xcfc8ba,BY_STEP_T=0xb3aa9c,BY_DVER=0x5d7f8e,BY_REL=0xf4f3ef,BY_COKOL=0x8f8a84
+const BY_KAMEN=0xe0dacb,BY_PERILA=0x343638,BY_POD=1.65
 const BY_OSM_VHOD=[41757.29,40669.58]
-const BY_ZSEVER=40633.3
 
 function bayanmall(b,id,ring,nivel){
  const fuera=contorno(ring,FUERA),F=fachadas(fuera),H=ALTO_BAYAN
@@ -1291,156 +1314,201 @@ function bayanmall(b,id,ring,nivel){
  fachadaBayan(b,F,H,nivel,false)
 }
 
-// Восточные грани, с севера на юг.
-function vostokBayan(F){
- return F.filter(f=>f.nx>.9&&f.L>8).sort((a,e)=>Math.min(a.p(0,0)[2],a.p(a.L,0)[2])-Math.min(e.p(0,0)[2],e.p(e.L,0)[2]))
-}
-
-// s — метры от северного конца этой грани на юг. Если грань идёт с юга на север,
-// порядок вершин разворачивается, чтобы лицевая сторона смотрела наружу, а надпись не зеркалилась.
-function osVostok(f){
- const L=f.L
- const rev=f.p(0,0)[2]>f.p(L,0)[2]
- const P=(ss,y,d=0)=>f.p(rev?L-ss:ss,y,d)
- const S=(x,z)=>{const v=f.s(x,z);return rev?L-v:v}
- const off=Math.min(f.p(0,0)[2],f.p(L,0)[2])-BY_ZSEVER
- let bFace=null
- const emit=(m,pts,c,uv)=>{
-  if(rev)pts=pts.slice().reverse()
-  bFace(m,pts,c,uv)
- }
- const q={
-  lamina:(s0,s1,y0,y1,d,c,m='solid',uv)=>{
-   if(s1-s0>.01&&y1-y0>.01)emit(m,[P(s0,y0,d),P(s1,y0,d),P(s1,y1,d),P(s0,y1,d)],c,uv)
-  },
-  pieza:(s0,s1,y0,y1,d0,d1,c,m='solid',atras=false,sinFondo=false)=>{
-   q.lamina(s0,s1,y0,y1,d1,c,m)
-   emit(m,[P(s0,y0,d0),P(s0,y0,d1),P(s0,y1,d1),P(s0,y1,d0)],c)
-   emit(m,[P(s1,y0,d1),P(s1,y0,d0),P(s1,y1,d0),P(s1,y1,d1)],c)
-   emit(m,[P(s0,y1,d1),P(s1,y1,d1),P(s1,y1,d0),P(s0,y1,d0)],c)
-   if(y0>BAJO+.01&&!sinFondo)emit(m,[P(s0,y0,d0),P(s1,y0,d0),P(s1,y0,d1),P(s0,y0,d1)],c)
-   if(atras)emit(m,[P(s1,y0,d0),P(s0,y0,d0),P(s0,y1,d0),P(s1,y1,d0)],c)
-  },
-  letrero:(s0,s1,y0,y1,d,[x,y,w,h])=>{
-   if(!mats.centrosLetreros)return
-   const a=x/1024,e=(x+w)/1024,t=1-y/768,qq=1-(y+h)/768
-   q.lamina(s0,s1,y0,y1,d,0xffffff,'centrosLetreros',[e,qq,a,qq,a,t,e,t])
-  }
- }
- return {P,S,q,L,off,rev,set(b){bFace=(m,p,c,uv)=>b.face(m,p,c,uv)}}
-}
-
 function fachadaBayan(b,F,H,nivel,daleko){
  const detalle=nivel===2&&!daleko
- const vost=vostokBayan(F)
+ const vost=F.filter(f=>f.nx>.9&&f.L>8)
  if(!vost.length)return
- const osi=vost.map(f=>{const A=osVostok(f);A.set(b);return A})
- const konec=Math.max(...osi.map(A=>A.off+A.L))
- // Нарисовать на той грани, куда попадает середина отрезка; s здесь от северного конца всей стены.
- const na=(s0,s1,fn)=>{
-  const m=(s0+s1)/2
-  const A=osi.find(A=>m>=A.off-.01&&m<=A.off+A.L+.01)||osi[0]
-  fn(A,s0-A.off,s1-A.off)
- }
- const lenta=(s0,s1,y0,y1,c,d=.08)=>{
-  if(s1-s0<.3)return
-  na(s0,s1,(A,a,e)=>A.q.lamina(a,e,y0,y1,d,c,'solid'))
- }
+ const koncy=vost.flatMap(f=>[f.p(0,0),f.p(f.L,0)])
+ const yug=koncy.reduce((a,e)=>e[2]>a[2]?e:a),sever=koncy.reduce((a,e)=>e[2]<a[2]?e:a)
+ const L=Math.hypot(sever[0]-yug[0],sever[2]-yug[2])
+ const ux=(sever[0]-yug[0])/L,uz=(sever[2]-yug[2])/L
+ const f={L,nx:-uz,nz:ux,
+  s:(x,z)=>(x-yug[0])*ux+(z-yug[2])*uz,
+  p:(s,y,d=0)=>[yug[0]+ux*s-uz*d,y,yug[2]+uz*s+ux*d]}
+ const P=f.p,q=pincel(b,f)
 
- // Скруглённый северо-восточный угол: четверть цилиндра от восточной стены к северной.
+ // Грань с заданным направлением наружу.
+ const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
+ const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+ const gran=(pts,c,n)=>{
+  let nn=cross(sub(pts[1],pts[0]),sub(pts[2],pts[0]))
+  if(Math.hypot(...nn)<1e-8&&pts.length>3)nn=cross(sub(pts[2],pts[0]),sub(pts[3],pts[0]))
+  b.face('solid',dot(nn,n)<0?pts.slice().reverse():pts,c)
+ }
+ const balk=(a,e,r,c)=>{
+  const v=sub(e,a),len=Math.hypot(...v)
+  if(len<.001)return
+  const t=v.map(x=>x/len)
+  let s=cross(t,Math.abs(t[1])>.9?[f.nx,0,f.nz]:[0,1,0])
+  const sl=Math.hypot(...s);s=s.map(x=>x/sl)
+  const w=cross(t,s)
+  const ug=[
+   [1,1],[-1,1],[-1,-1],[1,-1]
+  ].map(([i,j])=>[0,1,2].map(k=>(s[k]*i+w[k]*j)*r))
+  for(let k=0;k<4;k++){
+   const o=ug[k],z=ug[(k+1)%4]
+   gran([a.map((x,i)=>x+o[i]),e.map((x,i)=>x+o[i]),e.map((x,i)=>x+z[i]),a.map((x,i)=>x+z[i])],c,
+    [0,1,2].map(i=>o[i]+z[i]))
+  }
+ }
+ const vpravo=[ux,0,uz],vlevo=[-ux,0,uz],naruzhu=[f.nx,0,f.nz],vverh=[0,1,0]
+
+ // Скруглённый угол огибает юго-восточный угол здания и плавно соединяется с фасадом.
+ const cu=3.2,cd=-2.6,ru=4.6,rd=4.3
+ let nachalo=0
  {
-  const A=osi[osi.length-1]
-  const n=detalle?14:daleko?7:9
-  const R=3.6
-  const C=A.P(A.L,0,0)
-  const ugol=(t,r=R)=>{
-   // Полуцилиндр на восточной стене у юго-восточного угла: концы дуги лежат на стене,
-   // середина выступает на восток. t=0 — севернее центра, t=pi — южный угол.
-   return [C[0]+r*Math.sin(t), (C[2]-R)-r*Math.cos(t)]
+  const aSouth=2*Math.PI-Math.acos((0-cu)/ru)
+  const aEast=Math.asin((0-cd)/rd)
+  const n=detalle?20:daleko?10:14
+  const tochka=(t,extra=0)=>{
+   const a=aSouth+(aEast-aSouth)*t
+   const u=cu+(ru+extra)*Math.cos(a),d=cd+(rd+extra)*Math.sin(a)
+   return [u,d]
   }
+  // Верх плавно поднимается с южной стены, проходит через угол и сходит к кровле главного фасада.
+  const verh=t=>H+.03+1.05*Math.pow(Math.sin(Math.PI*Math.pow(t,.82)),1.35)
+  const W=(t,y,extra=0)=>{const [u,d]=tochka(t,extra);return P(u,y,d)}
+  nachalo=tochka(1)[0]
   for(let k=0;k<n;k++){
-   const t0=Math.PI*k/n,t1=Math.PI*(k+1)/n
-   const p0=ugol(t0),p1=ugol(t1)
-   b.face('solid',[[p0[0],BAJO,p0[1]],[p1[0],BAJO,p1[1]],[p1[0],H+.25,p1[1]],[p0[0],H+.25,p0[1]]],BY_SERY)
-   for(const y of [1.6,3.3,5.0,6.7,8.4]){
-    const q0=ugol(t0,R+.03),q1=ugol(t1,R+.03)
-    b.face('solid',[[q0[0],y,q0[1]],[q1[0],y,q1[1]],[q1[0],y+.09,q1[1]],[q0[0],y+.09,q0[1]]],BY_SERY_T)
+   const t0=k/n,t1=(k+1)/n
+   const mid=(aSouth+(aEast-aSouth)*(t0+t1)/2)
+   const mu=Math.cos(mid)/ru,md=Math.sin(mid)/rd
+   const nrm=[ux*mu+f.nx*md,0,uz*mu+f.nz*md]
+   const h0=verh(t0),h1=verh(t1)
+   gran([W(t0,BAJO),W(t1,BAJO),W(t1,h1),W(t0,h0)],BY_SERY,nrm)
+   // Крышка от наружного края к углу основной кровли.
+   gran([P(0,H,0),W(t0,h0),W(t1,h1)],BY_SERY,vverh)
+   for(const y of [1.65,3.35,5.05,6.75,8.45]){
+    if(h0>y+.12&&h1>y+.12)gran([W(t0,y,.025),W(t1,y,.025),W(t1,y+.08,.025),W(t0,y+.08,.025)],BY_SERY_T,nrm)
    }
+   // Светлая полоса по плавному верхнему краю.
+   gran([W(t0,h0-.22,.03),W(t1,h1-.22,.03),W(t1,h1,.03),W(t0,h0,.03)],BY_RAMA,nrm)
   }
-  // Крышка скругления.
-  const kr=[]
-  for(let k=0;k<=n;k++){const p=ugol(Math.PI*k/n);kr.push([p[0],H+.25,p[1]])}
-  kr.push([C[0],H+.25,C[2]-R])
-  for(let k=0;k<kr.length-2;k++)b.face('solid',[kr[k],kr[k+1],kr[kr.length-1]],BY_SERY)
  }
 
- const vhodZ=BY_OSM_VHOD[1]
- const sv=vhodZ-BY_ZSEVER
+ const sv=f.s(BY_OSM_VHOD[0],BY_OSM_VHOD[1])
  const dw=2.2
- const relC=Math.max(3.2,sv-10.6)
- const relA=relC-1.45,relE=relC+1.45
+ const relC=Math.min(L-4,sv+13.4),relA=relC-1.7,relE=relC+1.7
+ const gl0=nachalo+.25,gl1=L-.4
+ const n0=BY_POD+.12,n1=4.85,v0=5.85,v1=8.95
 
- // Ленты остекления: обходят дверь и рельеф.
  const kuski=(y0,y1,c,razryvy)=>{
-  let a=7.0
-  const gran=konec-.3
-  const rr=razryvy.slice().sort((p,q)=>p[0]-q[0])
-  for(const [r0,r1] of rr){
-   lenta(a,Math.min(r0,gran),y0,y1,c)
-   a=Math.max(a,r1)
-  }
-  lenta(a,gran,y0,y1,c)
-  if(detalle){
-   for(let s=7.4;s<gran-.4;s+=1.7){
-    if(rr.some(([r0,r1])=>s>r0-.1&&s<r1+.1))continue
-    lenta(s-.035,s+.035,y0,y1,BY_RAMA,.12)
+  const rr=razryvy.slice().sort((p,e)=>p[0]-e[0])
+  const chasti=[]
+  let a=gl0
+  for(const [r0,r1] of rr){chasti.push([a,Math.min(r0,gl1)]);a=Math.max(a,r1)}
+  chasti.push([a,gl1])
+  for(const [a0,e0] of chasti){
+   if(e0-a0<.5)continue
+   q.lamina(a0,e0,y0,y1,.08,c,'solid')
+   // Белые импосты делят каждую ленту на равные панели.
+   const n=Math.max(1,Math.round((e0-a0)/1.8))
+   for(let k=0;k<=n;k++){
+    const s=a0+(e0-a0)*k/n
+    const s0=k===0?s:s-.055,s1=k===n?s:s+.055
+    if(daleko&&k%2===1&&k!==n)continue
+    q.lamina(s0,s1,y0,y1,.14,BY_RAMA,'solid')
    }
+   q.lamina(a0,e0,y0,y0+.1,.15,BY_RAMA,'solid')
+   q.lamina(a0,e0,y1-.1,y1,.15,BY_RAMA,'solid')
   }
  }
- kuski(.7,3.5,BY_STEKLO_N,[[sv-dw-.3,sv+dw+.3],[relA-.15,relE+.15]])
- kuski(4.6,7.5,BY_STEKLO,[[relA-.15,relE+.15]])
- for(const A of osi){
-  const a=Math.max(0,7.0-A.off), e=A.L
-  if(e-a<.3)continue
-  A.q.lamina(a,e,0,.7,.1,BY_COKOL,'solid')
-  A.q.lamina(a,e,3.5,4.6,.1,BY_SVET,'solid')
-  A.q.lamina(a,e,7.5,H,.08,BY_SVET,'solid')
-  A.q.lamina(a,e,H-.3,H,.14,BY_RAMA,'solid')
+ kuski(n0,n1,BY_STEKLO_N,[[sv-dw-.2,sv+dw+.2],[relA-.15,relE+.15]])
+ kuski(v0,v1,BY_STEKLO,[[relA-.15,relE+.15]])
+ q.lamina(nachalo,L,n1,v0,.1,BY_SVET,'solid')
+ q.lamina(nachalo,L,v1,H,.08,BY_SVET,'solid')
+ q.lamina(nachalo,L,H-.28,H,.14,BY_RAMA,'solid')
+
+ // Бордовая надпись между лентами.
+ {const bw=Math.min(relA-gl0-1.5,14.5),bc=(gl0+relA)/2;q.letrero(bc-bw/2,bc+bw/2,v0-.88,v0-.12,.18,ATLAS.bayanLenta)}
+
+ // Вход на уровне подиума.
+ q.lamina(sv-dw-.2,sv+dw+.2,BY_POD,n1,.16,BY_RAMA,'solid')
+ q.lamina(sv-dw,sv+dw,BY_POD,n1-.2,.22,BY_DVER,'solid')
+ q.lamina(sv-.055,sv+.055,BY_POD,n1-.2,.26,BY_RAMA,'solid')
+ q.lamina(sv-dw,sv+dw,n1-.65,n1-.55,.26,BY_RAMA,'solid')
+
+ // Подиум со светлым каменным фасадом.
+ const pod0=Math.max(0,nachalo-.4),pod1=L-.25,DL=2.05
+ q.pieza(pod0,pod1,BAJO,BY_POD,0,DL,BY_KAMEN,'solid')
+ q.pieza(pod0,pod1,BY_POD-.12,BY_POD+.02,0,DL+.08,BY_RAMA,'solid')
+ if(!daleko){
+  for(let s=pod0+2.4;s<pod1-.5;s+=2.4)q.lamina(s-.025,s+.025,.05,BY_POD-.14,DL+.025,0xbdb5a5,'solid')
  }
 
- // Вход у узла OSM и широкая лестница.
- na(sv-dw-.18,sv+dw+.18,(A,a,e)=>{
-  A.q.lamina(a,e,0,3.3,.16,BY_RAMA,'solid')
-  A.q.lamina(a+.18,e-.18,.05,3.05,.22,BY_DVER,'solid')
-  A.q.lamina((a+e)/2-.05,(a+e)/2+.05,.05,3.05,.26,BY_RAMA,'solid')
- })
+ // Широкая лестница к входу.
+ const sa=Math.max(gl0,sv-6.6),se=Math.min(relA-.5,sv+11.0)
+ const steps=detalle?9:daleko?4:6
+ const T=detalle?.42:(9*.42)/steps
+ const depth=(steps-1)*T
+ for(let k=1;k<steps;k++){
+  // k=1 — верхняя ступень рядом с площадкой.
+  const y=BY_POD*(steps-k)/steps
+  const d0=DL+(k-1)*T,d1=DL+k*T
+  const prev=BY_POD*(steps-k+1)/steps
+  gran([P(sa,y,d0),P(se,y,d0),P(se,y,d1),P(sa,y,d1)],BY_STEP,vverh)
+  gran([P(sa,y,d0),P(se,y,d0),P(se,prev,d0),P(sa,prev,d0)],BY_STEP_T,naruzhu)
+  gran([P(sa,BAJO,d0),P(sa,BAJO,d1),P(sa,y,d1),P(sa,y,d0)],BY_KAMEN,vlevo)
+  gran([P(se,BAJO,d0),P(se,BAJO,d1),P(se,y,d1),P(se,y,d0)],BY_KAMEN,vpravo)
+ }
  {
-  const a=Math.max(8,sv-8.0),e=Math.min(konec-.6,sv+8.0),n=detalle?7:3
-  const depth=4.6,rise=1.15
-  for(let k=0;k<n;k++){
-   const y1=rise*(k+1)/n
-   const d1=depth*(n-k)/n
-   na(a,e,(A,s0,s1)=>A.q.pieza(s0,s1,BAJO,y1,.04,d1,k%2?BY_STEP_T:BY_STEP,'solid'))
+  const y=BY_POD/steps,d=DL+depth
+  gran([P(sa,BAJO,d),P(se,BAJO,d),P(se,y,d),P(sa,y,d)],BY_STEP_T,naruzhu)
+ }
+
+ // Тёмные перила по краям лестницы и вдоль подиума.
+ const verhD=DL,nizD=DL+depth
+ for(const s of [sa-.1,se+.1]){
+  const a=P(s,BY_POD+1.0,verhD),e=P(s,1.0,nizD)
+  balk(a,e,.065,BY_PERILA)
+  if(!daleko)balk(P(s,BY_POD+.5,verhD),P(s,.5,nizD),.04,BY_PERILA)
+  const posts=daleko?2:5
+  for(let k=0;k<posts;k++){
+   const t=k/(posts-1),d=verhD+(nizD-verhD)*t,y=BY_POD*(1-t)
+   balk(P(s,y,d),P(s,y+1.0,d),.05,BY_PERILA)
+  }
+ }
+ for(const [a,e] of [[pod0+.15,sa-.1],[se+.1,pod1-.15]]){
+  if(e-a<.6)continue
+  balk(P(a,BY_POD+1,DL-.08),P(e,BY_POD+1,DL-.08),.06,BY_PERILA)
+  if(!daleko)balk(P(a,BY_POD+.48,DL-.08),P(e,BY_POD+.48,DL-.08),.035,BY_PERILA)
+  const n=Math.max(1,Math.round((e-a)/(daleko?6:3.2)))
+  for(let k=0;k<=n;k++){
+   const s=a+(e-a)*k/n
+   balk(P(s,BY_POD,DL-.08),P(s,BY_POD+1,DL-.08),.045,BY_PERILA)
   }
  }
 
- // Белый рельеф справа от входа.
- na(relA,relE,(A,a,e)=>{
-  A.q.pieza(a,e,1.5,8.9,.08,.42,BY_REL,'solid')
+ // Белый рельеф с выступающими вертикальными фигурами.
+ {
+  q.pieza(relA,relE,BY_POD,H-.45,.08,.38,BY_REL,'solid')
+  const figury=[
+   [-1.18,.38,2.15,6.9,.62],
+   [-.68,.46,3.0,8.55,.78],
+   [-.12,.52,2.35,9.05,.9],
+   [.5,.42,3.55,8.25,.74],
+   [1.02,.34,2.7,7.35,.6]
+  ]
+  for(const [o,w,y0,y1,d] of figury)
+   q.pieza(relC+o-w/2,relC+o+w/2,y0,y1,.36,d,o>-.3&&o<.3?0xffffff:0xe9e6dc,'solid')
   if(!daleko){
-   A.q.lamina(a+.5,e-.5,2.2,8.2,.48,0xe7e5df,'solid')
-   A.q.lamina(relC-A.off-.3,relC-A.off+.35,3.2,7.5,.56,0xf8f7f3,'solid')
+   // Наклонные складки соединяют вертикальные элементы.
+   balk(P(relC-1.05,5.1,.66),P(relC-.1,7.65,.94),.16,0xffffff)
+   balk(P(relC+.05,4.25,.92),P(relC+1.05,6.25,.65),.14,0xffffff)
+   balk(P(relC-.65,3.25,.72),P(relC+.48,3.8,.72),.13,0xffffff)
+   q.pieza(relA-.12,relE+.12,H-.55,H-.25,.06,.55,BY_RAMA,'solid')
   }
- })
+ }
 
- // Щит «Баян MALL» над левой частью восточной стены.
+ // Щит «Баян MALL» на крыше.
  {
-  const w=12.6,h=w*ATLAS.bayan[3]/ATLAS.bayan[2]
-  const c=31.0
-  const y0=H+.25
-  na(c-w/2-.12,c+w/2+.12,(A,a,e)=>A.q.pieza(a,e,y0-.08,y0+h+.12,.02,.2,0xf7f7f4,'solid',true))
-  na(c-w/2,c+w/2,(A,a,e)=>A.q.letrero(a,e,y0,y0+h,.24,ATLAS.bayan))
-  if(!daleko)for(const s of [c-w*.32,c+w*.32])na(s-.07,s+.07,(A,a,e)=>A.q.pieza(a,e,H-.15,y0,.04,.14,0xb0b0aa,'solid'))
+  const w=11.4,h=w*ATLAS.bayan[3]/ATLAS.bayan[2]
+  const c=Math.max(gl0+w/2,sv+2.0)
+  const y0=H+.2
+  q.pieza(c-w/2-.12,c+w/2+.12,y0-.1,y0+h+.12,-.2,.2,0xdeded8,'solid',true)
+  q.letrero(c-w/2,c+w/2,y0,y0+h,.25,ATLAS.bayan)
+  if(!daleko)for(const s of [c-w*.32,c+w*.32])q.pieza(s-.07,s+.07,H-.15,y0,-.1,.1,0xb0b0aa,'solid')
  }
 }
 
