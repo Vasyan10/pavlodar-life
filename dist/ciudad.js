@@ -26,6 +26,7 @@ import {altura,cargarPagina,revisionRelieve} from './relieve.js'
 import {coberturaSuelo} from './sueloPintado.js'
 import {registrar,retirar} from './espacio.js'
 import {edificios,preparar as prepararMuros} from './edificios.js'
+import {obrezatArki,arkiDlya,arkiZdaniya,risovatNutroArok} from './arcos.js'
 import {eje93} from './eje93.js'
 import {separadores} from './separadores.js'
 import {arborizacion} from './arborizacion.js'
@@ -1501,7 +1502,9 @@ function* construir(t,d,n,locales,g,prepararProgramas,cortar,calle,catalogo){
  if(!n&&t.i<2){
   // Una celda distante también puede contener cientos de predios.
   for(let i=0;i<lotes.length;i+=6){
-   edificios(b,lotes.slice(i,i+6),n)
+   const kusok=lotes.slice(i,i+6),arki=arkiDlya(kusok)
+   edificios(arki.length?obrezatArki(b,arki):b,kusok,n)
+   if(arki.length)risovatNutroArok(b,kusok)
    yield
   }
   for(const [id] of fotos?.predios??[]){yield* catalogo.dibujarFoto(b,fotos,id,n);yield}
@@ -1539,8 +1542,10 @@ function* construir(t,d,n,locales,g,prepararProgramas,cortar,calle,catalogo){
    medio=(alto+bajo)*.5;ultimoX=Infinity
    planta=max(3.4,min(predio[1]*2.9,alto-bajo+1.4))
    if(fotos?.datos.edificios[predio[0]]){yield* catalogo.dibujarFoto(local,fotos,predio[0],n,prepararProgramas?.aviso,b);yield;continue}
-   const pasos=edificios(local,[predio],n,d[6],d,b,true)
+   const arka=arkiZdaniya(predio[0])
+   const pasos=edificios(arka?obrezatArki(local,[arka]):local,[predio],n,d[6],d,b,true)
    if(pasos)yield* pasos
+   if(arka)risovatNutroArok(b,[predio])
    yield
   }
  }
@@ -1559,7 +1564,8 @@ function* construir(t,d,n,locales,g,prepararProgramas,cortar,calle,catalogo){
  cruces(b,d,n)
  if(n&&t.i>=2&&t.i<=5&&t.j>=0&&t.j<=1)yield* eje93(b,d,n,t.i,t.j,mats.estanque?'estanque':'steel')
  if(n===2&&locales&&d[6]?.length){
-  const negocios=locales(b,d,n,true)
+  const arkiLok=arkiDlya(d[1])
+  const negocios=locales(arkiLok.length?obrezatArki(b,arkiLok):b,d,n,true)
   if(negocios)yield* negocios
  }
  if(t.i===2&&t.j===0){
