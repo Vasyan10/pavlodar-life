@@ -161,9 +161,16 @@ const largo='Республиканский научно-практически�
   const datosCelda=tile(celda),antes=JSON.stringify(datosCelda),ring=datosCelda[1].find(p=>p[0]===id)[3]
   assert.ok(e.ctx.centroPropio(id))
   const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),dentro=c=>c.p.every(p=>p[0]>Math.min(...xs)-2&&p[0]<Math.max(...xs)+2&&p[2]>Math.min(...zs)-2&&p[2]<Math.max(...zs)+2)
-  const sector=e.construir(datosCelda)
+  // Ближнюю модель рисует edificios.js, locales.js для своих центров ничего не добавляет.
+  const fuente=leer('../dist/edificios.js').toString('utf8')
+  const desde=fuente.indexOf('   if(esPavlodar&&centroPropio(id)){'),hasta=fuente.indexOf('   if(id>=54597533',desde)
+  assert.ok(desde>=0&&hasta>desde)
+  const dibujar=vm.runInContext('(b,id,ring,nivel)=>{const datos=[[id,null,null,ring]];for(const [id,,,ring] of datos){'+fuente.slice(desde,hasta)+'\n}}',e.ctx)
+  const propios=[];dibujar({face(m,p,c,uv){propios.push({m,p,c,uv})}},id,ring,2)
+  const sector=e.construir(datosCelda),local=sector.caras.filter(dentro)
+  assert.equal(local.filter(c=>c.m==='centrosLetreros').length,0,'дубликат модели '+id)
   assert.equal(JSON.stringify(datosCelda),antes,'no modificar los datos de la celda')
-  const encima=sector.caras.filter(dentro)
+  const encima=[...propios,...local]
   assert.equal(encima.filter(c=>c.m==='rotulos').length,0,'rótulo genérico sobre '+id)
   const modelo=[];e.ctx.dibujarCentro({face(m){modelo.push(m)}},id,ring,2)
   assert.ok(modelo.length>12&&encima.filter(c=>c.m==='centrosLetreros').length===modelo.filter(m=>m==='centrosLetreros').length,'falta el modelo propio de '+id)
