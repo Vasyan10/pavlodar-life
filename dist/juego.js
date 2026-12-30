@@ -27,7 +27,7 @@ import {preparar as prepararMuros} from './edificios.js'
 import {calles} from './calles.js'
 import {parqueados} from './parqueados.js'
 import {crearParqueaderos} from './parqueaderos.js'
-import {tocaVehiculo,calleCercana,edificioCercano,estacionar,cabeAuto,patrullas,ejeCercano} from './espacio.js'
+import {tocaVehiculo,calleCercana,edificioCercano,edificioEnfrente,estacionar,cabeAuto,patrullas,ejeCercano} from './espacio.js'
 import {aparicion,zonaAlAzar,puntoEn} from './aparicion.js'
 import {altura,cargarRelieve,cargarPagina,pendiente,asentar} from './relieve.js'
 import {cerros} from './cerros.js'
@@ -1121,9 +1121,19 @@ function orientarMini(a){
 }
 // La Caracas la dibuja TransMilenio y no está en las celdas: gana si es la calzada más cercana.
 const nombreVia=()=>{const [d,via]=calleCercana(p.x,p.z);return nombreTroncal(p.x,p.z,d)??via}
+ const vistaLugar=new T.Vector3()
  const rotuloLugar=()=>{
   if(esPavlodar){
-   const ed=edificioCercano(p.x,p.z,p.seat?28:22)
+   const radio=p.seat?28:22
+   // La dirección se toma del edificio que está delante de la vista. La cámara, también en tercera
+   // persona, mira con el mismo azimut que el cuerpo (p.a; sentado, p.a+p.aim), salvo el leve
+   // retraso de la cámara de seguimiento en el carro: se usa la dirección real de la cámara.
+   camera.getWorldDirection(vistaLugar)
+   const rumbo=vistaLugar.x*vistaLugar.x+vistaLugar.z*vistaLugar.z>0.01?Math.atan2(vistaLugar.x,-vistaLugar.z):p.a+(p.seat?p.aim:0)
+   const frente=edificioEnfrente(p.x,p.z,radio,rumbo)
+   // Si delante hay un edificio sin dirección, sólo la calle: el número del vecino no es suyo.
+   if(frente&&!frente.edificio)return tr(nombreVia())
+   const ed=frente?frente.edificio:edificioCercano(p.x,p.z,radio)
    if(ed){
     const calle=(idioma==='kk'&&ed.calleKk)||ed.calle||nombreVia()
     if(ed.numero&&ed.nombre)return tr('{nombre} · {calle}, {numero}',{nombre:ed.nombre,calle,numero:ed.numero})
