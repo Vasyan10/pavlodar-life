@@ -1,3 +1,4 @@
+import {duplicarServicio} from './npcRayony.js'
 import {reubicarLocales} from './pavlodarJugable.js'
 // En qué gastar la plata, además de la armería:
 //  - Comida de los vendedores ambulantes de toda la ciudad (F junto al puesto):
@@ -40,6 +41,7 @@ const TALLERES=[
  {nombre:'Don Wilson',modelo:0,persona:'obrero01',x:-8761.5,z:4924}            // Fontibón
 ]
 reubicarLocales(TALLERES,'talleres')
+TALLERES.push(...duplicarServicio(TALLERES,'talleres').slice(TALLERES.length))
 const ARREGLO=15000,PINTURA=20000,CERCA=45,VERDE=0x39d98a
 
 export function taller({hud,say,gente,liberar,auto,reparar,ley,alPagar}){

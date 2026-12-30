@@ -1,3 +1,5 @@
+import {esPavlodar} from './pavlodarMundo.js'
+import {RAYONES,PUNTOS_RAYONES} from './npcRayony.js'
 // Tiendas de ropa: un vendedor en el andén de cada almacén. Con F se abre el
 // catálogo; "Probar" deja ver la pinta puesta en el personaje sin comprarla.
 // Lo comprado queda en el ropero de las casas (casas.js) para siempre.
@@ -34,7 +36,11 @@ export function ropa({hud,say,gente,liberar,vestir,alComprar}){
  hud.appendChild(caja)
 
  let actual=null,probada=null
- const vendedores=TIENDAS.map(t=>gente.crear({...t.vendedor,tienda:t,color:ROSA,etiqueta:tr('Entrar a {lugar}',{lugar:t.nombre}),alHablar(){abrir(this)}}))
+ const tiendasRayones=[...TIENDAS,...(esPavlodar?PUNTOS_RAYONES.ropa:[]).map(s=>{
+  const t=TIENDAS[s.index],nombre=t.nombre+' · '+RAYONES[s.rayon].nombre
+  return {...t,nombre,lugar:s.calle,vendedor:{...t.vendedor,x:s.x,z:s.z,a:s.a,calle:s.calle,via:s.via,rayon:s.rayon,porDistancia:true}}
+ })]
+ const vendedores=tiendasRayones.map(t=>gente.crear({...t.vendedor,tienda:t,color:ROSA,etiqueta:tr('Entrar a {lugar}',{lugar:t.nombre}),alHablar(){abrir(this)}}))
  const panel={get q(){return actual},e:cerrar,raton:true,cerrar(){
   caja.hidden=true;actual=null
   // Al salir sin comprar se vuelve a la pinta propia
