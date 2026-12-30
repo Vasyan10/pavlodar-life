@@ -4,3 +4,7 @@ node_modules/
 __pycache__/
 *.log
 source/pavlodar/cache/
+
+# Gemini CLI временные файлы и учётные данные
+.gemini/
+gha-creds-*.json
