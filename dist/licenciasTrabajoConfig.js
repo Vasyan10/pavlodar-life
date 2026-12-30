@@ -7,6 +7,7 @@ const trabajo=(kabinet,nombre,x,z)=>({kabinet,nombre,despachador:{x,z},oficina:n
 export const LICENCIAS_TRABAJO={
  "taxi":trabajo("taxi-region","Такси",42515,39741),
  "carga":trabajo("truck-depot-bekmakhanova","Грузоперевозки",43244,39865),
+ "dalnoboi":trabajo("truck-depot-bekmakhanova","Дальнобой",43244,39865),
 };
 
 export function configLicenciaTrabajo(tipo){

@@ -1,5 +1,8 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "Larga distancia":"Алыс қашықтыққа тасымал",
+ "Alquilar tractocamión":"Жүк тартқышты жалдау",
+ "La larga distancia se abre después de {n} entregas de carga urbana. Ahora: {m}":"Алыс қашықтыққа тасымал қалаішілік {n} жүк жеткізімінен кейін ашылады. Қазір: {m}",
  "KamAZ":"КамАЗ",
  "KamAZ mejorado":"Жақсартылған КамАЗ",
  "Tractocamión con semirremolque":"Жүк тартқыш тіркемесімен",
