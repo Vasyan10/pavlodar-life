@@ -373,3 +373,130 @@ assert.equal(SALA_PAVLODAR,'pavlodar')
 }
 
 console.log('OK prueba_servidor_online')
+
+// ---- Voz por cercanía: señalización WebRTC (voz, vs) ----
+{
+ const {LARGO,LARGO_VOZ,VOZ_ALCANCE,senalValida}=await import('../servidor/src/plaza.js')
+ let t=100000
+ const sala=new Mesa(()=>t,null)
+ const A=crearWs(),B=crearWs(),C=crearWs(),D=crearWs()
+ const todos=[A]
+ sala.sumar(A,todos)
+ for(const [w,n] of [[A,'A'],[B,'B'],[C,'C'],[D,'D']]){
+  if(w!==A){todos.push(w);sala.sumar(w,todos)}
+  sala.recibir(w,JSON.stringify({t:'entrar',nombre:n}),todos)
+ }
+ const id=w=>w.deserializeAttachment().id
+ const pos=(x,z)=>[x,z,0,0,0,0,0,0,0,0,0]
+ const poner=(w,x,z)=>{t+=200;sala.recibir(w,JSON.stringify({t:'p',d:pos(x,z)}),todos)}
+ poner(A,41000,40000);poner(B,41010,40000);poner(C,41005,40010);poner(D,41200,40000)
+ const limpiar=()=>{for(const w of todos)w.enviados.length=0}
+ const vs=(w,tipo)=>w.enviados.filter(m=>m.t===tipo)
+ const sdp='v=0\r\no=- 1 1 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n'+'a=candidate:1 1 udp 1 1.1.1.1 1 typ host\r\n'.repeat(40)
+ assert.ok(sdp.length>LARGO&&sdp.length<LARGO_VOZ,'SDP de prueba debe superar 1024 y caber en el límite de voz')
+
+ // Forma de la señal
+ assert.deepEqual(senalValida({k:'b'}),{k:'b'})
+ assert.equal(senalValida({k:'x'}),null)
+ assert.equal(senalValida({k:'o',sdp:'hola mundo'}),null)
+ assert.equal(senalValida({k:'o',sdp:123}),null)
+ assert.equal(senalValida({k:'i',c:{candidate:'a'.repeat(1001)}}),null)
+ assert.equal(senalValida({k:'i',c:{candidate:'x',sdpMLineIndex:'0'}}),null)
+ assert.deepEqual(senalValida({k:'i',c:{candidate:'x',sdpMid:'0',sdpMLineIndex:0,raro:1}}),{k:'i',c:{candidate:'x',sdpMid:'0',sdpMLineIndex:0}})
+ assert.deepEqual(senalValida({k:'i',c:null}),{k:'i',c:null})
+
+ // Sin voz encendida no pasa nada
+ limpiar()
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(B),d:{k:'o',sdp}}),todos)
+ assert.equal(vs(B,'vs').length,0,'Sin voz encendida la señal no se reenvía')
+
+ // A y B encienden la voz; C y D no
+ sala.recibir(A,JSON.stringify({t:'voz',on:1}),todos)
+ limpiar()
+ sala.recibir(B,JSON.stringify({t:'voz',on:1}),todos)
+ assert.deepEqual(vs(A,'voz').map(m=>[m.de,m.on]),[[id(B),1]],'A se entera de que B encendió la voz')
+ assert.deepEqual(vs(B,'voz').map(m=>[m.de,m.on]),[[id(A),1]],'B recibe la lista de quienes ya tienen la voz')
+ assert.equal(vs(C,'voz').length+vs(D,'voz').length,0,'Quien no encendió la voz no recibe avisos de voz')
+ assert.equal(B.deserializeAttachment().voz,true,'El estado de voz queda en el adjunto')
+
+ // SDP grande: pasa sólo como señalización y sólo al destinatario
+ limpiar()
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(B),d:{k:'o',sdp,extra:'no'}}),todos)
+ assert.equal(vs(B,'vs').length,1,'B recibe la oferta')
+ assert.deepEqual(vs(B,'vs')[0],{t:'vs',de:id(A),d:{k:'o',sdp}},'La oferta llega limpia y con el remitente')
+ assert.equal(vs(C,'vs').length+vs(D,'vs').length,0,'La señal no se reparte a otros')
+ limpiar()
+ sala.recibir(A,JSON.stringify({t:'chat',texto:'x'.repeat(1100)}),todos)
+ assert.equal(C.enviados.length,0,'Un mensaje largo que no es señalización se descarta')
+ limpiar()
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(B),d:{k:'o',sdp:sdp+'a'.repeat(LARGO_VOZ)}}),todos)
+ assert.equal(vs(B,'vs').length,0,'Una señal mayor que LARGO_VOZ se descarta')
+
+ // Destinatario sin voz, lejos o inexistente
+ limpiar()
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(C),d:{k:'o',sdp}}),todos)
+ assert.equal(vs(C,'vs').length,0,'No se reenvía a quien no encendió la voz')
+ sala.recibir(D,JSON.stringify({t:'voz',on:1}),todos)
+ limpiar()
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(D),d:{k:'o',sdp}}),todos)
+ assert.equal(vs(D,'vs').length,0,'No se reenvía a quien está lejos ('+VOZ_ALCANCE+' m)')
+ limpiar()
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(A),d:{k:'o',sdp}}),todos)
+ sala.recibir(A,JSON.stringify({t:'vs',a:'nadie',d:{k:'o',sdp}}),todos)
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(B),d:{k:'o',sdp:'basura'}}),todos)
+ sala.recibir(A,JSON.stringify({t:'vs',a:{id:id(B)},d:{k:'b'}}),todos)
+ assert.equal(todos.reduce((n,w)=>n+vs(w,'vs').length,0),0,'Señales mal formadas o a uno mismo se descartan')
+
+ // Candidatos ICE
+ limpiar()
+ sala.recibir(B,JSON.stringify({t:'vs',a:id(A),d:{k:'i',c:{candidate:'candidate:1 1 udp 1 1.1.1.1 1 typ host',sdpMid:'0',sdpMLineIndex:0}}}),todos)
+ assert.equal(vs(A,'vs').length,1,'A recibe el candidato de B')
+
+ // Límite de ritmo propio de la señalización: ráfaga de 40, luego se descarta sin cerrar
+ limpiar();t+=5000
+ for(let i=0;i<80;i++)sala.recibir(A,JSON.stringify({t:'vs',a:id(B),d:{k:'i',c:null}}),todos)
+ const pasaron=vs(B,'vs').length
+ assert.ok(pasaron>=40&&pasaron<=45,'La ráfaga de señalización se limita: '+pasaron)
+ t+=1000
+ limpiar()
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(B),d:{k:'i',c:null}}),todos)
+ assert.ok(vs(B,'vs').length>=1,'Tras un segundo la señalización vuelve a pasar')
+
+ // Apagar la voz avisa a los demás con voz; colgar sigue llegando
+ limpiar()
+ sala.recibir(B,JSON.stringify({t:'voz',on:0}),todos)
+ assert.deepEqual(vs(A,'voz').map(m=>[m.de,m.on]),[[id(B),0]],'A se entera de que B apagó la voz')
+ limpiar()
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(B),d:{k:'o',sdp}}),todos)
+ assert.equal(vs(B,'vs').length,0,'Con la voz apagada no llegan ofertas')
+ sala.recibir(A,JSON.stringify({t:'vs',a:id(B),d:{k:'b'}}),todos)
+ assert.equal(vs(B,'vs').length,1,'Colgar llega aunque el otro apagó la voz')
+
+ // Hibernación: el adjunto conserva voz y secreto, y sin posiciones la señalización sigue pasando
+ assert.equal(typeof B.deserializeAttachment().secreto,'string')
+ assert.equal(B.deserializeAttachment().voz,false)
+ sala.recibir(B,JSON.stringify({t:'voz',on:1}),todos)
+ assert.equal(B.deserializeAttachment().voz,true)
+ assert.equal(typeof B.deserializeAttachment().secreto,'string','guardar la voz no borra el secreto de reconexión')
+ const dormida=new Mesa(()=>t,null)
+ for(const w of todos)dormida.recordar(w)
+ for(const w of todos){const j=dormida.gente.get(w);if(j)j.d=null}
+ limpiar()
+ dormida.recibir(A,JSON.stringify({t:'vs',a:id(B),d:{k:'o',sdp}}),todos)
+ assert.equal(vs(B,'vs').length,1,'Tras la hibernación, sin posiciones, la señal llega al destinatario con la voz encendida')
+
+ // Cliente: volumen por distancia y límite de pares
+ const {volumenPorDistancia,elegirVecinos,ALCANCE,MAX_PARES}=await import('../dist/voz.js')
+ assert.equal(volumenPorDistancia(0),1)
+ assert.equal(volumenPorDistancia(4),1)
+ assert.ok(volumenPorDistancia(20)<volumenPorDistancia(10)&&volumenPorDistancia(20)>0)
+ assert.equal(volumenPorDistancia(ALCANCE),0)
+ assert.equal(volumenPorDistancia(100),0)
+ const gente=Array.from({length:10},(_,i)=>({id:'p'+i,d:3+i*3,conectado:false}))
+ gente.push({id:'lejos',d:40,conectado:true},{id:'borde',d:40,conectado:false})
+ const elegidos=elegirVecinos(gente)
+ assert.equal(elegidos.length,MAX_PARES)
+ assert.deepEqual(elegidos,['p0','p1','p2','p3','p4','p5'])
+ assert.deepEqual(elegirVecinos([{id:'a',d:40,conectado:true},{id:'b',d:40,conectado:false},{id:'c',d:50,conectado:true}]),['a'],'Conectado se mantiene hasta la distancia de corte')
+ console.log('Voz: señalización, límites, ritmo, distancia y volumen comprobados')
+}
