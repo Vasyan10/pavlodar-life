@@ -642,7 +642,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    }
    yo=m.id;reintentos=0
    if(esPavlodar){estabaEnLinea=true;indicador()}else mostrar(false)
-   ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar(esPavlodar&&anteriores.length?{t:'entrar',nombre,anteriores:anteriores.filter(a=>a.secreto)}:{t:'entrar',nombre});enviarPosicion(true);manejadorConectar?.()
+   autosPropios.alDesconectar();ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar(esPavlodar&&anteriores.length?{t:'entrar',nombre,anteriores:anteriores.filter(a=>a.secreto)}:{t:'entrar',nombre});enviarPosicion(true);manejadorConectar?.()
    for(const j of m.jugadores){
     const previo=esPavlodar?otros.get(j.id):null
     if(previo){
@@ -658,7 +658,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     tr('Entraste a la sala {sala} · invita a tus amigos',{sala}))
    pintar();acercarse();return
   }
-  if(m.t==='dueno'){manejadorDueno?.(m);return}
+  if(m.t==='dueno'){if(m.ok)ultimaFicha='';manejadorDueno?.(m);if(m.ok&&yo)enviarFicha();return}
   if(m.t==='vj'){pasajeros.recibir(m);return}
   if(m.t==='ap'){autosPropios.recibir(m);return}
   if(voz&&(m.t==='voz'||m.t==='vs')){voz.recibir(m);return}
@@ -923,7 +923,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   notificarSalidaPropia:q=>autosPropios.notificarSalidaPropia(q),
   candidatoAutoPropio:()=>autosPropios.candidato(),
   etiquetaAutoPropio:c=>autosPropios.etiquetaAccion(c),
-  pedirAutoPropio:(dueno,asiento)=>autosPropios.pedir(dueno,asiento),
+  pedirAutoPropio:(dueno,asiento)=>{if(yo)enviarPosicion(true);return autosPropios.pedir(dueno,asiento)},
   pasarAlVolante:()=>autosPropios.pasarAlVolante(),
   bajarAutoPropio:silencio=>autosPropios.bajar(silencio),
   soltarVoz(){voz?.soltarHabla()},

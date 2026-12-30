@@ -372,7 +372,12 @@ export function crearAutosPropios({
    auto.asientos.set(m.id,m.a)
    if(m.a===0)auto.conductorId=m.id
    if(m.id===yo){
-    if(m.a===0)entrarConductorLocal(auto,m.cupo)
+    if(m.restaurado&&m.a===0&&auto.dueno===yo){
+     const loc=obtenerAutoLocal?.()
+     if(loc&&p.seat===loc){miAsiento={dueno:auto.dueno,asiento:0,ve:auto.ve,cupo:m.cupo||auto.cupo,seatObj:null,ajenoObj:null};pendiente=null}
+     else enviar({t:'ap',op:'bajar',x:auto.x,z:auto.z,n:auto.n,a:auto.a})
+     pintarHud()
+    }else if(m.a===0)entrarConductorLocal(auto,m.cupo)
     else entrarPasajeroLocal(auto,m.a,m.cupo)
    }else{
     const o=obtenerOtros().get(m.id)
@@ -432,7 +437,7 @@ export function crearAutosPropios({
 
  function publicarPropio(q,ve){
   if(!q||!ve||!obtenerYo())return false
-  enviar({t:'ap',op:'poner',ve,x:q.x||0,z:q.z||0,n:q.nivel||0,a:q.a||0,pid:q.personalId||''})
+  enviar({t:'ap',op:'poner',ve,x:q.x||0,z:q.z||0,n:q.nivel||0,a:q.a||0,pid:q.personalId||'',...(p.seat===q?{restaurar:true}:{})})
   return true
  }
 
@@ -594,7 +599,10 @@ export function crearAutosPropios({
 
  function alDesconectar(){
   pendiente=null
-  if(miAsiento)soltarLocal({motivo:tr('Conexión perdida · bajaste del vehículo')})
+  const loc=obtenerAutoLocal?.()
+  // Владелец остаётся за рулём своей машины при потере связи и регистрирует её снова после подключения.
+  if(miAsiento&&miAsiento.asiento===0&&!miAsiento.ajenoObj&&loc&&p.seat===loc)miAsiento=null
+  else if(miAsiento)soltarLocal({motivo:tr('Conexión perdida · bajaste del vehículo')})
   for(const id of [...autos.keys()])quitarAuto(id)
   pintarHud()
   publicarGlobal()
@@ -602,7 +610,7 @@ export function crearAutosPropios({
 
  function etiquetaAccion(cand){
   if(!cand)return ''
-  if(cand.asiento===0){
+  if(cand.asiento===0||(cand.esDueno&&!tieneLicencia())){
    return cand.esDueno
     ?tr('Subir al carro')
     :tr('Conducir vehículo de {nombre}',{nombre:cand.nombre})

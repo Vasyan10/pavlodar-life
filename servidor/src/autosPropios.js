@@ -138,7 +138,15 @@ export function crearAutosPropios(mesa,{esVehiculoDueno,CUPO=50}){
    if(j.ap)sacarTodos(j.id,'reubicado',todos)
    j.ap=ap
    mesa.guardar(j)
+   const restaurar=m.restaurar===true&&(!j.f?.ve||j.f.ve===ap.ve)&&!j.vj
+   if(restaurar){
+    if(j.as)bajarUno(j,'cambio',todos)
+    j.as=[j.id,0]
+    if(esVehiculoDueno(ap.ve)&&j.dueno&&j.f&&!j.f.ve){j.f={...j.f,ve:ap.ve};mesa.avisar(j,JSON.stringify({t:'f',de:j.id,...j.f}),todos)}
+    mesa.guardar(j)
+   }
    mesa.difundirTodos(JSON.stringify({t:'ap',op:'pone',dueno:j.id,nombre:j.nombre,...ap,cupo}),todos)
+   if(restaurar)mesa.difundirTodos(JSON.stringify({t:'ap',op:'entra',id:j.id,dueno:j.id,a:0,cupo,restaurado:true}),todos)
    return true
   }
   if(op==='quitar'){
