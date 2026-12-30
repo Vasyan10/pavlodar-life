@@ -1006,7 +1006,7 @@ function pause(){
  }
  mostrarFiltro()
  contador?.reiniciar()
- paused=!paused;stop();$('#help').hidden=!paused
+ paused=!paused;stop();if(paused)red?.soltarVoz?.();$('#help').hidden=!paused
  $('#hud').inert=paused
  if(paused){
   for(const d of document.querySelectorAll('#panel details'))d.open=false

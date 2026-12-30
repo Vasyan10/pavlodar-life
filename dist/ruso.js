@@ -1178,5 +1178,13 @@ export default {
  "Habla: {nombres}":"Говорит: {nombres}",
  "No se pudo conectar la voz con un jugador cercano":"Не удалось соединить голос с ближайшим игроком",
  "Voz activada: se oye a los jugadores cercanos":"Голос включён: слышно ближайших игроков",
- "Voz desactivada":"Голос выключен"
+ "Voz desactivada":"Голос выключен",
+ "Mantén {tecla} para hablar":"Говорите, удерживая {tecla}",
+ "Transmitiendo":"Микрофон передаёт звук",
+ "Apagar la voz":"Выключить голос",
+ "Activar la voz":"Включить голос",
+ "Silenciar a {nombre}":"Отключить звук игрока {nombre}",
+ "Volver a escuchar a {nombre}":"Снова слышать игрока {nombre}",
+ "Silenciar":"Заглушить",
+ "Silenciado":"Заглушён"
 };

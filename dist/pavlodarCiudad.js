@@ -8,6 +8,7 @@ import {registrar,retirar} from './espacio.js'
 import {construirPavlodar,liberarPavlodar} from './ciudad.js'
 import {locales} from './locales.js'
 import {prepararPaisaje,montarPaisaje} from './paisajePavlodar.js'
+import {prepararParkovku,montirovatParkovku} from './parkovkaPavlodar.js'
 
 export function sectoresPavlodar(preparar){
  const activos=new Map(),cache=new Map(),peticiones=new Map(),errores=new Map()
@@ -15,6 +16,7 @@ export function sectoresPavlodar(preparar){
  const cambios=()=>{revision++;vecindad=null;renderer.shadowMap.needsUpdate=true}
  function pedir(t){
   prepararPaisaje(t.id)
+  prepararParkovku(t.id)
   if(cache.has(t.id)||peticiones.has(t.id)||errores.has(t.id))return
   if(!CELDAS[t.id]){cache.set(t.id,[[],[],[],[],[],[],[],[],[]]);return}
   if(peticiones.size>=6)return
@@ -60,6 +62,7 @@ export function sectoresPavlodar(preparar){
      const q=tarea,previo=activos.get(q.id)
      if(previo)liberarPavlodar(previo.g);else registrar(q.id,q.d)
      montarPaisaje(q,q.d,q.n,q.g)
+     montirovatParkovku(q,q.d,q.n,q.g)
      scene.add(q.g);activos.set(q.id,q);tarea=null;cambios()
     }
    }catch(e){

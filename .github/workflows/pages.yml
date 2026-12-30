@@ -34,10 +34,12 @@ jobs:
           node source/prueba_pavlodar_direccion.mjs
           node source/prueba_idioma.mjs
           node source/prueba_pavlodar_paisaje.mjs
+          node source/prueba_pavlodar_parkovka.mjs
           node source/prueba_idioma_ruso.mjs
           node source/prueba_cuentas.mjs
           node source/prueba_pestanas.mjs
           node source/prueba_servidor_online.mjs
+          node source/prueba_voz_teclas.mjs
           node source/prueba_centro_trabajo.mjs
           node source/prueba_inicio.mjs
           node source/prueba_lugares_juego.mjs
