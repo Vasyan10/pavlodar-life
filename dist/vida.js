@@ -1978,10 +1978,10 @@ export function vida(p,dt,now,vecinas,inicial=false){
   cupoFrontal=Math.floor(cupoFrontal/2)
   cupoTrasero=Math.floor(cupoTrasero/2)
   limiteActual=Math.floor(limiteActual/2)
-  // Если вне поля зрения кандидатов не хватает, добавляем остальных с плавным появлением.
-  if(diferidos.length){
+  // Запасной вариант только для пустого вида: один прохожий появляется плавно.
+  if(diferidos.length&&!cerca.some(q=>!q.reflejo)){
    diferidos.sort(porDistancia)
-   for(const q of diferidos)cerca.push(q)
+   cerca.push(diferidos[0])
   }
  }
  for(let i=0;i<cerca.length;i++){
