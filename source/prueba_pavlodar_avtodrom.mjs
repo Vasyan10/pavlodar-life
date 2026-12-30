@@ -51,7 +51,8 @@ import {readFileSync} from 'node:fs'
  assert.ok(g.children.some(o=>o.name==='avtodrom-gazon'),'нет газона')
 
  // Маршрут экзамена и выезд с учебной площадки: полоса шириной 3,5 м (радиус 1,75 м) свободна от коллизий.
- const J=JSON.parse(readFileSync('/workspace/shared/autoescuela.json','utf8').toString())
+ const DA=await import('../dist/datosAutoescuela.js')
+ const J={route:{path:DA.RUTA_EXAMEN.recorrido},lot:{exit:{path:DA.AREA_ESTACIONAMIENTO.salida}}}
  const linii=[J.route.path,J.lot.exit.path]
  let prob=0,tochek=0
  for(const pts of linii)for(let i=1;i<pts.length;i++){
