@@ -1,7 +1,7 @@
 // Centro de empleo en Pavlodar: punto único para tomar turnos con vehículo asignado.
 // Dirección temporal en una sola constante (CENTRO_TRABAJO) para moverla sin tocar la lógica.
 import {tr} from './idioma.js'
-import {registrarLugar,datosCentro,etiquetaLugar,nombreLugar,direccionLugar,lugarJuego} from './lugaresJuego.js'
+import {registrarLugar,datosCentro,etiquetaLugar,nombreLugar,direccionLugar,lugarJuego,marcarLugar} from './lugaresJuego.js'
 import {doble,glifo} from './leyendas.js'
 
 registrarLugar({
@@ -104,7 +104,7 @@ export function crearVyveska({T,scene},altura,v=CENTRO_TRABAJO.vyveska){
  return grupo
 }
 
-export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,puntoMini,soltarAuto,activo=true}){
+export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,puntoMini,soltarAuto,tieneLicencia=()=>true,activo=true}){
  if(!activo){
   return {mini(){},puntos:()=>[],liberarAuto(){},estado:()=>({activo:false,autoEmitido:null})}
  }
@@ -123,6 +123,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
   +'#centroTrabajo button.salir{background:#ffffff24;color:#fff;font-weight:600;min-width:0;padding:6px 12px}'
   +'#centroTrabajo button.renunciar{background:#ff6b57;color:#fff}'
   +'#centroTrabajo .pronto{font-size:12px;padding:5px 10px;border-radius:14px;background:#ffffff14;color:#d6e2e5;white-space:nowrap}'
+  +'#centroTrabajo .avisoLic{margin:0 0 10px;padding:9px 11px;border-radius:12px;background:#ffdb611f;border:1px solid #ffdb6155;color:#ffeb99;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}'
   +'@media(max-width:710px){#centroTrabajo{font-size:12px;padding:12px 13px}#centroTrabajo h3{font-size:16px}#centroTrabajo button{padding:6px 11px;min-width:84px}}'
  document.head.appendChild(estilo)
 
@@ -158,8 +159,15 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
   parqueo.quitar(q)
  }
 
+ function avisarSinLicencia(){
+  const lugar=etiquetaLugar('autoczon')
+  const marcado=marcarLugar('autoczon')
+  say(tr(marcado?'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.':'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}.',{lugar}))
+ }
+
  function contratar(oficio){
   if(!oficio?.disponible)return
+  if(!tieneLicencia()){avisarSinLicencia();cerrar();return}
   // Cerrar cualquier turno previo y recoger el vehículo emitido para no acumular carros.
   if(camello.activo)camello.terminar(tr('Cambiaste de turno'))
   liberarAuto()
@@ -192,9 +200,13 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
      :'<button data-contratar="'+o.id+'">'+tr('Trabajar')+'</button>'
    return '<div class="fila'+(o.disponible?'':' inactivo')+'"><div><b>'+tr(o.nombre)+'</b>'+(enCurso?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr(o.descripcion)+'</small></div>'+accion+'</div>'
   }).join('')
+  const sinLic=!tieneLicencia()
+  const avisoLic=sinLic?'<div class="avisoLic"><span>'+tr('Se requiere licencia de conducir: {lugar}',{lugar:etiquetaLugar('autoczon')})+'</span><button class="salir" data-ruta-autoczon="1">'+tr('Ruta')+'</button></div>':''
   caja.innerHTML='<header><h3>'+nombreLugar(lugarJuego('centroTrabajo'))+'</h3><button class="salir">'+doble(tr('Salir (E)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
-   +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+filas
+   +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+avisoLic+filas
   caja.querySelector('.salir').onclick=cerrar
+  const bAuto=caja.querySelector('[data-ruta-autoczon]')
+  if(bAuto)bAuto.onclick=()=>{avisarSinLicencia();cerrar()}
   for(const b of caja.querySelectorAll('[data-contratar]'))b.onclick=()=>contratar(oficioDe(b.dataset.contratar))
   for(const b of caja.querySelectorAll('[data-renunciar]'))b.onclick=()=>{camello.terminar(tr('Renunciaste al turno'));cerrar()}
  }
