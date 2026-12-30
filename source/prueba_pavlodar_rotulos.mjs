@@ -44,7 +44,7 @@ function entorno(pavlodar=true){
   ctx.reconocidos.push(local.txt);return true
  }
  ctx.cafes=()=>false
- Object.assign(ctx,cargar('centrosPavlodar.js',ctx,['centroPropio','dibujarCentro','fachadas','FACHADA']))
+ Object.assign(ctx,cargar('centrosPavlodar.js',ctx,['centroPropio','dibujarCentro','dibujarCentroLejos','fachadas','FACHADA']))
  Object.assign(ctx,cargar('comerciosPavlodar.js',ctx,['centroComercialPavlodar','pintarNombre','centrosDelSector','construirCentro','edificioDelLocal','nombreProtegido','rotuloInquilino','entradaComercial']))
  const {locales}=cargar('locales.js',ctx,['locales'])
  function construir(d,nivel=2){
@@ -111,9 +111,16 @@ const largo='Республиканский научно-практически�
  for(const [id,celda] of casos){
   const datosCelda=tile(celda),ring=datosCelda[1].find(p=>p[0]===id)[3]
   assert.ok(e.ctx.centroPropio(id))
-  // locales.js dibuja el modelo propio (nivel 2) en lugar del revestimiento y el rótulo genéricos.
+  // edificios.js dibuja el modelo propio (nivel 2); locales.js no añade revestimiento ni rótulos genéricos.
+  const fuente=leer('../dist/edificios.js').toString('utf8');
+  const desde=fuente.indexOf('   if(esPavlodar&&centroPropio(id)){'),hasta=fuente.indexOf('   if(id>=54597533',desde);
+  assert.ok(desde>=0&&hasta>desde);
+  const dibujar=vm.runInContext('(b,id,ring,nivel)=>{const datos=[[id,null,null,ring]];for(const [id,,,ring] of datos){'+fuente.slice(desde,hasta)+'\n}}',e.ctx);
+  const propios=[];
+  dibujar({face(m,p,c,uv){propios.push({m,p:p.map(v=>[...v]),c,uv})}},id,ring,2);
   const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),dentro=c=>c.p.every(p=>p[0]>Math.min(...xs)-1.6&&p[0]<Math.max(...xs)+1.6&&p[2]>Math.min(...zs)-1.6&&p[2]<Math.max(...zs)+1.6)
-  const sector=e.construir(datosCelda),encima=sector.caras.filter(dentro)
+  const sector=e.construir(datosCelda),local=sector.caras.filter(dentro),encima=[...propios,...local]
+  assert.equal(local.filter(c=>c.m==='centrosLetreros').length,0,'дубликат вывески '+id)
   assert.equal(encima.filter(c=>c.m==='rotulos').length,0,'rótulo genérico sobre '+id)
   const modelo=[];e.ctx.dibujarCentro({face(m,p,c,uv){modelo.push(m)}},id,ring,2)
   assert.equal(encima.filter(c=>c.m==='centrosLetreros').length,modelo.filter(m=>m==='centrosLetreros').length,'falta el modelo propio de '+id)
@@ -146,6 +153,72 @@ const largo='Республиканский научно-практически�
  assert.equal(e.ctx.centroComercialPavlodar(2005206128),null)
  assert.equal(e.construir(d,1).caras.length,0)
 }
+function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}})}
+// edificios.js заменяет обычную коробку ЦУМа и Нового ЦУМа на всех уровнях.
+{
+ const src=leer('../dist/edificios.js').toString('utf8')
+ const ini=src.indexOf('   if(esPavlodar&&centroPropio(id)){')
+ assert.ok(ini>=0,'нет подключения ЦУМа к edificios.js')
+ const fin=src.indexOf('   if(id>=54597533',ini)
+ assert.ok(fin>ini)
+ const resumen=[]
+ for(const pavlodar of [true,false]){
+  const e=entorno(pavlodar),ctx=e.ctx
+
+  const ejecutar=vm.runInContext('(function(b,datos,nivel,sector){const otros=[];for(const [id, , ,ring] of datos){\n'+src.slice(ini,fin)+'\n otros.push(id)}return otros})',ctx)
+  for(const [id,celda,color] of [[2033043091,'156_157',0x5e4636],[2003478866,'156_158',0x27509a]]){
+   const d=tile(celda),antes=JSON.stringify(d),predio=d[1].find(p=>p[0]===id),ring=predio[3]
+   for(const nivel of [0,1,2]){
+    const caras=[],b={face(m,p,c,uv){caras.push({m,p,c,uv})}}
+    const otros=[...ejecutar(b,[predio,[2030503213,4,3,ring]],nivel,d)]
+    if(!pavlodar){assert.deepEqual(otros,[id,2030503213]);assert.equal(caras.length,0);continue}
+    assert.deepEqual(otros,[2030503213])
+    for(const f of caras)for(const p of f.p)assert.ok(p.every(Number.isFinite))
+    if(nivel===2){
+     const esperado=[];dibujarCentroEsperado(b=>ctx.dibujarCentro(b,id,ring,2),esperado);
+     const plano=x=>JSON.stringify(x.map(f=>[f.m,f.p,f.c,f.uv??null]));
+     assert.equal(plano(caras),plano(esperado),'ближняя модель должна строиться без locales.js: '+id);
+     assert.ok(caras.length>12);
+     assert.equal(caras.filter(f=>f.m==='urbano').length,0);
+     if(id===2033043091){
+      assert.equal(caras.filter(f=>f.m==='centrosLetreros').length,3);
+      assert.ok(ctx.mats.centrosLetreros?.map);
+     }
+     // Вместе с locales.js модель рисуется ровно один раз.
+     const junto=caras.slice();
+     ctx.construirCentro({b:{face(m,p,c,uv){junto.push({m,p,c,uv})}}},predio,ctx.centroComercialPavlodar(id),d,3.65);
+     assert.equal(junto.length,esperado.length,'дубликат модели '+id);
+     const tiendas=e.construir(d);
+     assert.equal(tiendas.caras.filter(f=>f.m==='centrosLetreros').length,0,'locales.js не должен повторять вывески '+id);
+     const только=d.slice();
+     только[1]=[predio];
+     только[6]=[];
+     const отдельно=e.construir(только);
+     assert.equal(отдельно.caras.length,0,'общая облицовка или вывеска над '+id);
+     continue;
+    }
+    assert.ok(caras.length<=17,'слишком много граней вдали: '+caras.length)
+    assert.equal(caras.filter(f=>f.m==='solid'&&f.c===color).length,ring.length)
+    const rotulos=caras.filter(f=>f.m==='centrosLetreros')
+    assert.equal(rotulos.length,id===2033043091?1:0)
+    for(const f of rotulos){
+     assert.ok(f.p[0][2]<f.p[1][2]&&f.uv[0]<f.uv[2],'текст отражён')
+     assert.ok(Math.abs(f.p[1][2]-f.p[0][2])>18,'вывеска слишком мала')
+    }
+    resumen.push(id+'/'+nivel+': '+caras.length)
+   }
+   if(pavlodar){
+    // Без locales.js подробная модель не исчезает.
+    let n=0
+    ejecutar({face(){n++}},[predio],2,undefined)
+    assert.ok(n>0)
+   }
+   assert.equal(JSON.stringify(d),antes)
+  }
+ }
+ console.log('Средний и дальний вид ЦУМ (id/nivel): '+resumen.join(', '))
+}
+
 // Todos los centros comerciales seleccionados producen geometría finita.
 {
  const e=entorno(true),pendientes=datos.HITOS.filter(h=>e.ctx.centroComercialPavlodar(h.id))
