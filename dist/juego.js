@@ -1125,26 +1125,19 @@ function use(){
  const cabina=p.seat?.avion?null:elevador()
  if(cabina){cabina.usar();ruidos.gesto(5);uiTime=-1e4;return}
  const camionGruz=!p.seat&&!piso.enBus&&!hogar.adentro?gruzPerevozka?.camionCercano?.():null
- if(camionGruz){
-  soltarVista()
-  const msg=enter(piso,bajarConductor,camionGruz)
-  if(msg)say(tr(msg))
-  else{ruidos.puerta(camionGruz,true);jugador.reiniciar();suavizado.invalidar();hood=false}
-  uiTime=-1e4;return
- }
- if(!p.seat?.avion&&!piso.enBus&&gente.hablar()){uiTime=-1e4;return}
+ if(!camionGruz&&!p.seat?.avion&&!piso.enBus&&gente.hablar()){uiTime=-1e4;return}
  // Con un carro al lado y sin hambre, F sigue sirviendo para subirse.
- const puesto=p.seat?.avion?null:puestoCercano(),cerca=p.seat?null:vehiculoAccion(piso)
- const cercaAp=p.seat||piso.enBus?null:red.candidatoAutoPropio()
- const cercaPas=p.seat||piso.enBus||cercaAp?null:red.vehiculoPasajero()
+ const puesto=p.seat?.avion||camionGruz?null:puestoCercano(),cerca=p.seat?null:(camionGruz||vehiculoAccion(piso))
+ const cercaAp=p.seat||piso.enBus||camionGruz?null:red.candidatoAutoPropio()
+ const cercaPas=p.seat||piso.enBus||cercaAp||camionGruz?null:red.vehiculoPasajero()
  const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=2.8||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+1.2||!escuela.tieneLicencia())
  const usarPas=!usarAp&&!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
  if(puesto&&(jugadorSalud.vida<100||(!cerca&&!usarAp&&!usarPas))&&comer(puesto))return
  if(usarAp&&cercaAp.esDueno&&!escuela.tieneLicencia()){const rechazo=restriccionVehiculo(garajeJuego?.estado?.().autoActivo);if(rechazo){soltarVista();say(tr(rechazo));uiTime=-1e4;return}}
  if(usarAp){soltarVista();red.pedirAutoPropio(cercaAp.dueno,cercaAp.asiento);uiTime=-1e4;return}
  if(usarPas){soltarVista();red.pedirPasajero(cercaPas.id);uiTime=-1e4;return}
- const robo=ocupado(cerca)
- soltarVista();const anterior=p.seat,msg=enter(piso,bajarConductor)
+ const robo=!camionGruz&&ocupado(cerca)
+ soltarVista();const anterior=p.seat,msg=enter(piso,bajarConductor,camionGruz)
  if(msg){say(tr(msg));return}
  if(anterior&&!p.seat&&(anterior.deGaraje||anterior.deGarajeAjeno))red.notificarSalidaPropia(anterior)
  else if(!anterior&&p.seat?.deGaraje)red.notificarEntradaPropia(p.seat)
