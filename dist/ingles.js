@@ -942,4 +942,15 @@ export default {
  "Sube al vehículo asignado ({n} s)":"Get into the issued vehicle ({n} s)",
  "No subiste al vehículo asignado":"You did not get into the issued vehicle",
  "Vehículo asignado":"Issued vehicle",
+ "Voz: activada":"Voice: on",
+ "Voz: desactivada":"Voice: off",
+ "Voz por cercanía: se oye a los jugadores a menos de {n} m":"Proximity voice: hear players within {n} m",
+ "Micrófono apagado":"Microphone muted",
+ "Micrófono encendido":"Microphone on",
+ "Sin micrófono: solo escuchas":"No microphone: listen only",
+ "Sin acceso al micrófono: solo escuchas":"Microphone access denied: listen only",
+ "Habla: {nombres}":"Speaking: {nombres}",
+ "No se pudo conectar la voz con un jugador cercano":"Could not connect voice with a nearby player",
+ "Voz activada: se oye a los jugadores cercanos":"Voice on: you can hear nearby players",
+ "Voz desactivada":"Voice off"
 }

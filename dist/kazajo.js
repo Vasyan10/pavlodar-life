@@ -767,4 +767,15 @@ export default {
  "Sube al vehículo asignado ({n} s)":"Қызметтік көлікке отырыңыз ({n} с)",
  "No subiste al vehículo asignado":"Сіз қызметтік көлікке отырмадыңыз",
  "Vehículo asignado":"Қызметтік көлік",
+ "Voz: activada":"Дауыс: қосулы",
+ "Voz: desactivada":"Дауыс: өшірулі",
+ "Voz por cercanía: se oye a los jugadores a menos de {n} m":"Жақын қашықтықтағы дауыс: {n} м-ден жақын ойыншылар естіледі",
+ "Micrófono apagado":"Микрофон өшірулі",
+ "Micrófono encendido":"Микрофон қосулы",
+ "Sin micrófono: solo escuchas":"Микрофон жоқ: тек тыңдайсыз",
+ "Sin acceso al micrófono: solo escuchas":"Микрофонға рұқсат жоқ: тек тыңдайсыз",
+ "Habla: {nombres}":"Сөйлеп тұр: {nombres}",
+ "No se pudo conectar la voz con un jugador cercano":"Жақын ойыншымен дауыс байланысы орнатылмады",
+ "Voz activada: se oye a los jugadores cercanos":"Дауыс қосылды: жақын ойыншылар естіледі",
+ "Voz desactivada":"Дауыс өшірілді"
 };
