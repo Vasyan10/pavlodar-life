@@ -31,6 +31,7 @@ export function crearAutosPropios({
  crearMovil,obtenerAutoLocal,ubicarAuto,
  alConducirAjeno,alSoltarAjeno,alCambiarPasajero,
  tieneLicencia=()=>true,
+ registrarFuenteDejados=null,
 }){
  // duenoId -> { dueno, nombre, ve, x, z, n, a, pid, cupo, movil, asientos: Map<playerId, seatIdx>, conductorId }
  const autos=new Map()
@@ -38,6 +39,8 @@ export function crearAutosPropios({
  let pendiente=null // { dueno, asiento, hasta }
  let ultimoHud=''
  let ultimoBtnVolante=''
+ let listaDejados=[]
+ registrarFuenteDejados?.(()=>listaDejados)
 
  // Сенсорная кнопка пересадки за свободный руль из салона
  let botonVolante=null
@@ -157,6 +160,7 @@ export function crearAutosPropios({
  function publicarGlobal(){
   const yo=obtenerYo()
   const lista=[]
+  const dejados=[]
   for(const auto of autos.values()){
    const pos=poseDe(auto)
    if(!pos)continue
@@ -173,6 +177,13 @@ export function crearAutosPropios({
     esPropio:auto.dueno===yo,
    })
   }
+  for(const item of lista){
+   // Своя локальная машина уже лежит в cars/traffic — не дублируем её для NPC-объезда.
+   if(!item.esPropio&&item.estacionado){
+    dejados.push({x:item.x,z:item.z,a:item.a,nivel:item.n,contorno:{ancho:item.ancho,largo:item.largo},obj:{visible:true}})
+   }
+  }
+  listaDejados=dejados
   globalThis.__autosOnline=lista
   return lista
  }

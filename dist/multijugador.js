@@ -13,6 +13,7 @@ import {cars,autoInvitado,revestirAuto,ubicarAuto,decorarGrandeur} from './cars.
 import {AUTO_DUENO,claveVehiculoDueno,esPlacaKz} from './garajeConfig.js'
 import {crearPasajerosOnline} from './pasajerosOnline.js'
 import {crearAutosPropios} from './autosPropios.js'
+import {registrarFuenteAutosDejados} from './autosDejados.js'
 import {monturaAjena,quitarMonturaAjena,pose} from './rides.js'
 import {sentar} from './jinete.js'
 import {telefono} from './telefono.js'
@@ -359,7 +360,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  }
  let manejadorComando=null,manejadorDueno=null,manejadorConectar=null
  const pasajeros=crearPasajerosOnline({p,piso,blocked,say,hud,enviar,obtenerOtros:()=>otros,obtenerYo:()=>yo,obtenerVehiculoPropio:()=>vehiculo(p.seat),alCambiarEstado:alPasajero})
- const autosPropios=crearAutosPropios({p,piso,blocked,say,hud,enviar,obtenerOtros:()=>otros,obtenerYo:()=>yo,crearMovil:ve=>nuevoVehiculo(ve),obtenerAutoLocal,ubicarAuto,alConducirAjeno,alSoltarAjeno,alCambiarPasajero:alPasajero,tieneLicencia})
+ const autosPropios=crearAutosPropios({p,piso,blocked,say,hud,enviar,obtenerOtros:()=>otros,obtenerYo:()=>yo,crearMovil:ve=>nuevoVehiculo(ve),obtenerAutoLocal,ubicarAuto,alConducirAjeno,alSoltarAjeno,alCambiarPasajero:alPasajero,tieneLicencia,registrarFuenteDejados:registrarFuenteAutosDejados})
  function mandar(texto){
   texto=texto.trim().slice(0,120)
   if(!texto)return
