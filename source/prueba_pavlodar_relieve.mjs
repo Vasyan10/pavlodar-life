@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {readFileSync,readdirSync} from 'node:fs'
 import {altura,alturaPavlodar} from '../dist/relieve.js'
+import {descomprimir} from '../dist/chico.js'
 
 // 1. В Node без location (режим Боготы) altura не использует рельеф Павлодара.
 assert.equal(altura(39692,39897),0,'режим Боготы не должен меняться')
@@ -164,5 +165,32 @@ const out=execFileSync(process.execPath,['--input-type=module','-e',
  'console.log("ok")'
 ],{encoding:'utf8'}).trim()
 assert.equal(out,'ok','altura() в режиме Павлодара должна возвращать рельеф')
+
+
+// 12. Проверка реальной сетки земли (1 м в зоне 4 фонтанов, 2 м в остальных клетках) под фонтанами и зданиями.
+const p155=JSON.parse(readFileSync(new URL('155_156.json',paisajeDir),'utf8'))
+for(const fn of p155.fuentes||[]){
+ const t=0.40
+ const fx0=fn.x-fn.w/2-t/2,fx1=fn.x+fn.w/2+t/2
+ const fz0=fn.z-fn.l/2-t/2,fz1=fn.z+fn.l/2+t/2
+ const gx0=Math.floor(fx0),gx1=Math.ceil(fx1),gz0=Math.floor(fz0),gz1=Math.ceil(fz1)
+ const hc=alturaPavlodar(fn.x,fn.z)
+ for(let x=gx0;x<=gx1;x++)for(let z=gz0;z<=gz1;z++){
+  const h=alturaPavlodar(x,z)
+  assert.ok(Math.abs(h-hc)<=0.005,'1м сетка под фонтаном '+fn.osm+' ('+x+','+z+') не совпадает с центром: '+h+' vs '+hc)
+ }
+}
+for(const id of ['154_155','155_155','155_156','155_157','155_158','155_159']){
+ const buf=readFileSync(new URL('../dist/pavlodar/'+id+'.bin',import.meta.url))
+ const d=await descomprimir(buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength))
+ for(const ed of d[1]){
+  let lo=Infinity,hi=-Infinity
+  for(const [x,z] of ed[3]){
+   const h=alturaPavlodar(x,z)
+   if(h<lo)lo=h;if(h>hi)hi=h
+  }
+  assert.ok(hi-lo<=0.02,'здание '+ed[0]+' в '+id+' стоит на склоне: перепад '+(hi-lo).toFixed(3)+' м')
+ }
+}
 
 console.log('prueba_pavlodar_relieve: ok',{nFuentes,nCanteros,nPergolas,nArki,nSkulptury,dtMs:+dt.toFixed(2)})
