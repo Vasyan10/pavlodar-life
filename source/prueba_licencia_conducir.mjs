@@ -147,7 +147,7 @@ for(const modo of [{prueba:true},{pavlodar:false}]){
 // Все обычные способы входа используют одну и ту же функцию.
 assert.equal((juego.match(/\benter\(/g)||[]).length,1)
 const uso=fragmento(juego,'function use(){','\n// Interior del bus')
-assert.ok(uso.includes('enter(piso,bajarConductor)'))
+assert.ok(uso.includes('enter(piso,bajarConductor,camionGruz)'))
 assert.ok(juego.includes("$('#action').onclick=use"))
 // Привязка клавиши на текущем main (E или F) и после перехода только на F.
 assert.ok([

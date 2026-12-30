@@ -13,6 +13,7 @@
 //   hola {v,id,cupo,jugadores} · l {j:[[id,...d],...]} · forwarded messages with de:<senderId> · sale {de}
 //   voz {de,on} · vs {de,d} (sólo al destinatario) · dueno {ok,token?,revalidado?,motivo?} (sólo al remitente)
 import {Economia} from './economia.js'
+import {Empresas} from './empresas.js'
 import {capacidadVehiculo} from './asientos.js'
 import {crearAutosPropios,limpiarAp,limpiarAs} from './autosPropios.js'
 export {capacidadVehiculo}
@@ -133,6 +134,7 @@ export class Mesa{
   this.apodoDueno=normalizarApodo(opciones?.apodoDueno||APODO_DUENO)
   this.intentosDueno={fallos:0,hasta:0}
   this.economia=new Economia({almacen:opciones?.almacen,ahora:this.ahora})
+  this.empresas=new Empresas({economia:this.economia,almacen:opciones?.almacen,ahora:this.ahora})
   this._pendiente=Promise.resolve()
   this.autos=crearAutosPropios(this,{esVehiculoDueno,CUPO})
  }
@@ -306,6 +308,7 @@ export class Mesa{
    // La primera posición y la de parada llegan a todos: quien está lejos y quieto no vuelve a enviar.
    if(!j.d)j.aTodos=true
    j.d=m.d;j.nuevo=true;this.autos.alMover(j,todos)
+   this.empresas.actualizarPosicion(j,todos,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
    const t=this.ahora()
    // Flush on the 5 Hz cadence, or immediately on a stop confirmation (q:1) rate-limited per player
    // so the final resting position is never stranded when everyone stops moving.
@@ -336,6 +339,7 @@ export class Mesa{
      const restoEv=todos.filter(x=>x!==w)
      this.sacarPasajeros(o.id,'conductor_salio',restoEv)
      this.autos.alSalir(o,restoEv)
+     this.empresas.alSalir(o,restoEv,(d,txt)=>this.mandar(d,txt),w2=>this.recordar(w2))
      o.vj=null;o.ap=null;o.as=null;o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
      this.guardar(o);this.gente.delete(w)
      if(o.nombre)this.avisar(o,JSON.stringify({t:'sale',de:o.id}),todos.filter(x=>x!==w&&x!==ws))
@@ -353,6 +357,7 @@ export class Mesa{
   if(!j.nombre)return true
   if(m.t==='dueno'){this.encolarDueno(j,m);return true}
   if(this.economia.esMensaje(m.t)){this.encolarAsync(async()=>{await this.economia.manejar(j,m,(d,txt)=>this.mandar(d,txt));if(!j.expulsado)this.guardar(j)});return true}
+  if(this.empresas.esMensaje(m.t)){this.encolarAsync(()=>this.empresas.manejar(j,m,todos,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w)));return true}
   if(m.t==='voz')return this.voz(j,m,todos)
   if(m.t==='vs')return this.senal(j,m,todos)
   if(m.t==='vj')return this.viaje(j,m,todos)
@@ -454,6 +459,7 @@ export class Mesa{
   if(j.nombre){this.sacarPasajeros(j.id,'conductor_salio',resto);this.autos.alSalir(j,resto)}
   j.vj=null;j.ap=null;j.as=null
   this.gente.delete(ws)
+  this.empresas.alSalir(j,resto,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
   if(j.nombre)this.avisar(j,JSON.stringify({t:'sale',de:j.id}),resto)
   j.voz=false
  }
