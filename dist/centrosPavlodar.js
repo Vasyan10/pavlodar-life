@@ -33,7 +33,7 @@ const BAJO=-.4
 // ---------- вывески: один атлас 1024×768 на все здания модуля ----------
 const ATLAS={
  tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72],
- batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64],tulpar:[648,84,368,112],tulparGlass:[8,520,368,112],artur:[400,520,368,112],kvazar:[8,640,400,128]
+ batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64],tulpar:[648,84,368,112],tulparGlass:[8,520,368,112],artur:[400,520,368,112],kvazar:[8,640,400,128],arturSoty:[780,516,236,244],arturZoloto:[432,644,320,116]
 }
 function letreros(){
  if(mats.centrosLetreros||typeof document==='undefined')return
@@ -216,6 +216,38 @@ function letreros(){
   g.restore()
   g.restore()
  }
+ // Артур: мелкие серые соты на графите и перфорация золотых полос.
+ {
+  const [x,y,w,h]=ATLAS.arturSoty
+  g.save();g.beginPath();g.rect(x,y,w,h);g.clip()
+  g.fillStyle='#303338';g.fillRect(x,y,w,h)
+  const r=6.1,dx=r*1.72,dy=r*1.5
+  let seed=17
+  const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646}
+  for(let row=0;row<44;row++)for(let col=-1;col<26;col++){
+   const cx=x+4+col*dx+(row%2?dx/2:0),cy=y+5+row*dy*1.02
+   const v=(cy-y)/h,u=(cx-x)/w
+   const gr= .43+.07*Math.sin(u*6.2)
+   const keep=v<gr||v<.68&&rnd()>.55-(v-gr)*2.8&&rnd()>.35
+   if(!keep)continue
+   g.beginPath()
+   for(let k=0;k<6;k++){const a=Math.PI/2+k*Math.PI/3;g.lineTo(cx+Math.cos(a)*r*.86,cy+Math.sin(a)*r*.86)}
+   g.closePath()
+   const shade=Math.round(142+rnd()*35-(v>.43?18:0))
+   g.fillStyle='rgb('+shade+','+(shade+4)+','+(shade+8)+')';g.fill()
+  }
+  g.restore()
+  const [zx,zy,zw,zh]=ATLAS.arturZoloto
+  g.save();g.beginPath();g.rect(zx,zy,zw,zh);g.clip()
+  g.fillStyle='#b99d62';g.fillRect(zx,zy,zw,zh)
+  g.fillStyle='#493e2b'
+  for(let row=0;row<7;row++)for(let col=0;col<20;col++){
+   const cx=zx+8+col*16+(row%2?8:0),cy=zy+8+row*16
+   g.beginPath();g.arc(cx,cy,row%3===1?2.1:2.8,0,Math.PI*2);g.fill()
+  }
+  g.restore()
+ }
+
  const t=new T.CanvasTexture(c)
  t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  // Как у остальных вывесок (locales.js): освещается солнцем, ночью слегка светится.
@@ -832,10 +864,10 @@ function fachadaTulpar(b,F,H,nivel,daleko){
 // на главном входе (OSM node 5240565212), крупные белые панели по обе стороны,
 // вертикальные полосы тёмного стекла, кремовых и золотисто-коричневых вставок,
 // тёмный цоколь и большой изогнутый экран на юго-западном скруглённом углу.
-// Синие соты на северо-западном скруглённом углу сохранены.
+// Тёмно-графитовый северо-западный угол с мелкими сотами; южная стена по виду октября 2026 года.
 // z растёт с севера на юг. Сквозные проезды вырезает arcos.js из всех граней.
 const ALTO_ARTUR=11.6
-const ARTUR_GRIS=0xd8d9d3,ARTUR_AZUL=0x1f4f86
+const ARTUR_GRIS=0xd8d9d3,ARTUR_GRAFIT=0x303338
 const ARTUR_VHOD=[41822.6,39893.3]
 const ARTUR_RAMA_T=0x171b1e,ARTUR_STEKLO=0x243c4e,ARTUR_BELY=0xf4f5f6,ARTUR_KREM=0xd9d2c4
 const ARTUR_ZOLOTO=0x8d6b3c,ARTUR_COKOL=0x1b2024,ARTUR_EKRAN_NIZ=0x1a1d20,ARTUR_KAMEN=0xcfc8ba
@@ -888,7 +920,7 @@ function fachadaArtur(b,F,H,nivel,daleko){
   [39928.8,39932.2,'d'],[39932.2,39935.0,'k'],[39935.0,39938.6,'g'],[39938.6,39941.6,'k'],
   [39941.6,39943.4,'d'],[39943.4,39946.8,'k'],[39946.8,39951.0,'d'],[39951.0,39954.6,'g'],
   [39954.6,39963.4,'s'],[39963.4,39966.8,'g'],[39966.8,39971.2,'v'],[39971.2,39974.6,'g'],
-  [39974.6,39978.4,'k']
+  [39974.6,39981.8,'k']
  ]
  for(const [a,e,vid] of polosy){
   if(vid==='v'){
@@ -971,20 +1003,9 @@ function fachadaArtur(b,F,H,nivel,daleko){
  // Юго-западный скруглённый угол: большой изогнутый экран.
  const ekran=F.filter(f=>{
   const p=f.p(f.L/2,0)
-  const zapad=f.nx<-.75&&p[0]<41836&&p[2]>39968&&p[2]<39983
-  const ugol=p[2]>39980&&p[0]<41846&&p[2]<39988&&(f.nx<-.15||f.nz>.5)
-  const yug=f.nz>.85&&p[2]>39980&&p[0]>41838&&p[0]<41863
-  return zapad||ugol||yug
+  return p[0]<41841&&p[2]>39980&&p[2]<39988&&f.nx<-.1&&f.nx>-.9&&f.nz>.5
  })
- const granEkran=f=>{
-  let sA=0,sB=f.L
-  const za=f.p(0,0)[2],ze=f.p(f.L,0)[2]
-  if(f.nx<-.75&&Math.min(za,ze)<39972){
-   const s=(39972-za)/(ze-za)*f.L
-   if(za<ze)sA=Math.max(0,s); else sB=Math.min(f.L,s)
-  }
-  return [sA,sB]
- }
+ const granEkran=f=>[0,f.L]
  const smesh=new Map()
  let dlinaEkrana=0
  for(const f of ekran){
@@ -1023,28 +1044,69 @@ function fachadaArtur(b,F,H,nivel,daleko){
   q.lamina(sA,L,H+.15,H+.55,.12,0x2a2428,'solid')
  }
 
- // Северо-западный скруглённый угол: синее стекло сотами, как раньше.
+ // Южная стена рядом с экраном: кремовая облицовка, две горизонтальные золотые полосы
+ // и второй портал ARTUR (октябрь 2026 года).
+ {
+  const yuzhnye=F.filter(f=>{
+   const p=f.p(f.L/2,0)
+   return p[2]>39980&&p[2]<40002&&p[0]>41839&&p[0]<41884&&(f.nz>.5||f.nx>.9)
+  })
+  const risunok=(q,a,e,y0,y1,d,atlas,shag)=>{
+   const n=Math.max(1,Math.ceil((e-a)/shag))
+   for(let i=0;i<n;i++)q.letrero(a+(e-a)*i/n,a+(e-a)*(i+1)/n,y0,y1,d,atlas)
+  }
+  for(const f of yuzhnye){
+   const q=pincel(b,f),L=f.L
+   q.lamina(0,L,BAJO,H,.10,0xe6dcc6,'solid')
+   q.lamina(0,L,BAJO,.65,.15,ARTUR_COKOL,'solid')
+   for(const [y0,y1] of [[1.65,4.65],[6.25,9.25]]){
+    if(lejos)q.lamina(0,L,y0,y1,.15,0xb99d62,'solid')
+    else risunok(q,0,L,y0,y1,.15,ATLAS.arturZoloto,8.3)
+   }
+   if(!lejos)q.lamina(0,L,10.15,10.32,.15,0x8c493e,'solid')
+   q.lamina(0,L,10.32,H,.15,0xc4c5c2,'solid')
+   if(!lejos)q.lamina(0,L,H-.18,H+.12,.20,ARTUR_COKOL,'solid')
+
+   // Портал на прямой южной стене сразу за скруглённым углом.
+   const p=f.p(L/2,0)
+   if(f.nz>.95&&L>15&&p[0]>41840&&p[0]<41862){
+    const c=L*.55,pol=5.6,bok=1.85,g0=c-pol+bok,g1=c+pol-bok
+    const top=H+1.45,gt=H,pered=1.25,steklo=.35
+    const rama=0x303431
+    q.pieza(c-pol,g0,BAJO,top,-.10,pered,rama,'solid',true)
+    q.pieza(g1,c+pol,BAJO,top,-.10,pered,rama,'solid',true)
+    q.pieza(g0,g1,gt,top,-.10,pered,rama,'solid',true)
+    q.lamina(g0,g1,.05,gt,steklo,0x6c8799,'glass')
+    q.lamina(c-1.5,c+1.5,.08,3.15,.41,0x243844,'solid')
+    const cols=lejos?2:5
+    for(let k=1;k<cols;k++){
+     const x=g0+(g1-g0)*k/cols
+     q.lamina(x-.05,x+.05,.05,gt,.48,0x293a45,'solid')
+    }
+    for(const y of lejos?[3.15,8.25]:[3.15,5.95,8.25])q.lamina(g0,g1,y-.05,y+.05,.48,0x293a45,'solid')
+    const sw=6.4,sh=sw*ATLAS.artur[3]/ATLAS.artur[2],cy=9.65
+    q.letrero(c-sw/2,c+sw/2,cy-sh/2,cy+sh/2,.59,ATLAS.artur)
+    q.pieza(c-3.2,c+3.2,BAJO,.38,.15,1.85,0x6d7074,'solid')
+    if(!lejos)q.pieza(c-3.2,c+3.2,BAJO,.19,1.85,2.25,0x6d7074,'solid')
+   }
+  }
+ }
+
+ // Северо-западный скруглённый угол: графит и мелкие соты из общего атласа.
  const krug=F.filter(f=>{const p=f.p(f.L/2,0);return p[0]<41862&&p[2]<39819.8&&p[2]>39784&&(f.nx<-.05||f.nz<-.05)})
+ let sm=0
+ const period=(H-BAJO)*ATLAS.arturSoty[2]/ATLAS.arturSoty[3]
  for(const f of krug){
   const q=pincel(b,f),L=f.L
-  q.lamina(0,L,BAJO,H-.1,.10,ARTUR_AZUL,'solid')
-  if(!lejos&&L>1.2){
-   const n=Math.max(1,Math.round(L/4.8)),peso=L/n
-   const rows=detalle?2:1
-   for(let r=0;r<rows;r++)for(let k=0;k<n;k++){
-    const rx=Math.min(1.6,peso*.36),ry=1.65
-    const cx=(k+.5)*peso+(r%2?(k<n-1?peso*.10:-peso*.10):0)
-    const cy=6.8+r*2.8
-    const hex=[[-rx,0],[-rx/2,ry],[rx/2,ry],[rx,0],[rx/2,-ry],[-rx/2,-ry]]
-    const inner=hex.map(([u,v])=>[cx+u*.78,cy+v*.78])
-    const split=(pts,c,d)=>{
-      const P=i=>f.p(pts[i][0],pts[i][1],d)
-      b.face('solid',[P(0),P(1),P(2),P(3)].reverse(),c)
-      b.face('solid',[P(0),P(3),P(4),P(5)].reverse(),c)
-    }
-    split(hex,0xa9bac5,.16)
-    split(inner,0x2877bd,.21)
-   }
+  q.lamina(0,L,BAJO,H-.1,.10,ARTUR_GRAFIT,'solid')
+  const [x,y,w,h]=ATLAS.arturSoty
+  let a=0
+  while(a<L-.005){
+   const fase=sm%period
+   const len=Math.min(L-a,period-fase)
+   if(len<.005){sm+=.005;continue}
+   q.letrero(a,a+len,BAJO,H-.1,.16,[x+w*fase/period,y,w*len/period,h])
+   a+=len;sm+=len
   }
  }
 }

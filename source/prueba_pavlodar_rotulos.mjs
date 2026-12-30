@@ -22,7 +22,7 @@ function entorno(pavlodar=true){
    restore(){const a=pila.pop();if(a){this.m=a.m;this.font=a.font}},
    translate(x,y){this.m[4]+=this.m[0]*x;this.m[5]+=this.m[3]*y},
    scale(x,y){this.m[0]*=x;this.m[3]*=y},
-   beginPath(){},arc(){},ellipse(){},stroke(){},moveTo(){},lineTo(){},fill(){},rect(){},clip(){},fillRect(){},drawImage(){},
+   beginPath(){},arc(){},ellipse(){},stroke(){},moveTo(){},lineTo(){},closePath(){},fill(){},rect(){},clip(){},fillRect(){},drawImage(){},
    measureText(t){const n=Number(/([\d.]+)px/.exec(this.font)?.[1]||10);return {width:[...String(t)].length*n*.6}},
    fillText(t,x,y,max){textos.push({t,x,y,max,width:this.measureText(t).width,m:[...this.m]})}
   }
@@ -402,15 +402,64 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  assert.equal(e.ctx.FACHADA[2069713818],'artur')
  assert.ok(e.ctx.centroPropio(2069713818))
  const ring=tile('163_156')[1].find(p=>p[0]===2069713818)[3]
+ const uvYseck=(c,x,y,w,h)=>c.m==='centrosLetreros'&&Array.isArray(c.uv)&&c.uv.length===8&&[0,1,2,3].every(i=>{
+  const u=c.uv[2*i]*1024,v=(1-c.uv[2*i+1])*768
+  return u>=x-.01&&u<=x+w+.01&&v>=y-.01&&v<=y+h+.01
+ })
+ const znaki=caras=>caras.filter(c=>uvYseck(c,400,520,368,112))
+ const proveritStorony=(caras,gde,daleko)=>{
+  const ekran=caras.filter(c=>Array.isArray(c.c))
+  assert.ok(ekran.length>=3,'экран на скруглении '+gde)
+  let dlina=0
+  for(const c of ekran){
+   for(const p of c.p)assert.ok(p[0]>=41831&&p[0]<=41840.5&&p[2]>=39981.5&&p[2]<=39986.6,'экран только на скруглённом юго-западном углу '+gde)
+   dlina+=Math.hypot(c.p[1][0]-c.p[0][0],c.p[1][2]-c.p[0][2])/(daleko?1:gde==='nivel 2'?3:2)
+  }
+  assert.ok(dlina>9&&dlina<12,'длина экрана '+gde+': '+dlina)
+  const yug=caras.filter(c=>c.c===0xe6dcc6)
+  assert.ok(yug.length>=2,'кремовая южная стена '+gde)
+  for(const c of yug)assert.equal(c.m,'solid')
+  const zoloto=caras.filter(c=>c.c===0xb99d62||uvYseck(c,432,644,320,116))
+  const urovni=[...new Set(zoloto.map(c=>Math.min(...c.p.map(p=>p[1]))))].sort((a,b)=>a-b)
+  assert.deepEqual(urovni,[1.65,6.25],'две горизонтальные золотые полосы '+gde)
+  for(const c of zoloto){
+   const ys=c.p.map(p=>p[1])
+   assert.ok(Math.abs(Math.max(...ys)-Math.min(...ys)-3)<.01)
+  }
+  const yuzhny=caras.filter(c=>c.c===0x303431)
+  assert.ok(yuzhny.length>0,'второй портал на юге '+gde)
+  assert.ok(Math.max(...yuzhny.flatMap(c=>c.p.map(p=>p[1])))>11.6)
+  for(const c of yuzhny)for(const p of c.p)assert.ok(p[0]>41840&&p[0]<41862&&p[2]>39980&&p[2]<39988,'южный портал на прямой стене '+gde)
+  // Выступы второго портала ограничены 2,5 м от контура стены.
+  const st=caras.filter(c=>c.c===0x6d7074&&c.p.every(p=>p[2]>39980))
+  assert.ok(st.length>0)
+  for(const c of st)for(const p of c.p){
+   const zashod=39984.36-(p[0]-41840.09)*(.0995)
+   assert.ok(p[2]-zashod<2.7,'выступ южного входа '+gde)
+  }
+  const v=znaki(caras)
+  assert.equal(v.length,2,'две вывески ARTUR '+gde)
+  assert.equal(v.filter(c=>c.p.every(p=>p[2]>39980)).length,1,'южная вывеска ARTUR '+gde)
+  for(const c of v){
+   assert.equal(c.uv.length,8)
+   assert.deepEqual(c.uv.map(n=>+n.toFixed(5)),v[0].uv.map(n=>+n.toFixed(5)),'обе вывески используют один участок атласа')
+  }
+  assert.equal(caras.filter(c=>[0x1f4f86,0x2877bd,0xa9bac5].includes(c.c)).length,0,'старых синих сот нет '+gde)
+  const grafit=caras.filter(c=>c.c===0x303338)
+  const soty=caras.filter(c=>uvYseck(c,780,516,236,244))
+  assert.ok(grafit.length>=5&&soty.length>=5&&soty.length<=24,'графит и мелкие соты северо-запада '+gde)
+  for(const c of [...grafit,...soty])for(const p of c.p)assert.ok(p[0]<41863&&p[2]<39821,'соты на северо-западном углу '+gde)
+ }
  let previas=Infinity
  const resumen=[]
  for(const nivel of [2,1,0]){
   const caras=[]
-  assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
+  assert.equal(e.ctx.dibujarCentro({face(m,p,c,uv){caras.push({m,p,c,uv})}},2069713818,ring,nivel),true)
   assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel+': '+caras.length)
   previas=caras.length
-  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'одна вывеска ARTUR')
-  const vyveska=caras.find(c=>c.m==='centrosLetreros')
+  proveritStorony(caras,'nivel '+nivel,nivel===0)
+  assert.equal(znaki(caras).length,2,'две вывески ARTUR')
+  const vyveska=znaki(caras).find(c=>c.p.every(p=>p[2]<39980))
   assert.ok(Math.min(...vyveska.p.map(p=>p[1]))>=11.6*2/3,'вывеска в верхней трети стекла')
   assert.ok(caras.some(c=>c.m==='glass'&&c.c===0x6c8799),'стекло портала')
   assert.equal(caras.filter(c=>c.c===0xcfd3d6).length,0,'белые панели без швов')
@@ -426,7 +475,7 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   assert.ok(caras.some(c=>c.c===0x243c4e),'тёмное стекло')
   assert.ok(caras.some(c=>c.c===0x1b2024),'тёмный цоколь')
   assert.ok(caras.some(c=>Array.isArray(c.c)&&c.c.includes(0x6d4c7d)),'изогнутый экран')
-  assert.ok(caras.some(c=>c.c===0x1f4f86),'соты северо-западного угла')
+  assert.ok(caras.length<=600,'разумное число граней Артура')
   assert.equal(caras.filter(c=>c.c===0xe4e5df).length,0,'козырька 2017 года нет')
   assert.equal(caras.filter(c=>c.c===0x65879a).length,0,'рядов окон 2017 года нет')
   for(const c of caras.filter(c=>c.c===0xe4e6e8||c.c===0xd9d2c4))assert.equal(c.m,'solid','светлые поверхности solid')
@@ -434,8 +483,10 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  }
  for(const nivel of [1,0]){
   const caras=[]
-  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
-  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись ARTUR вдали')
+  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c,uv){caras.push({m,p,c,uv})}},2069713818,ring,nivel),true)
+  proveritStorony(caras,'lejos '+nivel,true)
+  assert.ok(caras.length<=400,'разумное число граней Артура вдали')
+  assert.ok(znaki(caras).length===2,'надпись ARTUR вдали')
   assert.ok(caras.some(c=>c.c===0x171b1e),'портал вдали')
   assert.ok(caras.some(c=>Array.isArray(c.c)&&c.c.includes(0x6d4c7d)),'экран вдали')
   resumen.push('lejos '+nivel+': '+caras.length)
