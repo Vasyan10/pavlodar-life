@@ -360,7 +360,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  }
  let manejadorComando=null,manejadorDueno=null,manejadorConectar=null
  const pasajeros=crearPasajerosOnline({p,piso,blocked,say,hud,enviar,obtenerOtros:()=>otros,obtenerYo:()=>yo,obtenerVehiculoPropio:()=>vehiculo(p.seat),alCambiarEstado:alPasajero})
- const autosPropios=crearAutosPropios({p,piso,blocked,say,hud,enviar,obtenerOtros:()=>otros,obtenerYo:()=>yo,crearMovil:ve=>nuevoVehiculo(ve),obtenerAutoLocal,ubicarAuto,alConducirAjeno,alSoltarAjeno,alCambiarPasajero:alPasajero,tieneLicencia,registrarFuenteDejados:registrarFuenteAutosDejados})
+ const autosPropios=crearAutosPropios({p,piso,blocked,say,hud,enviar,obtenerOtros:()=>otros,obtenerYo:()=>yo,crearMovil:ve=>montar(ve),obtenerAutoLocal,ubicarAuto,alConducirAjeno,alSoltarAjeno,alCambiarPasajero:alPasajero,tieneLicencia,registrarFuenteDejados:registrarFuenteAutosDejados})
  function mandar(texto){
   texto=texto.trim().slice(0,120)
   if(!texto)return

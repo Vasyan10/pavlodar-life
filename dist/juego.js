@@ -84,6 +84,7 @@ import {casas,llegadaCasa,puertaVisita} from './casas.js'
 import {salud} from './salud.js'
 import {multijugador} from './multijugador.js'
 import {garaje} from './garaje.js'
+import {AUTO_DUENO} from './garajeConfig.js'
 import {enemigos} from './enemigos.js'
 import {sonidos} from './sonidos.js'
 import {tableroTM} from './tableroBus.js'
@@ -682,21 +683,21 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
  tieneLicencia:()=>escuela.tieneLicencia(),
  alConducirAjeno:(auto,loc,esDueno)=>{
   if(esDueno&&loc){
-   if(p.seat!==loc){p.seat=loc;p.x=loc.x;p.z=loc.z;p.a=loc.a;p.v=0;p.steer=0;p.aim=0;p.pitch=0;piso.ponerBase(loc.nivel||0);ultimoAuto=loc;ruidos.puerta(loc,true);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()}
+   if(p.seat!==loc){p.seat=loc;p.x=loc.x;p.z=loc.z;p.a=loc.a;p.v=0;p.steer=0;p.aim=0;p.pitch=0;piso.instalar?.(false,loc.nivel||0);ultimoAuto=loc;ruidos.puerta(loc,true);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()}
    return loc
   }
   const partes=String(auto.ve||'').split('/')
   const esGr=/grandeur2017/i.test(partes[1]||'')
-  const modelo=esGr?'mazda3':(partes[1]||'logan2')
+  const modelo=esGr?AUTO_DUENO.base:(partes[1]||'logan2')
   const color=parseInt(partes[2]||'0d0e11',16)
   const placa=partes[3]||'697 AKJ 14'
   const q=parqueo?.prestar?.({modelo,color:Number.isFinite(color)?color:0x0d0e11,placa,taxi:false,publico:false})
   if(!q)return null
-  q.rendimiento=esGr?[97.23,24,18,0.0012]:null
+  q.rendimiento=esGr?AUTO_DUENO.rendimiento:null
   q.salud=100;q.desplazado=false;q.tomado=false;q.apoyo=0;q.vuelco=null;q.bahia=false;q.inclinacionVial=undefined;q.contacto=0
   decorarGrandeur(q,esGr)
   q.nivel=auto.n||0;ubicarAuto(q,auto.x,auto.z,auto.a);q.obj.visible=true
-  p.seat=q;p.x=q.x;p.z=q.z;p.a=q.a;p.v=0;p.steer=0;p.aim=0;p.pitch=0;piso.ponerBase(q.nivel||0)
+  p.seat=q;p.x=q.x;p.z=q.z;p.a=q.a;p.v=0;p.steer=0;p.aim=0;p.pitch=0;piso.instalar?.(false,q.nivel||0)
   ultimoAuto=q;ruidos.puerta(q,true);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
   return q
  },
@@ -1111,7 +1112,7 @@ function use(){
  const puesto=p.seat?.avion?null:puestoCercano(),cerca=p.seat?null:vehiculoAccion(piso)
  const cercaAp=p.seat||piso.enBus?null:red.candidatoAutoPropio()
  const cercaPas=p.seat||piso.enBus||cercaAp?null:red.vehiculoPasajero()
- const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
+ const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=2.8||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+1.2||!escuela.tieneLicencia())
  const usarPas=!usarAp&&!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
  if(puesto&&(jugadorSalud.vida<100||(!cerca&&!usarAp&&!usarPas))&&comer(puesto))return
  if(usarAp){soltarVista();red.pedirAutoPropio(cercaAp.dueno,cercaAp.asiento);uiTime=-1e4;return}
@@ -1638,7 +1639,7 @@ function tick(now){
    const cerca=p.seat?null:vehiculoAccion(piso)
    const cercaAp=p.seat||piso.enBus?null:red.candidatoAutoPropio()
    const cercaPas=p.seat||piso.enBus||cercaAp?null:red.vehiculoPasajero()
-   const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
+   const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=2.8||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+1.2||!escuela.tieneLicencia())
    const usarPas=!usarAp&&!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
    const charlar=volando||piso.enBus?null:gente.etiqueta(),puesto=volando||charlar?null:puestoCercano(),comida=puesto&&COMIDAS[puesto.tipo]
    const cabina=volando?null:elevador(),casa=hogar.adentro?hogar.etiqueta():null
