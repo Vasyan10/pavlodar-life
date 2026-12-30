@@ -5,6 +5,7 @@
 // При загрузке каждой клетки проверяет пересечение с дорогами (d[0]), зданиями (d[1]) и деревьями (d[3]).
 import {T,scene,renderer} from './render.js'
 import {altura} from './relieve.js'
+import {solidoSuelto} from './espacio.js'
 
 const cache=new Map(),peticiones=new Map()
 let indice=null,promesaIndice=null
@@ -151,7 +152,11 @@ function crearInst(geo,material,lista,castShadow,receiveShadow,g){
 }
 
 function construirEnGrupo(datos,d,n,g){
- if(!datos||n<1)return
+ if(!datos||n<1||g.userData.paisajePostroen)return
+ g.userData.paisajePostroen=true
+ // Коллизии: ограждения, колонны пергол и чаши фонтанов. Снимаются вместе с сектором (событие 'removed').
+ const tverdye=[]
+ const tverdoe=(x,z,ancho,largo,giro=0)=>tverdye.push(solidoSuelto(x,z,ancho,largo,giro))
  const R=recursos()
  const vias=d?.[0],predios=d?.[1],arbolesBase=d?.[3]
  const libre=(x,z,mVia,mEd)=>!enVia(x,z,mVia,vias)&&!enEdificio(x,z,mEd,predios)
@@ -219,6 +224,7 @@ function construirEnGrupo(datos,d,n,g){
      bHierro.push(mat4(mx,ym+0.18,mz,0.06,0.06,l3,ry,rx))
      // Медный ромб-медальон в центре пролёта (фото 04)
      bCobre.push(mat4(mx,ym+0.55,mz,0.07,0.34,0.34,ry,rx+Math.PI*0.25,0))
+     tverdoe(mx,mz,0.36,secLen+0.2,ry)
      if(fino){
       for(const f of [-0.34,-0.17,0.17,0.34]){
        const qx=mx+dx*(f/nSec),qz=mz+dz*(f/nSec),qy=altura(qx,qz)
@@ -268,6 +274,7 @@ function construirEnGrupo(datos,d,n,g){
    for(const sg of [-1,1]){
     const px=cx+nx*(w*0.5)*sg,pz=cz+nz*(w*0.5)*sg,py=altura(px,pz)
     bCrema.push(mat4(px,py+1.55,pz,0.44,3.10,0.44,ry))
+    tverdoe(px,pz,0.62,0.62,ry)
     bPiedra.push(mat4(px,py+0.16,pz,0.60,0.32,0.60,ry))
     bPiedra.push(mat4(px,py+3.06,pz,0.58,0.16,0.58,ry))
     bHiedra.push(mat4(px,py+0.65,pz,0.92,0.95,0.92,ry+k*0.6))
@@ -287,6 +294,7 @@ function construirEnGrupo(datos,d,n,g){
   bPiedra.push(mat4(fn.x+w*0.5,fy+h*0.5,fn.z,t,h,l-t))
   bAgua.push(mat4(fn.x,fy+0.28,fn.z,w-t,0.06,l-t))
   if(fino)bCrema.push(mat4(fn.x,fy+0.36,fn.z,0.55,0.52,0.55))
+  tverdoe(fn.x,fn.z,w+t,l+t,0)
  }
 
  // 5. Вытянутые клумбы с бордовым каменным бордюром и петуниями (фото 08)
@@ -377,7 +385,11 @@ function construirEnGrupo(datos,d,n,g){
  crearInst(R.geo.copa,R.mat.flor1,bFlor[1],false,false,g)
  crearInst(R.geo.copa,R.mat.flor2,bFlor[2],false,false,g)
  crearInst(R.geo.copa,R.mat.flor3,bFlor[3],false,false,g)
+ g.userData.paisajeTverdye=tverdye
+ if(tverdye.length)g.addEventListener('removed',()=>snyatTverdye(g))
 }
+
+function snyatTverdye(g){for(const f of g.userData.paisajeTverdye||[])f();g.userData.paisajeTverdye=[]}
 
 export function montarPaisaje(t,d,n,g){
  if(n<1)return

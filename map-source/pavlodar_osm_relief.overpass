@@ -1,0 +1,8 @@
+[out:json][timeout:180];
+(
+way["highway"="steps"](52.19,76.85,52.46,77.21);
+nwr["man_made"~"^(embankment|dyke)$"](52.19,76.85,52.46,77.21);
+nwr["barrier"="retaining_wall"](52.19,76.85,52.46,77.21);
+way["incline"](52.19,76.85,52.46,77.21);
+);
+out geom;
