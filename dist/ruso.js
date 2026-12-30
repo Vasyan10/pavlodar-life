@@ -457,6 +457,8 @@ export default {
   "Quitar moto": "Забрать мотоцикл",
   "Urbana paseo": "Городской прогулочный",
   "MTB": "Горный велосипед",
+  "Bicicleta de reparto": "Курьерский велосипед",
+  "Moto de reparto": "Курьерский мотоцикл",
   "Rappi reparto en bicicleta": "Курьерский велосипед Rappi",
   "Rappi reparto en moto": "Курьерский мотоцикл Rappi",
   "Motoneta clásica": "Классический скутер",
