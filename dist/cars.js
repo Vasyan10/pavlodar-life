@@ -1311,7 +1311,12 @@ function mostrar(q,p,dt,conductor){
   q.urgencia.value=prendida?1:0
   if(prendida)alumbrarCalle(q)
  }
- if(!conductor){q.luz.set(0,0,0);return}
+ const parp=q.parpadeoHasta&&performance.now()<q.parpadeoHasta
+ if(parp){
+  const on=Math.floor((q.parpadeoHasta-performance.now())/220)%2===0
+  q.luz.set(on?1:0,on?1:0,0)
+  if(!conductor)return
+ }else if(!conductor){q.luz.set(0,0,0);return}
  const dx=q.x-q.ultimoX,dz=q.z-q.ultimoZ
  const d=dx*sin(q.a)-dz*cos(q.a)
  const v=dt>0&&abs(d)<3?d/dt:0
@@ -1327,7 +1332,7 @@ function mostrar(q,p,dt,conductor){
  const recogida=(q.recogiendo||q.enParada)&&!q.tomado&&conductor
  const girando=recogida||abs(q.giro.z)>.184&&conductor
  q.intermitente=girando?(q.intermitente+dt)%.81:0
- q.luz.set(conductor?(hour>.55?1:.157):0,conductor&&(q.frenada>0||abs(v)<.05)?1:0,
+ if(!parp)q.luz.set(conductor?(hour>.55?1:.157):0,conductor&&(q.frenada>0||abs(v)<.05)?1:0,
   girando&&q.intermitente<.44?(recogida?1:Math.sign(q.giro.z)):0)
  q.vel=v;q.ultimoX=q.x;q.ultimoZ=q.z;q.ultimoA=q.a
 }

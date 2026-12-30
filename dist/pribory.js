@@ -91,13 +91,14 @@ export function pribory({p,arsenal,say,activo=true}={}){
   panel=document.createElement('div')
   panel.id='pribory'
   panel.hidden=true
-  panel.innerHTML='<div><span data-k="sost"></span><b data-v="sost"></b></div><div data-toplivo><span data-k="topl"></span><b data-v="topl"></b></div><div><span data-k="probeg"></span><b data-v="probeg"></b></div>'
+  panel.innerHTML='<div><span data-k="sost"></span><b data-v="sost"></b></div><div data-toplivo><span data-k="topl"></span><b data-v="topl"></b></div><div><span data-k="probeg"></span><b data-v="probeg"></b></div><div data-zamok hidden><span data-k="zamok"></span><b data-v="zamok"></b></div>'
   document.getElementById('hud')?.appendChild(panel)
  }
  const podpis=(k,t)=>{const el=panel.querySelector('[data-k="'+k+'"]');if(el&&el.textContent!==t)el.textContent=t}
  podpis('sost',tr('Estado'))
  podpis('topl',tr('Combustible'))
  podpis('probeg',tr('Kilometraje'))
+ podpis('zamok',tr('Cerradura'))
 
  const pamyat=chitat()
  let posledniy=null
@@ -155,6 +156,12 @@ export function pribory({p,arsenal,say,activo=true}={}){
   stroka.hidden=!estToplivo(c)
   if(estToplivo(c))panel.querySelector('[data-v="topl"]').textContent=(Math.round((c.toplivo??BAK)*10)/10).toFixed(1)+' '+tr('L')
   panel.querySelector('[data-v="probeg"]').textContent=((c.probegM||0)/1000).toFixed(1)+' '+tr('km')
+  const zamok=panel.querySelector('[data-zamok]')
+  if(zamok){
+   const mostrar=!!(c&&(c.deGaraje||c.deGarajeAjeno||c.autoPropioDueno))
+   zamok.hidden=!mostrar
+   if(mostrar)panel.querySelector('[data-v="zamok"]').textContent=c.cerrado?'🔒 '+tr('Cerrado'):'🔓 '+tr('Abierto')
+  }
  }
 
  function kadr(dt,{viajando=false}={}){

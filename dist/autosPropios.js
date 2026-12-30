@@ -33,10 +33,20 @@ export function crearAutosPropios({
  tieneLicencia=()=>true,
  registrarFuenteDejados=null,
 }){
- // duenoId -> { dueno, nombre, ve, x, z, n, a, pid, cupo, movil, asientos: Map<playerId, seatIdx>, conductorId }
+ // "duenoId:cid" -> { key, dueno, cid, nombre, ve, x, z, n, a, pid, cupo, cerrado, movil, asientos: Map<playerId, seatIdx>, conductorId }
  const autos=new Map()
- let miAsiento=null // { dueno, asiento, ve, cupo, seatObj, ajenoObj }
- let pendiente=null // { dueno, asiento, hasta }
+ const normCid=c=>typeof c==='string'&&c?c:'default'
+ const claveAuto=(dueno,cid)=>dueno+':'+normCid(cid)
+ function buscarAuto(dueno,cid){
+  if(!dueno)return null
+  if(cid){const exacto=autos.get(claveAuto(dueno,cid));if(exacto)return exacto}
+  const def=autos.get(claveAuto(dueno,'default'))
+  if(def&&!cid)return def
+  for(const a of autos.values())if(a.dueno===dueno&&(!cid||a.cid===cid))return a
+  return null
+ }
+ let miAsiento=null // { dueno, cid, asiento, ve, cupo, seatObj, ajenoObj }
+ let pendiente=null // { dueno, cid, asiento, hasta }
  let ultimoHud=''
  let ultimoBtnVolante=''
  let listaDejados=[]
@@ -74,7 +84,7 @@ export function crearAutosPropios({
   if(!auto)return stubObj()
   const yo=obtenerYo()
   if(auto.dueno===yo){
-   const loc=obtenerAutoLocal?.()
+   const loc=obtenerAutoLocal?.(auto.cid)
    if(loc?.obj)return loc.obj
   }
   if(auto.movil?.obj)return auto.movil.obj
@@ -92,12 +102,24 @@ export function crearAutosPropios({
   return auto.movil
  }
 
- function quitarAuto(duenoId){
-  const auto=autos.get(duenoId)
-  if(!auto)return
-  if(auto.movil){auto.movil.soltar();auto.movil=null}
-  for(const o of obtenerOtros().values())if(o.as&&o.as[0]===duenoId)o.as=null
-  autos.delete(duenoId)
+ function quitarAuto(duenoId,cid=null){
+  const claves=[]
+  if(cid){
+   const k=claveAuto(duenoId,cid)
+   if(autos.has(k))claves.push(k)
+  }else{
+   for(const [k,a] of autos)if(a.dueno===duenoId||k===duenoId)claves.push(k)
+  }
+  if(!claves.length)return
+  for(const k of claves){
+   const auto=autos.get(k)
+   if(!auto)continue
+   if(auto.movil){auto.movil.soltar();auto.movil=null}
+   for(const o of obtenerOtros().values()){
+    if(o.as&&o.as[0]===auto.dueno&&normCid(o.as[2])===auto.cid)o.as=null
+   }
+   autos.delete(k)
+  }
   publicarGlobal()
  }
 
@@ -121,7 +143,7 @@ export function crearAutosPropios({
  function pintarHud(){
   const yo=obtenerYo()
   const enPas=miAsiento&&miAsiento.asiento>=1
-  const auto=miAsiento?autos.get(miAsiento.dueno):null
+  const auto=miAsiento?buscarAuto(miAsiento.dueno,miAsiento.cid):null
   const puedePasar=!!(enPas&&auto&&!auto.conductorId&&tieneLicencia())
   if(botonVolante){
    const txt=puedePasar?tr('Pasar al volante'):''
@@ -166,8 +188,10 @@ export function crearAutosPropios({
    if(!pos)continue
    const c=auto.movil?.contorno
    lista.push({
-    id:auto.dueno,
+    id:auto.key,
     dueno:auto.dueno,
+    cid:auto.cid,
+    cerrado:!!auto.cerrado,
     ve:auto.ve,
     x:pos.x,z:pos.z,n:pos.n,a:pos.a,
     ancho:c?.ancho??1.85,
@@ -195,7 +219,7 @@ export function crearAutosPropios({
   const prev=miAsiento
   miAsiento=null
   pendiente=null
-  const auto=autos.get(prev.dueno)
+  const auto=buscarAuto(prev.dueno,prev.cid)
   const base=ubicacion||poseDe(auto)||{x:p.x,z:p.z,a:p.a,n:piso?.offset||0}
   if(prev.asiento===0){
    if(prev.ajenoObj){
@@ -245,7 +269,8 @@ export function crearAutosPropios({
    x:pos.x,z:pos.z,a:pos.a,nivel:pos.n,
    salud:100,
   }
-  miAsiento={dueno:auto.dueno,asiento,ve:auto.ve,cupo:cupo||auto.cupo,seatObj,ajenoObj:null}
+  seatObj.autoPropioCid=auto.cid;seatObj.cerrado=!!auto.cerrado
+  miAsiento={dueno:auto.dueno,cid:auto.cid,asiento,ve:auto.ve,cupo:cupo||auto.cupo,seatObj,ajenoObj:null}
   pendiente=null
   p.seat=seatObj
   p.x=pos.x;p.z=pos.z;p.a=pos.a;p.v=pos.v||0;p.vy=0;p.steer=0;p.aim=0
@@ -264,12 +289,13 @@ export function crearAutosPropios({
   const pos=poseDe(auto)
   if(auto.dueno===yo){
    // Владелец садится в свою собственную машину (autoActivo)
-   const loc=obtenerAutoLocal?.()
+   const loc=obtenerAutoLocal?.(auto.cid)
    if(loc){
     if(ubicarAuto){loc.nivel=pos.n;ubicarAuto(loc,pos.x,pos.z,pos.a)}
     loc.obj.visible=true
+    loc.cerrado=!!auto.cerrado
     if(prevPas&&p.seat===prevPas)p.seat=null
-    miAsiento={dueno:auto.dueno,asiento:0,ve:auto.ve,cupo:cupo||auto.cupo,seatObj:null,ajenoObj:null}
+    miAsiento={dueno:auto.dueno,cid:auto.cid,asiento:0,ve:auto.ve,cupo:cupo||auto.cupo,seatObj:null,ajenoObj:null}
     pendiente=null
     alConducirAjeno?.(auto,loc,true)
     pintarHud();publicarGlobal()
@@ -287,8 +313,10 @@ export function crearAutosPropios({
    return
   }
   ajeno.autoPropioDueno=auto.dueno
+  ajeno.autoPropioCid=auto.cid
   ajeno.deGarajeAjeno=true
-  miAsiento={dueno:auto.dueno,asiento:0,ve:auto.ve,cupo:cupo||auto.cupo,seatObj:null,ajenoObj:ajeno}
+  ajeno.cerrado=!!auto.cerrado
+  miAsiento={dueno:auto.dueno,cid:auto.cid,asiento:0,ve:auto.ve,cupo:cupo||auto.cupo,seatObj:null,ajenoObj:ajeno}
   pendiente=null
   say?.(tr('Tomaste el volante del vehículo de {nombre}',{nombre:auto.nombre||tr('otro jugador')}))
   pintarHud()
@@ -297,13 +325,16 @@ export function crearAutosPropios({
 
  function aplicarAuto(raw){
   if(!raw||typeof raw.dueno!=='string'||typeof raw.ve!=='string')return null
-  const prev=autos.get(raw.dueno)
+  const cid=normCid(raw.cid||raw.pid)
+  const key=claveAuto(raw.dueno,cid)
+  const prev=autos.get(key)
   const cupo=Number.isInteger(raw.cupo)?raw.cupo:capacidadVehiculo(raw.ve)
+  const cerrado=raw.cerrado===true
   if(prev){
    const cambioVe=prev.ve!==raw.ve
    prev.nombre=raw.nombre||prev.nombre
    prev.ve=raw.ve;prev.x=+raw.x||0;prev.z=+raw.z||0;prev.n=+raw.n||0;prev.a=+raw.a||0
-   prev.pid=raw.pid||'';prev.cupo=cupo
+   prev.pid=raw.pid||'';prev.cupo=cupo;prev.cerrado=cerrado
    if(cambioVe&&prev.movil){prev.movil.soltar();prev.movil=null}
    asegurarMovil(prev)
    if(prev.movil&&!prev.conductorId){prev.movil.obj.visible=true;prev.movil.mover(prev.x,prev.z,prev.a,prev.n)}
@@ -311,11 +342,11 @@ export function crearAutosPropios({
    return prev
   }
   const auto={
-   dueno:raw.dueno,nombre:raw.nombre||'',ve:raw.ve,
+   key,dueno:raw.dueno,cid,nombre:raw.nombre||'',ve:raw.ve,
    x:+raw.x||0,z:+raw.z||0,n:+raw.n||0,a:+raw.a||0,
-   pid:raw.pid||'',cupo,movil:null,asientos:new Map(),conductorId:null,
+   pid:raw.pid||'',cupo,cerrado,movil:null,asientos:new Map(),conductorId:null,
   }
-  autos.set(raw.dueno,auto)
+  autos.set(key,auto)
   asegurarMovil(auto)
   if(auto.movil){auto.movil.obj.visible=true;auto.movil.mover(auto.x,auto.z,auto.a,auto.n)}
   publicarGlobal()
@@ -328,13 +359,14 @@ export function crearAutosPropios({
   const jugadores=Array.isArray(m?.jugadores)?m.jugadores:[]
   const otros=obtenerOtros()
   for(const j of jugadores){
-   if(!Array.isArray(j.as)||j.as.length!==2)continue
-   const auto=autos.get(j.as[0])
+   if(!Array.isArray(j.as)||(j.as.length!==2&&j.as.length!==3))continue
+   const cid=normCid(j.as[2])
+   const auto=buscarAuto(j.as[0],cid)
    if(!auto)continue
    auto.asientos.set(j.id,j.as[1])
    if(j.as[1]===0)auto.conductorId=j.id
    const o=otros.get(j.id)
-   if(o)o.as=[j.as[0],j.as[1]]
+   if(o)o.as=[j.as[0],j.as[1],auto.cid]
   }
   publicarGlobal()
  }
@@ -348,16 +380,33 @@ export function crearAutosPropios({
    return true
   }
   if(m.op==='quita'&&typeof m.dueno==='string'){
-   if(miAsiento&&miAsiento.dueno===m.dueno)soltarLocal({motivo:tr('El propietario retiró el vehículo')})
-   quitarAuto(m.dueno)
+   const cid=typeof m.cid==='string'&&m.cid?m.cid:null
+   if(miAsiento&&miAsiento.dueno===m.dueno&&(!cid||miAsiento.cid===cid))soltarLocal({motivo:tr('El propietario retiró el vehículo')})
+   quitarAuto(m.dueno,cid)
+   return true
+  }
+  if(m.op==='candado'&&typeof m.dueno==='string'){
+   const auto=buscarAuto(m.dueno,m.cid)
+   if(auto){
+    auto.cerrado=!!m.cerrado
+    if(auto.dueno===yo){
+     const loc=obtenerAutoLocal?.(auto.cid)
+     if(loc){loc.cerrado=auto.cerrado;loc.parpadeoHasta=performance.now()+900}
+    }
+    if(miAsiento&&miAsiento.dueno===auto.dueno&&miAsiento.cid===auto.cid){
+     if(miAsiento.ajenoObj)miAsiento.ajenoObj.cerrado=auto.cerrado
+     if(miAsiento.seatObj)miAsiento.seatObj.cerrado=auto.cerrado
+    }
+    publicarGlobal()
+   }
    return true
   }
   if(m.op==='parquea'&&typeof m.dueno==='string'){
-   const auto=autos.get(m.dueno)
+   const auto=buscarAuto(m.dueno,m.cid)
    if(auto){
     auto.x=+m.x||0;auto.z=+m.z||0;auto.n=+m.n||0;auto.a=+m.a||0
     if(auto.dueno===yo){
-     const loc=obtenerAutoLocal?.()
+     const loc=obtenerAutoLocal?.(auto.cid)
      if(loc&&p.seat!==loc&&ubicarAuto){loc.nivel=auto.n;ubicarAuto(loc,auto.x,auto.z,auto.a);loc.obj.visible=true}
     }else if(auto.movil){
      auto.movil.obj.visible=true;auto.movil.mover(auto.x,auto.z,auto.a,auto.n)
@@ -367,25 +416,25 @@ export function crearAutosPropios({
    return true
   }
   if(m.op==='entra'&&typeof m.id==='string'&&typeof m.dueno==='string'&&Number.isInteger(m.a)){
-   const auto=autos.get(m.dueno)
+   const auto=buscarAuto(m.dueno,m.cid)
    if(!auto)return true
    auto.asientos.set(m.id,m.a)
    if(m.a===0)auto.conductorId=m.id
    if(m.id===yo){
     if(m.restaurado&&m.a===0&&auto.dueno===yo){
-     const loc=obtenerAutoLocal?.()
-     if(loc&&p.seat===loc){miAsiento={dueno:auto.dueno,asiento:0,ve:auto.ve,cupo:m.cupo||auto.cupo,seatObj:null,ajenoObj:null};pendiente=null}
+     const loc=obtenerAutoLocal?.(auto.cid)
+     if(loc&&p.seat===loc){miAsiento={dueno:auto.dueno,cid:auto.cid,asiento:0,ve:auto.ve,cupo:m.cupo||auto.cupo,seatObj:null,ajenoObj:null};pendiente=null}
      else enviar({t:'ap',op:'bajar',x:auto.x,z:auto.z,n:auto.n,a:auto.a})
      pintarHud()
     }else if(m.a===0)entrarConductorLocal(auto,m.cupo)
     else entrarPasajeroLocal(auto,m.a,m.cupo)
    }else{
     const o=obtenerOtros().get(m.id)
-    if(o)o.as=[m.dueno,m.a]
-    if(miAsiento?.dueno===m.dueno&&m.a===0&&miAsiento.seatObj){
+    if(o)o.as=[m.dueno,m.a,auto.cid]
+    if(miAsiento?.dueno===m.dueno&&miAsiento.cid===auto.cid&&m.a===0&&miAsiento.seatObj){
      miAsiento.seatObj.conductorId=m.id
      say?.(tr('{nombre} tomó el volante',{nombre:o?.nombre||tr('Otro jugador')}))
-    }else if(miAsiento?.dueno===m.dueno&&miAsiento.asiento===0&&m.a>=1&&o){
+    }else if(miAsiento?.dueno===m.dueno&&miAsiento.cid===auto.cid&&miAsiento.asiento===0&&m.a>=1&&o){
      say?.(tr('{nombre} subió de pasajero',{nombre:o.nombre||tr('Otro jugador')}))
     }
     pintarHud()
@@ -394,7 +443,7 @@ export function crearAutosPropios({
    return true
   }
   if(m.op==='sale'&&typeof m.id==='string'&&typeof m.dueno==='string'){
-   const auto=autos.get(m.dueno)
+   const auto=buscarAuto(m.dueno,m.cid)
    const eraConductor=auto&&auto.conductorId===m.id
    if(auto){
     auto.asientos.delete(m.id)
@@ -405,15 +454,16 @@ export function crearAutosPropios({
      reubicado:tr('El propietario llamó su vehículo a otro lugar'),
      retirado:tr('El propietario retiró el vehículo'),
      dueno_salio:tr('El propietario se desconectó'),
+     expulsado:tr('El propietario te bajó del vehículo'),
     }
     soltarLocal({motivo:textos[m.motivo]||''})
    }else{
     const o=obtenerOtros().get(m.id)
-    if(o&&o.as?.[0]===m.dueno){
+    if(o&&o.as?.[0]===m.dueno&&(!auto||normCid(o.as[2])===auto.cid)){
      if(o.as[1]===0&&m.motivo!=='cambio')o.salioAutoPropio=true;
      o.as=null;
     }
-    if(miAsiento?.dueno===m.dueno&&eraConductor&&miAsiento.seatObj){
+    if(miAsiento?.dueno===m.dueno&&(!auto||miAsiento.cid===auto.cid)&&eraConductor&&miAsiento.seatObj){
      miAsiento.seatObj.conductorId=null
      // По ТЗ владельца 21:18 пассажиры остаются сидеть в припаркованной машине!
      say?.(tr('El conductor bajó · sigues en el vehículo'))
@@ -431,6 +481,8 @@ export function crearAutosPropios({
     lejos:tr('Acércate más al vehículo'),
     conduciendo:tr('Bájate primero de tu vehículo'),
     no_dueno:tr('Solo disponible para el propietario verificado'),
+    cerrado:tr('El vehículo está cerrado'),
+    limite:tr('Límite de vehículos simultáneos alcanzado ({n})',{n:m.limite||5}),
    }
    say?.(mapa[m.motivo]||tr('El vehículo ya no está disponible'))
    return true
@@ -440,14 +492,44 @@ export function crearAutosPropios({
 
  function publicarPropio(q,ve){
   if(!q||!ve||!obtenerYo())return false
-  enviar({t:'ap',op:'poner',ve,x:q.x||0,z:q.z||0,n:q.nivel||0,a:q.a||0,pid:q.personalId||'',...(p.seat===q?{restaurar:true}:{})})
+  const cid=normCid(q.personalId)
+  enviar({t:'ap',op:'poner',cid,ve,x:q.x||0,z:q.z||0,n:q.nivel||0,a:q.a||0,pid:q.personalId||'',cerrado:!!q.cerrado,...(p.seat===q?{restaurar:true}:{})})
   return true
  }
 
- function retirarPropio(){
+ function retirarPropio(cid=null){
   if(!obtenerYo())return false
-  enviar({t:'ap',op:'quitar'})
+  enviar({t:'ap',op:'quitar',...(cid?{cid}:{})})
   return true
+ }
+
+ function fijarCandado(cid,cerrado){
+  if(!obtenerYo())return false
+  enviar({t:'ap',op:'cerrar',cid:normCid(cid),cerrado:!!cerrado})
+  return true
+ }
+
+ function expulsar(cid,objetivo=null){
+  if(!obtenerYo())return false
+  enviar({t:'ap',op:'expulsar',cid:normCid(cid),...(objetivo?{objetivo}:{})})
+  return true
+ }
+
+ function posePropio(cid){
+  const yo=obtenerYo()
+  if(!yo)return null
+  const auto=buscarAuto(yo,cid)
+  return auto?poseDe(auto):null
+ }
+
+ function ocupantesPropio(cid){
+  const yo=obtenerYo()
+  if(!yo)return 0
+  const auto=buscarAuto(yo,cid)
+  if(!auto)return 0
+  let n=0
+  for(const id of auto.asientos.keys())if(id!==yo)n++
+  return n
  }
 
  function candidato(){
@@ -470,33 +552,34 @@ export function crearAutosPropios({
    const asiento=quiereConducir?0:1
    const lleno=asiento===1&&libresPas<=0
    if(!mejor||d<mejor.dist){
-    mejor={dueno:auto.dueno,nombre:auto.nombre||'…',ve:auto.ve,asiento,esDueno,libreVolante,ocupados,cupo,lleno,dist:d,estacionado:libreVolante}
+    mejor={dueno:auto.dueno,cid:auto.cid,cerrado:!!auto.cerrado,nombre:auto.nombre||'…',ve:auto.ve,asiento,esDueno,libreVolante,ocupados,cupo,lleno,dist:d,estacionado:libreVolante}
    }
   }
   return mejor
  }
 
- function pedir(duenoId,asiento=1){
+ function pedir(duenoId,asiento=1,cid=null){
   const yo=obtenerYo()
   if(!yo||!duenoId)return false
+  const cId=cid?normCid(cid):''
   const ahora=performance.now()
-  if(pendiente&&pendiente.dueno===duenoId&&pendiente.asiento===asiento&&ahora<pendiente.hasta)return true
-  pendiente={dueno:duenoId,asiento,hasta:ahora+TIMEOUT_PEDIDO_MS}
-  enviar({t:'ap',op:'subir',dueno:duenoId,asiento})
+  if(pendiente&&pendiente.dueno===duenoId&&pendiente.cid===cId&&pendiente.asiento===asiento&&ahora<pendiente.hasta)return true
+  pendiente={dueno:duenoId,cid:cId,asiento,hasta:ahora+TIMEOUT_PEDIDO_MS}
+  enviar({t:'ap',op:'subir',dueno:duenoId,asiento,...(cId?{cid:cId}:{})})
   return true
  }
 
  function pasarAlVolante(){
   if(!miAsiento||miAsiento.asiento<1)return false
-  const auto=autos.get(miAsiento.dueno)
+  const auto=buscarAuto(miAsiento.dueno,miAsiento.cid)
   if(!auto||auto.conductorId)return false
   if(!tieneLicencia()){say?.(tr('Necesitas licencia para conducir'));return false}
-  return pedir(miAsiento.dueno,0)
+  return pedir(miAsiento.dueno,0,miAsiento.cid)
  }
 
  function bajar(silencio=false,pose=null){
   if(!miAsiento)return false
-  const q=pose||poseDe(autos.get(miAsiento.dueno))||{x:p.x,z:p.z,n:piso?.offset||0,a:p.a}
+  const q=pose||poseDe(buscarAuto(miAsiento.dueno,miAsiento.cid))||{x:p.x,z:p.z,n:piso?.offset||0,a:p.a}
   enviar({t:'ap',op:'bajar',x:q.x,z:q.z,n:q.n||0,a:q.a||0})
   return soltarLocal({silencio,ubicacion:q})
  }
@@ -504,11 +587,12 @@ export function crearAutosPropios({
  function notificarEntradaPropia(q){
   const yo=obtenerYo()
   if(!yo||!q?.deGaraje)return false
-  const auto=autos.get(yo)
+  const cid=normCid(q.personalId)
+  const auto=buscarAuto(yo,cid)
   if(!auto)return false
-  if(miAsiento?.dueno===yo&&miAsiento.asiento===0)return true
-  miAsiento={dueno:yo,asiento:0,ve:auto.ve,cupo:auto.cupo,seatObj:null,ajenoObj:null}
-  enviar({t:'ap',op:'subir',dueno:yo,asiento:0})
+  if(miAsiento?.dueno===yo&&miAsiento.cid===auto.cid&&miAsiento.asiento===0)return true
+  miAsiento={dueno:yo,cid:auto.cid,asiento:0,ve:auto.ve,cupo:auto.cupo,seatObj:null,ajenoObj:null}
+  enviar({t:'ap',op:'subir',dueno:yo,cid:auto.cid,asiento:0})
   return true
  }
 
@@ -525,9 +609,9 @@ export function crearAutosPropios({
 
  function poseRemoto(o){
   if(!o?.as)return null
-  const [duenoId,asiento]=o.as
+  const [duenoId,asiento,cid]=o.as
   if(asiento===0)return null
-  const auto=autos.get(duenoId)
+  const auto=buscarAuto(duenoId,cid)
   if(!auto)return null
   const pos=poseDe(auto)
   if(!pos)return null
@@ -545,7 +629,7 @@ export function crearAutosPropios({
    auto.x=pos.x;auto.z=pos.z;auto.n=pos.n;auto.a=pos.a
    if(auto.dueno===yo){
     // Если гость ведёт нашу личную машину — двигаем локальный autoActivo вслед за гостем!
-    const loc=obtenerAutoLocal?.()
+    const loc=obtenerAutoLocal?.(auto.cid)
     if(loc&&auto.conductorId&&auto.conductorId!==yo&&p.seat!==loc){
      loc.nivel=pos.n
      if(ubicarAuto)ubicarAuto(loc,pos.x,pos.z,pos.a)
@@ -565,7 +649,7 @@ export function crearAutosPropios({
   }
   // Если я пассажир личной машины (припаркованной или едущей), следую за ней
   if(miAsiento&&miAsiento.asiento>=1&&miAsiento.seatObj){
-   const auto=autos.get(miAsiento.dueno)
+   const auto=buscarAuto(miAsiento.dueno,miAsiento.cid)
    if(!auto){soltarLocal({motivo:tr('El vehículo ya no está disponible')});return}
    const pos=poseDe(auto)
    const s=miAsiento.seatObj
@@ -580,10 +664,8 @@ export function crearAutosPropios({
  }
 
  function alSalirJugador(id){
-  if(autos.has(id)){
-   if(miAsiento&&miAsiento.dueno===id)soltarLocal({motivo:tr('El propietario se desconectó')})
-   quitarAuto(id)
-  }
+  if(miAsiento&&miAsiento.dueno===id)soltarLocal({motivo:tr('El propietario se desconectó')})
+  quitarAuto(id)
   for(const auto of autos.values()){
    if(auto.asientos.has(id)){
     auto.asientos.delete(id)
@@ -602,17 +684,18 @@ export function crearAutosPropios({
 
  function alDesconectar(){
   pendiente=null
-  const loc=obtenerAutoLocal?.()
+  const loc=miAsiento?obtenerAutoLocal?.(miAsiento.cid):obtenerAutoLocal?.()
   // Владелец остаётся за рулём своей машины при потере связи и регистрирует её снова после подключения.
   if(miAsiento&&miAsiento.asiento===0&&!miAsiento.ajenoObj&&loc&&p.seat===loc)miAsiento=null
   else if(miAsiento)soltarLocal({motivo:tr('Conexión perdida · bajaste del vehículo')})
-  for(const id of [...autos.keys()])quitarAuto(id)
+  for(const k of [...autos.keys()])quitarAuto(k)
   pintarHud()
   publicarGlobal()
  }
 
  function etiquetaAccion(cand){
   if(!cand)return ''
+  if(cand.cerrado&&!cand.esDueno)return '🔒 '+tr('Vehículo cerrado')
   if(cand.asiento===0||(cand.esDueno&&!tieneLicencia())){
    return cand.esDueno
     ?tr('Subir al carro')
@@ -629,11 +712,11 @@ export function crearAutosPropios({
   get enConductorAjeno(){return !!(miAsiento&&miAsiento.asiento===0&&miAsiento.ajenoObj)},
   get puedePasarAlVolante(){
    if(!miAsiento||miAsiento.asiento<1)return false
-   const auto=autos.get(miAsiento.dueno)
+   const auto=buscarAuto(miAsiento.dueno,miAsiento.cid)
    return !!(auto&&!auto.conductorId&&tieneLicencia())
   },
   get miAsiento(){return miAsiento},
-  publicarPropio,retirarPropio,notificarEntradaPropia,notificarSalidaPropia,
+  publicarPropio,retirarPropio,fijarCandado,expulsar,posePropio,ocupantesPropio,notificarEntradaPropia,notificarSalidaPropia,
   candidato,pedir,pasarAlVolante,bajar,
   aplicarHola,recibir,alSalirJugador,alDesconectar,
   estaConduciendoPropio,poseRemoto,actualizar,etiquetaAccion,
