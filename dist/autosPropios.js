@@ -409,7 +409,10 @@ export function crearAutosPropios({
     soltarLocal({motivo:textos[m.motivo]||''})
    }else{
     const o=obtenerOtros().get(m.id)
-    if(o&&o.as?.[0]===m.dueno)o.as=null
+    if(o&&o.as?.[0]===m.dueno){
+     if(o.as[1]===0&&m.motivo!=='cambio')o.salioAutoPropio=true;
+     o.as=null;
+    }
     if(miAsiento?.dueno===m.dueno&&eraConductor&&miAsiento.seatObj){
      miAsiento.seatObj.conductorId=null
      // По ТЗ владельца 21:18 пассажиры остаются сидеть в припаркованной машине!

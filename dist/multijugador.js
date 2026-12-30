@@ -616,7 +616,9 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  function ficha(o,f){
   if(!f||typeof f.ve!=='string')return
   const b=Number.isSafeInteger(f.b)&&f.b>=0?f.b:0
-  o.ve=f.ve.slice(0,40)
+  const nuevaVe=f.ve.slice(0,40)
+  if(o.salioAutoPropio&&nuevaVe&&nuevaVe!==o.ve)o.salioAutoPropio=false
+  o.ve=nuevaVe
   if(b!==o.bajas){o.bajas=b;pintar()}
   const v=Number.isInteger(f.v)&&f.v>=0&&f.v<=100?f.v:100
   if(v!==o.vida){if(v<o.vida)o.dolor=1;o.vida=v;etiquetar(o)}
@@ -741,7 +743,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   return {obj:q.obj,auto:q,contorno:q.contorno,provisional:clase==='s',mover(x,z,g,n){q.nivel=n;ubicarAuto(q,x,z,g)},soltar(){q.obj.visible=false;q.x=q.z=1e5;libres.push(q)}}
  }
  function vehiculoDe(o){
-  const ve=o.vj||o.as||autosPropios.estaConduciendoPropio(o.id)?'':(o.meta.s?o.ve:'')
+  if(o.salioAutoPropio&&(o.as||!o.meta.s))o.salioAutoPropio=false;
+  const ve=o.vj||o.as||o.salioAutoPropio||autosPropios.estaConduciendoPropio(o.id)?'':(o.meta.s?o.ve:'')
   // El cupé baja aparte y puede no estar todavía: mientras tanto va en otro carro de su color.
   if(o.movil?.provisional&&cars.some(q=>q.sport&&q.silueta))o.puesto=''
   if(ve!==o.puesto){o.movil?.soltar();o.puesto=ve;o.movil=ve?montar(ve):null}
