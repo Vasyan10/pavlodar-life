@@ -1,5 +1,5 @@
 // Продажа автопарка в автосалоне Aster.kz и замена снятых с продажи машин в гараже.
-import {AVTOPARK,CLASES_AVTOPARK,CLASE_ANTIGUOS,ERTIS_EN_VENTA,ANTIGUOS_6} from './avtoparkCatalogo.js'
+import {AVTOPARK,CLASES_AVTOPARK,CLASE_ANTIGUOS,ERTIS_EN_VENTA,ANTIGUOS_6,avtoparkRazreshen} from './avtoparkCatalogo.js'
 import {AVTOPARK_MODELOS} from './avtoparkModelos.js'
 
 const redondear=(x,paso)=>Math.round(x/paso)*paso
@@ -47,7 +47,7 @@ export const AVTOPARK_FICHAS=AVTOPARK.map(fichaAvtopark)
 export const AVTOPARK_FICHAS_POR_ID=new Map(AVTOPARK_FICHAS.map(f=>[f.id,f]))
 
 export function avtoparkListos(){
- return AVTOPARK_FICHAS.filter(f=>modeloListo(f.id))
+ return AVTOPARK_FICHAS.filter(f=>modeloListo(f.id)&&avtoparkRazreshen(f.n))
 }
 
 // Первая партия пришла, если импортирована хотя бы одна новая модель.

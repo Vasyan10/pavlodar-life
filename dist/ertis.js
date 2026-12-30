@@ -77,17 +77,18 @@ export function modelosAvtopark(){
  return [...MODELOS_AVTOPARK.keys()]
 }
 
-// Слишком повреждённые traffic.glb: не ставить в городской трафик. В автосалоне остаются.
-const ИСКЛЮЧЕНЫ_ИЗ_ТРАФИКА=new Set(['avto01','avto02','avto03','avto08','avto09','avto18','avto20','avto46','avto47','avto50'])
+// 31.12 04:22: в трафик идут только машины из AVTOPARK_RAZRESHENY, у которых есть traffic.glb.
+// Ранее исключённые из трафика возвращаются только если они в этом списке.
+import {avtoparkRazreshen} from './avtoparkCatalogo.js'
 
 // Машины автопарка, у которых есть traffic.glb: только их можно ставить в трафик.
 export function modelosAvtoparkTrafico(){
- return [...MODELOS_AVTOPARK.values()].filter(m=>m.urlTrafico&&!ИСКЛЮЧЕНЫ_ИЗ_ТРАФИКА.has(m.id)).map(m=>m.id)
+ return [...MODELOS_AVTOPARK.values()].filter(m=>m.urlTrafico&&avtoparkRazreshen(m.id)).map(m=>m.id)
 }
 
 export function hayTraficoAvtopark(id){
  const m=MODELOS_AVTOPARK.get(id)
- return !!(m&&m.urlTrafico&&!ИСКЛЮЧЕНЫ_ИЗ_ТРАФИКА.has(id))
+ return !!(m&&m.urlTrafico&&avtoparkRazreshen(id))
 }
 
 export function urlModeloErtis(id,{trafico=false}={}){
