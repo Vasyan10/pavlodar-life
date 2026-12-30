@@ -1,3 +1,4 @@
+import {marcarMatrizNpc} from './transicionNpc.js'
 import {cierre} from './calzadaCerrada.js'
 import {R} from './nivelGrafico.js'
 import {acabadoBus} from './loteTM.js'
@@ -1396,14 +1397,15 @@ vec3 leerPerfil(int i){return texelFetch(perfilesAuto,ivec2(i%256,i/256),0).xyz;
  return {geo,material:m}
 }
 function mismoVector(a,b){return Object.is(a.x,b.x)&&Object.is(a.y,b.y)&&Object.is(a.z,b.z)}
+let alfaPose=1
 function poseLejana(o){
  const {position:p,quaternion:r,scale:s}=o
  let pose=posesLejanas.get(o)
  if(!pose){
-  pose={p:p.clone(),r:r.clone(),s:s.clone(),revision:++revisionPose}
+  pose={p:p.clone(),r:r.clone(),s:s.clone(),revision:++revisionPose,alfa:alfaPose}
   posesLejanas.set(o,pose)
- }else if(!mismoVector(p,pose.p)||!mismoVector(r,pose.r)||!Object.is(r.w,pose.r.w)||!mismoVector(s,pose.s)){
-  pose.p.copy(p);pose.r.copy(r);pose.s.copy(s);pose.revision=++revisionPose
+ }else if(!mismoVector(p,pose.p)||!mismoVector(r,pose.r)||!Object.is(r.w,pose.r.w)||!mismoVector(s,pose.s)||pose.alfa!==alfaPose){
+  pose.p.copy(p);pose.r.copy(r);pose.s.copy(s);pose.alfa=alfaPose;pose.revision=++revisionPose
  }
  return pose.revision
 }
@@ -1477,7 +1479,9 @@ function agruparReal(q,revision){
  if(q.colorLote!==hex){q.colorLote=hex;lote[0].setColorAt(ids[0],q.pintura.color)}
  if(q.poseLote!==revision){
   q.poseLote=revision
+  marcarMatrizNpc(transformacion,q)
   for(let i=0;i<3;i++)lote[i].setMatrixAt(ids[i],transformacion)
+  transformacion.elements[3]=0
  }
 }
 function agrupar(q){
@@ -1503,13 +1507,14 @@ function agrupar(q){
 }
 function agruparSuelo(q,real,grupo){
  if(!suelo){suelo=instancias(sombra.geometry,sombra.material,traffic.length+cars.length+invitados.length);loteSuelo[0]=suelo}
+ alfaPose=q.alfaNpc??1
  const j=suelo.count++,revision=poseLejana(q.obj)
  if(j===suelo.instanceMatrix.count)ampliarLote(loteSuelo,traffic.length+cars.length+invitados.length)
  if(real){
   const cambioSuelo=posesSuelo[j]!==revision
   if(q.poseLote!==revision||cambioSuelo)transformacion.compose(q.obj.position,q.obj.quaternion,q.obj.scale)
   agruparReal(q,revision)
-  if(cambioSuelo){posesSuelo[j]=revision;suelo.setMatrixAt(j,transformacion.multiply(q.sombra.matrix));cambioInstancia(suelo.instanceMatrix,j)}
+  if(cambioSuelo){posesSuelo[j]=revision;suelo.setMatrixAt(j,marcarMatrizNpc(transformacion.multiply(q.sombra.matrix),q));cambioInstancia(suelo.instanceMatrix,j)}
   return
  }
  const {mallas,poses}=grupo,lote=mallas[0],i=lote.count
@@ -1528,13 +1533,13 @@ function agruparSuelo(q,real,grupo){
  if(!cambioAuto&&!cambioSuelo)return
  transformacion.compose(q.obj.position,q.obj.quaternion,q.obj.scale)
  if(cambioAuto){
-  poses[i]=revision;lote.setMatrixAt(i,transformacion)
+  marcarMatrizNpc(transformacion,q);poses[i]=revision;lote.setMatrixAt(i,transformacion);transformacion.elements[3]=0
   cambioInstancia(lote.instanceMatrix,i)
  }
  if(cambioSuelo){
   // La matriz local de la sombra es fija. Su posición y su inclinación
   // dependen de la misma pose que las tres mallas de la carrocería.
-  posesSuelo[j]=revision;suelo.setMatrixAt(j,transformacion.multiply(q.sombra.matrix))
+  posesSuelo[j]=revision;suelo.setMatrixAt(j,marcarMatrizNpc(transformacion.multiply(q.sombra.matrix),q))
   cambioInstancia(suelo.instanceMatrix,j)
  }
 }
