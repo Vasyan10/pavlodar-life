@@ -67,6 +67,7 @@ import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
 import {trabajos} from './trabajos.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {autoescuela} from './autoescuela.js'
+import {autoescuelaLugar} from './autoescuelaLugar.js'
 import {COMIDAS,taller} from './economia.js'
 import {arsenal,pesos} from './arsenal.js'
 import {personajes,puntoMini} from './personajes.js'
@@ -639,6 +640,7 @@ if(inicioActivo){
  if(saldoInicial.ok&&saldoInicial.cambiado)addEventListener('juego-listo',()=>say(tr('Saldo inicial: {plata}',{plata:pesos(saldoInicial.plata)})),{once:true})
 }
 const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id),inicio:inicioActivo})
+const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
 let centro=null,escuela=null
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa||!!escuela?.activa,buscado:()=>ley.estrellas,
  soloCentro:esPavlodar?SOLO_CENTRO:null,tieneLicencia:()=>escuela?escuela.tieneLicencia():true,alTerminar:()=>centro?.liberarAuto()})
