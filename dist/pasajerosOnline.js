@@ -81,6 +81,15 @@ export function crearPasajerosOnline({
   return true
  }
 
+ function actualizarModelo(s,driver){
+  const q=driver?.movil?.auto
+  if(!q)return
+  if(q.semiancho>0)s.semiancho=q.semiancho*(q.obj?.scale?.x||1)
+  if(q.semilargo>0)s.semilargo=q.semilargo*(q.obj?.scale?.z||1)
+  s.centroZ=(q.centroZ||0)*(q.obj?.scale?.z||1)
+  s.apoyo=q.apoyo||0
+ }
+
  function subirLocal(driverId,asiento,cupo){
   const driver=obtenerOtros().get(driverId)
   const ve=driver?.ve||''
@@ -95,13 +104,19 @@ export function crearPasajerosOnline({
    bus:t.bus?{puerta:0}:undefined,
    suv:t.suv,
    real:t.modelo||undefined,
-   obj:{visible:true},
+   // El modelo real del conductor puede cargarse o cambiar durante el viaje.
+   get obj(){return obtenerOtros().get(driverId)?.movil?.obj||null},
+   get visibilidadRemota(){return obtenerOtros().get(driverId)?.movil?.visible},
+   semiancho:t.bus?1.3:t.moto?.55:t.suv?1.12:1.05,
+   semilargo:t.bus?5.8:t.moto?1.25:t.suv?2.65:2.45,
+   centroZ:0,
    x:driver?.ahora?.x??p.x,
    z:driver?.ahora?.z??p.z,
    a:driver?.ahora?.a??p.a,
    nivel:driver?.ahora?.n??(piso?.offset||0),
    salud:100,
   }
+  actualizarModelo(seatObj,driver)
   miViaje={c:driverId,a:asiento,ve,cupo:cupo||capacidadVehiculo(ve),seatObj}
   pendiente=null
   p.seat=seatObj
@@ -273,6 +288,7 @@ export function crearPasajerosOnline({
    }
    const a=driver.ahora,s=miViaje.seatObj
    s.x=a.x;s.z=a.z;s.a=a.a;s.nivel=a.n||0
+   actualizarModelo(s,driver)
    p.x=a.x;p.z=a.z;p.a=a.a;p.v=a.v||0
   }
   pintarHud()
