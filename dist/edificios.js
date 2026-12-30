@@ -1034,7 +1034,7 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
    let color=piel?new T.Color(piel.color).multiplyScalar(piel.intensidad):aspecto.color
    // Жилые дома Павлодара первой партии: цвет по типу, остальная геометрия прежняя.
    const tipZh=esPavlodar&&!piel?tipDoma(predio):0
-   if(tipZh){const c=cvetDoma(predio);if(c!==null)color=new T.Color(c)}
+   if(tipZh){const c=cvetDoma(predio,nivel);if(c!==null)color=new T.Color(c)}
    const estilo=piel?.acabado??aspecto.estilo
    const serie=piel?.piel===2&&aspecto.serie===1?4:aspecto.serie
    const plantas=Math.max(1,Math.min(127,Math.round(pisos))), paso=alturas[uso]

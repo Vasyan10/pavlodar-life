@@ -30,7 +30,8 @@ const TIP9=[[0xe3e1d8,1],[0x3b2a20,1],[0x8a6a4a,1]]
 // Базовый цвет для дальних уровней: преобладающий цвет фасада типа.
 const TIP2=[[0xe6e5df,1],[0xe2e2dd,1]]
 const TIP6=[[0xe9e7e1,1],[0xe4e3de,1]]
-const TIP7=[[0xa8503c,1],[0xa14a38,1]]
+const TIP7BLIZKO=[[0xa8503c,1],[0xa14a38,1]] // прежний базовый цвет типа 7 вблизи: остальные грани и откосы
+const TIP7=[[0xd6c3b8,1],[0xd2bfb4,1]] // вдали: средний тон белого верха и кирпичного низа
 
 const hash=id=>{let h=Math.imul(id|0,0x9e3779b1)>>>0;h^=h>>>15;h=Math.imul(h,0x85ebca6b)>>>0;return (h^(h>>>13))>>>0}
 
@@ -75,21 +76,25 @@ export function tipDoma(predio){
 
 const cvet=new Map()
 // Возвращает цвет 0xRRGGBB для своего типа или null.
-export function cvetDoma(predio){
+export function cvetDoma(predio,nivel=0){
  const tip=tipDoma(predio)
  if(!tip)return null
  const id=predio[0]
+ if(tip===7&&nivel===2)return ottenok(id,TIP7BLIZKO)
  let c=cvet.get(id)
  if(!c){
-  const h=hash(id)
   const spisok=tip===1?TIP1:tip===2||tip===3?TIP2:tip===4?TIP4:tip===5?TIP5:tip===6?TIP6:tip===7?TIP7:TIP9
-  const [hex,k]=spisok[(h>>>8)%spisok.length]
-  const m=k*(.96+((h>>>20)&7)*.01)
-  const f=n=>Math.max(0,Math.min(255,Math.round(n*m)))
-  c=f(hex>>16)<<16|f(hex>>8&255)<<8|f(hex&255)
+  c=ottenok(id,spisok)
   cvet.set(id,c)
  }
  return c
+}
+function ottenok(id,spisok){
+ const h=hash(id)
+ const [hex,k]=spisok[(h>>>8)%spisok.length]
+ const m=k*(.96+((h>>>20)&7)*.01)
+ const f=n=>Math.max(0,Math.min(255,Math.round(n*m)))
+ return f(hex>>16)<<16|f(hex>>8&255)<<8|f(hex&255)
 }
 
 // Раскрой стен жилых домов: красно-коричневые полосы типа 5 и рисунок типов 2, 3, 6, 7.

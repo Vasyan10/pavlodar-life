@@ -116,7 +116,7 @@ console.log('Типы домов Павлодара:',JSON.stringify(schet),'и�
  for(const [tip,c,id] of Object.entries(obrazcy).map(([t,v])=>[+t,...v])){
   const d=JSON.parse(gunzipSync(readFileSync(new URL(c+'.bin',dir))))
   const p=d[1].find(q=>q[0]===id);assert.equal(tipDoma(p),tip,'образец типа '+tip)
-  const baza=new T.Color(cvetDoma(p)).getHexString()
+  const baza=new T.Color(cvetDoma(p,2)).getHexString()
   const r=p[3],cx=r.reduce((s,v)=>s+v[0],0)/r.length,cz=r.reduce((s,v)=>s+v[1],0)/r.length
   const kuski=[]
   const b={g:{userData:{}},face(m,q,col,uv){
@@ -229,4 +229,20 @@ console.log('Типы домов Павлодара:',JSON.stringify(schet),'и�
   for(const k of dva){if(!po.has(k.u0))po.set(k.u0,new Set());po.get(k.u0).add(k.c)}
   assert.ok([...po.values()].some(set=>set.has('e3bf3c')&&set.has('1f5a3c')),'тип 2: сохранены чередующиеся вставки')
  }
+}
+
+// Тип 7 вдали: светлый тёплый тон, близкий к среднему цвету ближнего фасада.
+{
+ const {cvetDoma}=await import('../dist/casasPavlodar.js')
+ const {T}=await import('../dist/render.js')
+ let n=0
+ for(const p of predios){
+  if(tipDoma(p)!==7)continue
+  const c=cvetDoma(p),kr=c>>16,ze=c>>8&255,si=c&255
+  assert.ok(kr>=190&&ze>=175&&si>=165&&kr>=ze&&ze>=si,'тип 7: светлый дальний цвет, дом '+p[0]+' '+new T.Color(c).getHexString())
+  const blizko=cvetDoma(p,2)
+  assert.ok((blizko>>16)<200&&(blizko&255)<100,'тип 7: вблизи прежний кирпичный базовый цвет')
+  n++
+ }
+ assert.ok(n>0)
 }
