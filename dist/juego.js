@@ -3,7 +3,7 @@ import {R,ritmo,FIJAS,calidadGuardada} from './nivelGrafico.js'
 import {uso,claseVehiculo} from './uso.js'
 import {sereno} from './luzDelDia.js'
 import {precisa} from './profundidad.js'
-import {tr,region} from './idioma.js'
+import {tr,region,idioma} from './idioma.js'
 import {offsetPuente} from './viaductos.js'
 import {paradasUrbanas} from './urbana.js'
 import {nombrePaso} from './desniveles.js'
@@ -1125,11 +1125,11 @@ const nombreVia=()=>{const [d,via]=calleCercana(p.x,p.z);return nombreTroncal(p.
   if(esPavlodar){
    const ed=edificioCercano(p.x,p.z,p.seat?28:22)
    if(ed){
-    const calle=ed.calle||nombreVia()
+    const calle=(idioma==='kk'&&ed.calleKk)||ed.calle||nombreVia()
     if(ed.numero&&ed.nombre)return tr('{nombre} · {calle}, {numero}',{nombre:ed.nombre,calle,numero:ed.numero})
     if(ed.numero)return tr('{calle}, {numero}',{calle,numero:ed.numero})
     if(ed.nombre)return tr('{nombre} · {calle}',{nombre:ed.nombre,calle})
-    if(ed.calle)return ed.calle
+    if(ed.calle)return calle
    }
   }
   return tr(nombreVia())

@@ -10,7 +10,7 @@ CLAVES_HITOS = (
     'small', 'magnum', 'супермаркет', 'гипермаркет'
 )
 
-def compilar_servicios(salida,caminos,edificios,limite,lugares,celdas,calzadas,hitos=None):
+def compilar_servicios(salida,caminos,edificios,limite,lugares,celdas,calzadas,hitos=None,anteriores=None):
     indice=STRtree(edificios)
     usados=[]
     def libre(p,verificar_usados=True):
@@ -60,6 +60,23 @@ def compilar_servicios(salida,caminos,edificios,limite,lugares,celdas,calzadas,h
     for q in hospitales:
         q['x'],q['z']=q['via'][:2]
     servicios={'destinos':destinos,'misiones':misiones,'armerias':comercios[:9],'talleres':comercios[9:18],'ropa':comercios[18:21],'casas':casas,'hospitales':hospitales}
+    if anteriores is not None:
+        def bloqueado(q):
+            p=Point(q['x'],q['z'])
+            return any(edificios[i].covers(p) for i in indice.query(p))
+        def conservar(cat,k,q):
+            if not bloqueado(q):
+                return dict(q,via=list(q['via']))
+            nuevo=acceso([q['nombre'],q['calle'],q['x'],q['z']])
+            if cat=='hospitales':
+                nuevo['nombre']=q['nombre']
+                nuevo['x'],nuevo['z']=nuevo['via'][:2]
+            print(f'Destino bloqueado por un edificio: {cat}/{k} {q["nombre"]}; nuevo acceso {nuevo["x"]},{nuevo["z"]}',flush=True)
+            return nuevo
+        servicios={}
+        for cat,contenido in anteriores.items():
+            if isinstance(contenido,dict):servicios[cat]={k:conservar(cat,k,q) for k,q in contenido.items()}
+            else:servicios[cat]=[conservar(cat,k,q) for k,q in enumerate(contenido)]
     (salida/'pavlodarServicios.js').write_text('// Generado por source/pavlodar/servicios.py. Accesos libres, no centros de edificios.\nexport const SERVICIOS='+json.dumps(servicios,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf-8')
     # Accesos reutilizables para hitos/tarjetas de objetos sin alterar los accesos de misiones.
     if hitos:
