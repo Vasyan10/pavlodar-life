@@ -1,0 +1,5 @@
+[out:json][timeout:180];
+(
+nwr["natural"~"^(wood|scrub|grassland|sand|beach|wetland|tree|tree_row|shrub|heath|coastline)$"](52.19,76.85,52.46,77.21);
+);
+out geom;

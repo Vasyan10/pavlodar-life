@@ -67,6 +67,9 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    #enLinea{left:auto;right:var(--mx);top:calc(var(--top) + 131px);max-height:calc(100dvh - var(--top) - 161px)}
    #enLinea input{font-size:16px}
   }
+  /* Las tiendas y los menús tapan el botón de juego en línea; vuelve al cerrarlos. */
+  body:has(#tienda:not([hidden]),#ropa:not([hidden]),#ropero:not([hidden]),#taller:not([hidden]),#casa:not([hidden]),#charla:not([hidden]),#help:not([hidden]),#barrio:not([hidden]),#creditos:not([hidden]),#tecladoMando:not([hidden]),#finPartida:not([hidden])) #abrirSala,
+  body:has(#tienda:not([hidden]),#ropa:not([hidden]),#ropero:not([hidden]),#taller:not([hidden]),#casa:not([hidden]),#charla:not([hidden]),#help:not([hidden]),#barrio:not([hidden]),#creditos:not([hidden]),#tecladoMando:not([hidden]),#finPartida:not([hidden])) #enLinea{display:none!important}
   /* Celular acostado: no hay alto para otra fila, así que el botón va junto a los de arriba. */
   @media(pointer:coarse) and (max-height:480px){
    #abrirSala{left:auto;right:calc(max(14px,env(safe-area-inset-right)) + 194px);top:calc(var(--top) + 6px)}
