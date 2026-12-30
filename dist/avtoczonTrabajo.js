@@ -77,6 +77,7 @@ export function crearTrabajoAutoczon({red,cuenta,say,liberar,alCambiar}={}){
   if(codigo==='ya_tiene')return tr('Ese jugador ya tiene licencia de conducir.')
   if(codigo==='sin_saldo')return tr('No hay suficiente dinero para completar el trato.')
   if(codigo==='rechazado')return tr('La oferta de licencia fue rechazada.')
+  if(codigo==='jefe_quitado')return tr('El propietario te quitó el puesto de jefe del АвтоЦОН.')
   if(codigo==='jefe_ausente')return tr('Dejaste el puesto de jefe por estar más de 5 minutos lejos del АвтоЦОН.')
   if(codigo==='vendedor_fuera'||codigo==='jefe_fuera')return tr('El vendedor ya no está en el puesto.')
   return tr('No se pudo completar la operación.')
