@@ -6,6 +6,7 @@
 // Los puestos y la mercancía en la mano van en un solo BatchedMesh; el
 // vendedor es una persona realista con la capa de reposo de personajes.js.
 import {T,scene,mobile,horaLocal} from './render.js'
+import {esPavlodar} from './pavlodarMundo.js'
 import {calleCercana,bloqueo,carrilParalelo,solidoSuelto,sueltos} from './espacio.js'
 import {sueloDePie,reposo} from './personajes.js'
 import {modeloPersona} from './modelosPersonas.js'
@@ -410,7 +411,8 @@ const MEZCLA={
  universidad:[{tinto:6,parrilla:2,chaza:3},{frutas:4,chaza:4,tinto:3},{parrilla:4,tinto:4,chaza:3}],
  comercial:[{tinto:4,chaza:3,frutas:3},{frutas:5,chaza:5},{chaza:4,frutas:3,parrilla:3}]
 }
-const franja=()=>{const h=horaLocal<0?12:horaLocal;return h<10.5?0:h<14.5?1:2}
+// В Павлодаре ассортимент не зависит от времени: сохраняем прежний вариант по умолчанию (16:00).
+const franja=()=>{if(esPavlodar)return 2;const h=horaLocal<0?12:horaLocal;return h<10.5?0:h<14.5?1:2}
 function elegir(l,f){
  const pesos=MEZCLA[l.cat][f]
  let total=0

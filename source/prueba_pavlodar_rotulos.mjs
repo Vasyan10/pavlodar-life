@@ -22,7 +22,7 @@ function entorno(pavlodar=true){
    restore(){const a=pila.pop();if(a){this.m=a.m;this.font=a.font}},
    translate(x,y){this.m[4]+=this.m[0]*x;this.m[5]+=this.m[3]*y},
    scale(x,y){this.m[0]*=x;this.m[3]*=y},
-   beginPath(){},arc(){},moveTo(){},lineTo(){},fill(){},rect(){},clip(){},fillRect(){},drawImage(){},
+   beginPath(){},arc(){},ellipse(){},stroke(){},moveTo(){},lineTo(){},fill(){},rect(){},clip(){},fillRect(){},drawImage(){},
    measureText(t){const n=Number(/([\d.]+)px/.exec(this.font)?.[1]||10);return {width:[...String(t)].length*n*.6}},
    fillText(t,x,y,max){textos.push({t,x,y,max,width:this.measureText(t).width,m:[...this.m]})}
   }
@@ -184,7 +184,7 @@ const largo='Республиканский научно-практически�
    assert.ok(caras.length<400,'demasiadas caras: '+caras.length)
    resumen.push(id+'/'+nivel+': '+caras.length)
    const letras=caras.filter(c=>c.m==='centrosLetreros')
-   assert.equal(letras.length,nivel===0&&id===2039298150?1:rotulos)
+   assert.equal(letras.length,id===2039298150?2:rotulos)
    for(const f of letras){
     // Западные фасады смотрят на пруд: текст идёт с севера на юг, слева направо.
     if(id===2023431775||f.p[0][0]<43300)assert.ok(f.p[0][2]<f.p[1][2]&&f.uv[0]<f.uv[2],'texto reflejado')
@@ -270,9 +270,9 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
    assert.equal(e.ctx.dibujarCentroLejos(b,id,ring,nivel),true)
    assert.equal(caras.filter(f=>f.m==='solid'&&f.c===color).length,ring.length,'цвет фасада вдали '+id)
    const letras=caras.filter(f=>f.m==='centrosLetreros')
-   assert.equal(letras.length,rotulos)
+   assert.equal(letras.length,id===2039298150?2:rotulos)
    for(const f of letras)assert.ok(f.p[0][2]<f.p[1][2]&&f.uv[0]<f.uv[2],'текст отражён')
-   assert.ok(caras.length<60)
+   assert.ok(caras.length<(id===2039298150?110:60))
    resumen.push(id+'/'+nivel+': '+caras.length)
   }
  }

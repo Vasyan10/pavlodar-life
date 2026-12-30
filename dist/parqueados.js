@@ -4,6 +4,7 @@ import {cars, traffic, ubicarAuto, revestirAuto} from './cars.js'
 import {registrarLote, cuposCerca, ocuparCupo, dejarCupo, reponer, reponerTodo} from './cupos.js'
 import {parqueaderos as patio93} from './parqueo93.js'
 import {bloqueo, calleCercana, carrilParalelo} from './espacio.js'
+import {vProezdeArki} from './arcos.js'
 import {streetX} from './barrio.js'
 import {vado16} from './dieciseis.js'
 import {vado17} from './sur17.js'
@@ -148,7 +149,7 @@ function opciones(red,p,radio,dx,dz) {
         const desviacion=lado*(w-1.06)
         const X=centroX-v*desviacion+u*holgura, Z=centroZ+u*desviacion+v*holgura
         const d2=(X-p.x)**2+(Z-p.z)**2
-        if (d2<3.7**2 || d2>radio**2 || cierre.dentro?.(X,Z) || juntoACruce(red,s,X,Z)) continue
+        if (d2<3.7**2 || d2>radio**2 || cierre.dentro?.(X,Z) || juntoACruce(red,s,X,Z) || vProezdeArki(X,Z)) continue
         if (manual!==undefined) {
           const vado=manual===1?vado16:vado17, costado=Math.sign(X-centroX)
           if (vado(costado,Z-3) || vado(costado,Z) || vado(costado,Z+3)) continue
