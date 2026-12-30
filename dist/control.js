@@ -108,6 +108,11 @@ export function vehiculoAccion(piso){
  if(!bus)return closest(piso?.offset||0,piso?.buses)
  return piso.enCabina&&bus.disponible&&bus.obj?.visible&&bus.salud!==0&&!bus.tomado?bus:null
 }
+// Проверка до любых изменений: отказ не забирает машину из трафика и не мешает выйти.
+let accesoVehiculo=null
+export function configurarAccesoVehiculo(fn){accesoVehiculo=fn}
+export function restriccionVehiculo(c){return accesoVehiculo?.(c)||''}
+
 export function enter(piso,alTomar){
  let p=actor,c=p.seat
  if(c?.avion){
@@ -134,6 +139,8 @@ export function enter(piso,alTomar){
  if(piso?.enBus&&!piso.enCabina)return 'Baja en la próxima estación, o ve hasta la cabina para manejar'
  c=vehiculoAccion(piso)
  if(!c)return 'Acércate a un vehículo'
+ const restriccion=restriccionVehiculo(c)
+ if(restriccion)return restriccion
  if(c.avion){c.subir();return ''}
  if(c.ride){
   if(c.vuelco&&blocked(c.x,c.z,.42,null,true,c.nivel||0))return 'Despeja el vehículo para poder levantarlo'

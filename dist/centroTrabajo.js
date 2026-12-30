@@ -4,6 +4,7 @@ import {tr} from './idioma.js'
 import {registrarLugar,datosCentro,etiquetaLugar,nombreLugar,direccionLugar,lugarJuego,marcarLugar} from './lugaresJuego.js'
 import {doble,glifo} from './leyendas.js'
 import {tieneLicenciaGuardada} from './courierBici.js'
+import {avisoSinLicencia} from './accesoVehiculo.js'
 
 registrarLugar({
  id:'centroTrabajo',
@@ -161,9 +162,7 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
  }
 
  function avisarSinLicencia(){
-  const lugar=etiquetaLugar('autoczon')
-  const marcado=marcarLugar('autoczon')
-  const avisoLic=tr(marcado?'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.':'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}.',{lugar})
+  const avisoLic=avisoSinLicencia()
   say(avisoLic+' '+tr('Sin licencia puedes repartir en bicicleta. Busca «курьер» en el mapa; hay bicicletas cerca del inicio y del АвтоЦОН.'))
  }
 

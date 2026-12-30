@@ -1,5 +1,7 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.": "Для вождения нужны водительские права. Сдайте экзамен здесь: {lugar}. Маршрут отмечен на карте.",
+ "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}.": "Для вождения нужны водительские права. Сдайте экзамен здесь: {lugar}.",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Экзамен на права",
  "Llegaste al АвтоЦОН. Habla con el examinador en la entrada para rendir el examen y obtener tu licencia de conducir.": "Ты в АвтоЦОНе. Поговори с экзаменатором у входа, чтобы сдать экзамен и получить водительские права.",
  "Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.": "Для работы водителем нужны водительские права. Сдайте экзамен здесь: {lugar}. Маршрут отмечен на карте.",
