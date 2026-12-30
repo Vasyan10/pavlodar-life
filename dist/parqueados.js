@@ -1,4 +1,6 @@
 import {cierre} from './calzadaCerrada.js'
+import {esPavlodar} from './pavlodarMundo.js'
+import {влезает,служебноеМесто} from './parkovkaMesta.js'
 import {sinParqueoAutodromo} from './zonaAutodromo.js'
 import {R} from './nivelGrafico.js'
 import {cars, traffic, ubicarAuto, revestirAuto} from './cars.js'
@@ -87,6 +89,7 @@ function holguraDe(bloque,fila,i,lado,clase,manual) {
 // Centros de los cupos ocupados de la calle a menos de r metros, sin descontar cruces ni obstáculos: dice qué
 // orilla suelen tapar los carros. No depende de dónde esté el jugador (calleViva.js).
 export function estacionados(datos,px,pz,r) {
+  if(esPavlodar)return []
   const lista = []
   for (const [vias] of datos) for (const via of vias) {
     const puntos = via[3], w = via[0]*.01
@@ -164,6 +167,7 @@ function juntoACruce(red,s,x,z) {
 }
 
 function opciones(red,p,radio,dx,dz) {
+  if(esPavlodar)return []
   const lista = [], limite = radio + 4
   for (const s of red.segmentos) {
     const {x,z,X,Z,u,v,l,w,a,manual} = s
@@ -194,6 +198,8 @@ function opciones(red,p,radio,dx,dz) {
   }
   return lista.sort((a,b)=>a.orden-b.orden || a.id-b.id)
 }
+
+const допустимоеМесто=c=>!esPavlodar||c.pavlodar||служебноеМесто(c)
 
 function libre({x,z,a,u,v,privado},p) {
   if((sinParqueoAutodromo(x,z)||sinParqueoAvtosalon(x,z)))return false
@@ -281,7 +287,7 @@ export function parqueados(crear,mobile) {
     cuposCerca(p.x,p.z,relevo+9,cercanos)
     const lista=[]
     for(const c of cercanos){
-      if(sinParqueoAutodromo(c.x,c.z)||!c.modelo||c.lejano||c.vacio||c.auto&&(!c.ocupado||!intacto(c.auto)||c.auto===p.seat))continue
+      if(!допустимоеМесто(c)||sinParqueoAutodromo(c.x,c.z)||!c.modelo||c.lejano||c.vacio||c.auto&&(!c.ocupado||!intacto(c.auto)||c.auto===p.seat))continue
       const x=c.x-p.x,z=c.z-p.z,d=hypot(x,z)
       if(d>alcance(c)+(c.auto?8:0))continue
       c.orden=(d<11||x*fx+z*fz>.3*d?d:d*1.5)-(c.auto?6:0)
@@ -378,7 +384,7 @@ export function parqueados(crear,mobile) {
     // Conservar coches ocupados, desplazados y visibles al pasar de la calle.
     const plazas=[]
     for(const c of cuposCerca(p.x,p.z,radio,cercanos)){
-      if(c.modelo&&!c.lejano||c.vacio||c.auto)continue
+      if(!допустимоеМесто(c)||c.modelo&&!c.lejano||c.vacio||c.auto)continue
       c.d2=(c.x-p.x)**2+(c.z-p.z)**2
       plazas.push(c)
     }
@@ -390,6 +396,14 @@ export function parqueados(crear,mobile) {
       if(!inicio&&adelanto>12&&s.d2<(52+adelanto*.62)**2&&
         (s.x-p.x)*fx+(s.z-p.z)*fz>0)continue
       if (ocupados.has(s.id) || !libre(s,p)) continue
+      // Выбрать из уже имеющихся машин ту, которая помещается в размеченное место.
+      if(esPavlodar&&s.pavlodar&&!(libres[puestos].real&&влезает(libres[puestos],s))){
+        let i=puestos+1
+        while(i<libres.length&&!(libres[i].real&&влезает(libres[i],s)))i++
+        if(i===libres.length)continue
+        const otro=libres[puestos]
+        libres[puestos]=libres[i];libres[i]=otro
+      }
       // Las plazas privadas requieren una malla real del catálogo.
       if(s.privado&&!libres[puestos].real){
         let i=puestos+1

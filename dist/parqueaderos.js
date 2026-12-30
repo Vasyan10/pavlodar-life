@@ -3,6 +3,7 @@
 // la reserva de parqueados.js pone los carros, transito.js los recibe en la calle y
 // vida.js dibuja a la gente. Aquí sólo se decide por dónde pasan.
 import {lotes,cuposCerca} from './cupos.js'
+import {esPavlodar} from './pavlodarMundo.js'
 import {bloqueo,calleCercana,ubicarAuto} from './espacio.js'
 import {tieneCarril,carrilCercano,carrilAntes,incorporar,circula,zonaExterior} from './transito.js'
 import {llamarGuiado,despedirGuiado,bajarConductor} from './vida.js'
@@ -388,7 +389,7 @@ export function crearParqueaderos({p,parqueo,plan,movil,sonido}){
    buscarEn=.35
    let mejor=null,d=110
    for(const l of lotes.values()){
-    if(l.plano||l.quieto||!l.cupos.length)continue
+    if(l.plano||l.quieto||!l.cupos.length||esPavlodar&&!l.cupos.some(c=>c.pavlodar))continue
     const dx=max(l.x0-p.x,0,p.x-l.x1)
     if(dx>=d)continue
     const e=hypot(dx,max(l.z0-p.z,0,p.z-l.z1))

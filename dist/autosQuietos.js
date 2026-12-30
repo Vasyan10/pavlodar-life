@@ -3,7 +3,8 @@
 // por eso cada instancia queda vinculada a su cupo.
 import {autoReal,medioAuto,teñir,tintaInstancia,separarTinta} from './autosReales.js'
 import {offsetPuente} from './viaductos.js'
-import {vincular} from './cupos.js'
+import {vincular,cuposCerca} from './cupos.js'
+import {esPavlodar} from './pavlodarMundo.js'
 // Sólo se empaquetan los tres acabados de la malla lejana. La malla de tráfico
 // permanece intacta.
 let plano
@@ -92,7 +93,18 @@ function materialCompacto(T){
 }
 // autos: [x,z,rumbo,cota,modelo,color,nivel,cupo]. respaldo dibuja el volumen propio
 // cuando no hay malla del catálogo.
+// Дальние экземпляры обычных стоящих машин тоже должны стоять в размеченных местах.
+function допустимыйДальний([x,z,a,,clave,,,c]){
+ if(c?.pavlodar)return !c.vacio
+ for(const s of cuposCerca(x,z,.6)){
+  if(s.pavlodar&&s.ocupado&&!s.reservado&&Math.abs(Math.sin(a-s.a))<.05)return true
+ }
+ return false
+}
 export function* instanciarAutos(b,T,mats,altura,autos,n,respaldo,nombre='El Dorado'){
+ if(esPavlodar&&!/^(Ambulancias|Buses|Alimentadores|Patio del Terminal)/.test(nombre)){
+  autos=autos.filter(a=>a[7]?.publico||a[4]==='ambulancia'||допустимыйДальний(a))
+ }
  const grupos=new Map()
  for(const auto of autos){
   const [x,z,a,y,clave,c,nivel,cupo]=auto
