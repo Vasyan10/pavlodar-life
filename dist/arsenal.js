@@ -66,8 +66,6 @@ function crear(){
    if(limpio===estado.plata)return
    estado.plata=limpio;guardar()
   },
-  // Возврат за снятую с продажи машину: на сервер уходит как tipo 'reembolso' (без лимита дохода).
-  reembolsar(n){n=Math.floor(Number(n)||0);if(!(n>0))return;estado.plata+=n;guardar();avisarMov('reembolso',n)},
   sumar(n){estado.plata+=n;guardar();if(n>0)avisarMov('ingreso',n);else if(n<0)avisarMov('gasto',-n)},
   // Cobra si alcanza. Devuelve false cuando falta plata.
   pagar(n){if(estado.plata<n)return false;estado.plata-=n;guardar();if(n>0)avisarMov('gasto',n);return true},
