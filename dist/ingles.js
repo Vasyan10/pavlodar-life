@@ -810,4 +810,7 @@ export default {
 "Ropa para pasear y trabajar en Pavlodar.":"Clothing for work and walks in Pavlodar.",
 "Vivienda en Pavlodar":"Home in Pavlodar",
 "Vivienda con garaje junto a una calle de Pavlodar.":"Home with a garage on a street in Pavlodar.",
+"{calle}, {numero}":"{calle}, {numero}",
+"{nombre} · {calle}, {numero}":"{nombre} · {calle}, {numero}",
+"{nombre} · {calle}":"{nombre} · {calle}"
 }

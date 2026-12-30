@@ -48,7 +48,7 @@ function insertar(c,obj,x0,z0,x1,z1){
   if(c){c.claves.push(k);c.objetos.push(obj)}
  }
 }
-function poligono(c,ring,agua,nivel=0,bajo=false,cupo=null){
+function poligono(c,ring,agua,nivel=0,bajo=false,cupo=null,ficha=null){
  if(ring.length<3)return
  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
  for(const [x,z] of ring){x0=min(x0,x);z0=min(z0,z);x1=max(x1,x);z1=max(z1,z)}
@@ -57,7 +57,7 @@ function poligono(c,ring,agua,nivel=0,bajo=false,cupo=null){
  const {puntos}=c,desde=puntos.length
  puntos.push(x0,z0,x1,z1)
  for(const [x,z] of ring)puntos.push(x,z)
- const obj={lados:null,desde,hasta:puntos.length,agua,nivel,bajo,cupo}
+ const obj={lados:null,desde,hasta:puntos.length,agua,nivel,bajo,cupo,ficha}
  c.poligonos.push(obj)
  insertar(c,obj,x0,z0,x1,z1)
 }
@@ -141,13 +141,13 @@ export function registrar(id,[vias,predios,zonas,arboles]){
  obstaculosEje93(rectangulo,id)
  obstaculosMetro(id,ring=>poligono(c,ring,false))
  obstaculosObras(id,ring=>poligono(c,ring,false))
- for(const [idPredio,,,ring] of predios){
+ for(const [idPredio,,,ring,,ficha] of predios){
   if(idPredio===54616444||pasarPorPatio(idPredio,rectangulo))continue
   if(idPredio===idEstacion){obstaculosEstacion(rectangulo);continue}
   // La puerta es el chaflán plano modelado de la 79, sin el saliente catastral.
   const partes=huellaCampus?.(idPredio,ring)||(typeof huellaHacienda==='function'&&huellaHacienda(idPredio,ring))
-  if(partes){for(const contorno of partes)if(contorno.length>=3)poligono(c,contorno,false)}
-  else poligono(c,idPredio===1371193890?[...ring.slice(0,7),...ring.slice(14)]:ring,false)
+  if(partes){for(const contorno of partes)if(contorno.length>=3)poligono(c,contorno,false,0,false,null,ficha)}
+  else poligono(c,idPredio===1371193890?[...ring.slice(0,7),...ring.slice(14)]:ring,false,0,false,null,ficha)
   if(typeof solidosNorte==='function')solidosNorte(rectangulo,idPredio,ring)
   if(typeof obstaculosAutoNorte==='function')obstaculosAutoNorte(rectangulo,idPredio,ring)
   if(typeof obstaculosAutoSur==='function')obstaculosAutoSur(rectangulo,idPredio,ring)
@@ -501,4 +501,42 @@ export function estacionar(p){
   }
  }
  return null
+}
+
+function distanciaPoligono(o,x,z,limite){
+ if(!o.lados||lejosDeCaja(o,x,z,limite))return Infinity
+ const p=o.lados,hasta=o.hasta
+ let dentro=false,d2=limite*limite
+ for(let k=o.desde+4,j=hasta-2;k<hasta;j=k,k+=2){
+  const sx=p[k],sz=p[k+1],dx=p[j]-sx,dz=p[j+1]-sz,l2=dx*dx+dz*dz
+  const a=x-sx,b=z-sz,t=l2?max(0,min(1,(a*dx+b*dz)/l2)):0
+  const m=(a-t*dx)**2+(b-t*dz)**2
+  if(m<d2)d2=m
+  if((sz>z)!==(sz+dz>z)&&x<sx+dx*(z-sz)/dz)dentro=!dentro
+ }
+ return dentro?0:d2<limite*limite?sqrt(d2):Infinity
+}
+// Busca la fachada con dirección más cercana usando la misma rejilla de 16 m.
+export function edificioCercano(x,z,radio=22){
+ let mejor=null,dMejor=radio,vistos
+ for(let i=floor((x-radio)/16);i<=floor((x+radio)/16);i++)
+ for(let j=floor((z-radio)/16);j<=floor((z+radio)/16);j++){
+  const bucket=solidos.get(i*8192+j)
+  if(!bucket)continue
+  for(const o of bucket){
+   if(!o.ficha)continue
+   if(!vistos)vistos=new Set()
+   if(vistos.has(o))continue
+   vistos.add(o)
+   const d=distanciaPoligono(o,x,z,dMejor+3)
+   if(d>radio)continue
+   const [calle='',numero='',nombre='',flags=0]=o.ficha
+   if(!numero&&!nombre&&!calle)continue
+   const rico=!!(numero||nombre),mejorRico=mejor?!!(mejor.numero||mejor.nombre):false
+   if(!mejor||(d<dMejor-2.5)||(rico&&!mejorRico&&d<=dMejor+2.5)||(rico===mejorRico&&d<dMejor)){
+    dMejor=d;mejor={calle,numero,nombre,derivado:!!(flags&1),distancia:d}
+   }
+  }
+ }
+ return mejor
 }
