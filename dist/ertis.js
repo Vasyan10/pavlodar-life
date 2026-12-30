@@ -2,6 +2,7 @@
 // Грузит GLB по требованию с кешированием прототипа; поддерживает детальные и облегчённые (traffic) версии.
 // Координаты исходника: +Z вперёд, +Y вверх, ноль на земле; обёртка разворачивает на Math.PI под систему игры (-Z вперёд).
 import {T} from './render.js'
+import {primenitPokrytie} from './kraskaAvto.js'
 import {AVTOPARK_MODELOS} from './avtoparkModelos.js'
 
 const BASE_URL='./modelos/ertis/'
@@ -265,6 +266,7 @@ export function aplicarErtis(q,id,{trafico=false}={}){
   inst.obj.matrixAutoUpdate=inst.obj.matrixWorldAutoUpdate=true
   q.obj.add(inst.obj)
   q.ertis=inst
+  primenitPokrytie(q)
   if(q.lejos)for(const m of q.lejos)m.visible=m.matrixWorldAutoUpdate=false
   if(q.detalles)for(const m of q.detalles)m.visible=m.matrixWorldAutoUpdate=false
   if(q.persona)q.persona.visible=q.persona.matrixWorldAutoUpdate=false

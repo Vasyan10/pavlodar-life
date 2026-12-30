@@ -48,6 +48,7 @@ export function concesionario({
  let abierto=false
  let elegidoId=AUTOS_SALON[AUTOS_SALON.length-1]?.id||''
  let vkladka='vse'
+ let pokrytie='glynec'
  let comprando=false
  let cargados=false
  const exhibicion=[]
@@ -188,7 +189,7 @@ export function concesionario({
     z:AVTOSALON_ASTER.delivery.z,
     heading:AVTOSALON_ASTER.delivery.heading,
    }
-   const res=garaje?.agregarAuto?.(auto,entrega)
+   const res=garaje?.agregarAuto?.({...auto,pokrytie},entrega)
    if(!res?.ok){
     arsenal.sumar(auto.precio)
     say?.(tr('No se pudo entregar el vehículo ahora'))
@@ -243,6 +244,7 @@ export function concesionario({
    </header>
    ${avisoLic}
    ${vkladki}
+   <div class="vkladki pokrytie" role="radiogroup" aria-label="Покрытие кузова"><button type="button" class="vkladka${pokrytie==='glynec'?' activo':''}" data-pokrytie="glynec">Глянцевая</button><button type="button" class="vkladka${pokrytie==='mat'?' activo':''}" data-pokrytie="mat">Матовая</button></div>
    <div class="lista">${cards}</div>
   `
   caja.querySelector('.cerrar').onclick=cerrar
@@ -258,6 +260,15 @@ export function concesionario({
    el.onclick=e=>{
     if(e.target.closest('.btnComprar'))return
     elegidoId=el.dataset.auto
+    const y=caja.querySelector('.lista')?.scrollTop||0
+    pintar()
+    const lista=caja.querySelector('.lista')
+    if(lista)lista.scrollTop=y
+   }
+  }
+  for(const b of caja.querySelectorAll('[data-pokrytie]')){
+   b.onclick=()=>{
+    pokrytie=b.dataset.pokrytie==='mat'?'mat':'glynec'
     const y=caja.querySelector('.lista')?.scrollTop||0
     pintar()
     const lista=caja.querySelector('.lista')

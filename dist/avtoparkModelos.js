@@ -119,11 +119,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto21/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto21/traffic.glb",
   "gta": true,
-  "nombre": "21-sonata",
+  "nombre": "Hyundai Sonata DN8",
+  "anio": 2020,
+  "clase": "komfort",
   "radioRueda": 0.34639,
   "largo": 4.9,
   "ancho": 2.1099,
-  "alto": 1.4442
+  "alto": 1.4442,
+  "autor": "не указан в архиве",
+  "fuente": "https://www.gta5-mods.com/vehicles/hyundai-sonata-2020-replace"
  },
  "avto-22": {
   "modelo": "avto22",
@@ -131,11 +135,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto22/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto22/traffic.glb",
   "gta": true,
-  "nombre": "22-kia-k5",
+  "nombre": "Kia K5 DL3",
+  "anio": 2022,
+  "clase": "komfort",
   "radioRueda": 0.32589,
   "largo": 4.905,
   "ancho": 2.0985,
-  "alto": 1.4485
+  "alto": 1.4485,
+  "autor": "не указан в архиве",
+  "fuente": "https://www.gta5-mods.com/vehicles/2022-kia-k5-gt-1-0-replace-add-on"
  },
  "avto-23": {
   "modelo": "avto23",
@@ -143,11 +151,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto23/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto23/traffic.glb",
   "gta": true,
-  "nombre": "23-tucson",
+  "nombre": "Hyundai Tucson TL",
+  "anio": 2019,
+  "clase": "komfort",
   "radioRueda": 0.37163,
   "largo": 4.5,
   "ancho": 2.0631,
-  "alto": 1.7167
+  "alto": 1.7167,
+  "autor": "не указан в архиве",
+  "fuente": "https://www.gta5-mods.com/vehicles/hyundai-tucson-2019-replace-1-1"
  },
  "avto-24": {
   "modelo": "avto24",
@@ -155,11 +167,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto24/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto24/traffic.glb",
   "gta": true,
-  "nombre": "24-sportage",
+  "nombre": "Kia Sportage NQ5",
+  "anio": 2024,
+  "clase": "komfort",
   "radioRueda": 0.34979,
   "largo": 4.515,
   "ancho": 2.0317,
-  "alto": 1.592
+  "alto": 1.592,
+  "autor": "не указан в архиве",
+  "fuente": "https://www.gta5-mods.com/vehicles/2024-kia-sportage-sx-prestige-add-on"
  },
  "avto-25": {
   "modelo": "avto25",
@@ -167,11 +183,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto25/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto25/traffic.glb",
   "gta": true,
-  "nombre": "25-rav4",
+  "nombre": "Toyota RAV4 XA50",
+  "anio": 2024,
+  "clase": "komfort",
   "radioRueda": 0.37095,
   "largo": 4.6,
   "ancho": 2.1292,
-  "alto": 1.6778
+  "alto": 1.6778,
+  "autor": "SouthX (модель RMCN)",
+  "fuente": "https://www.gta5-mods.com/vehicles/2024-toyota-rav4-awd-limited-hybrid-addon-fivem-unlocked"
  },
  "avto-26": {
   "modelo": "avto26",
@@ -179,11 +199,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto26/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto26/traffic.glb",
   "gta": true,
-  "nombre": "26-mazda6",
+  "nombre": "Mazda 6 GJ",
+  "anio": 2016,
+  "clase": "komfort",
   "radioRueda": 0.34565,
   "largo": 4.865,
   "ancho": 2.1865,
-  "alto": 1.4653
+  "alto": 1.4653,
+  "autor": "не указан в архиве",
+  "fuente": "https://www.gta5-mods.com/vehicles/2016-mazda-6"
  },
  "avto-27": {
   "modelo": "avto27",
@@ -191,11 +215,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto27/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto27/traffic.glb",
   "gta": true,
-  "nombre": "27-octavia",
+  "nombre": "Skoda Octavia A7",
+  "anio": 2017,
+  "clase": "komfort",
   "radioRueda": 0.32959,
   "largo": 4.689,
   "ancho": 2.0232,
-  "alto": 1.513
+  "alto": 1.513,
+  "autor": "не указан в архиве",
+  "fuente": "https://www.gta5-mods.com/vehicles/2017-skoda-octavia-add-on-replace-dirt-map"
  },
  "avto-28": {
   "modelo": "avto28",
@@ -203,11 +231,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto28/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto28/traffic.glb",
   "gta": true,
-  "nombre": "28-santafe",
+  "nombre": "Hyundai Santa Fe TM",
+  "anio": 2019,
+  "clase": "komfort",
   "radioRueda": 0.35939,
   "largo": 4.785,
   "ancho": 2.167,
-  "alto": 1.6874
+  "alto": 1.6874,
+  "autor": "skyrix",
+  "fuente": "https://www.gta5-mods.com/vehicles/hyundai-santa-fe-2019-add-on"
  },
  "avto-29": {
   "modelo": "avto29",
@@ -215,11 +247,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto29/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto29/traffic.glb",
   "gta": true,
-  "nombre": "29-haval-f7",
+  "nombre": "Haval F7",
+  "anio": 2019,
+  "clase": "komfort",
   "radioRueda": 0.34728,
   "largo": 4.472,
   "ancho": 1.9687,
-  "alto": 1.6024
+  "alto": 1.6024,
+  "autor": "не указан в архиве",
+  "fuente": "https://www.gta5-mods.com/vehicles/2019-tgw-motors-haval-f7"
  },
  "avto-30": {
   "modelo": "avto30",
@@ -227,11 +263,15 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "archivo": "./modelos/avtopark/avto30/car.glb",
   "archivoTrafico": "./modelos/avtopark/avto30/traffic.glb",
   "gta": true,
-  "nombre": "30-changan-unit",
+  "nombre": "Changan UNI-T",
+  "anio": 2022,
+  "clase": "komfort",
   "radioRueda": 0.37469,
   "largo": 4.515,
   "ancho": 2.0421,
-  "alto": 1.5673
+  "alto": 1.5673,
+  "autor": "Bashar_shareef (модель NURIEZARCH)",
+  "fuente": "https://www.gta5-mods.com/vehicles/2022-changan-uni-t"
  },
  "avto-31": {
   "modelo": "avto31",

@@ -187,7 +187,7 @@ assert.equal(await compararCodigoConstante('',DUMMY_CODE),false)
   const control={falloCarga:false,sinLugar:false,centro:{x:10,z:10}}
   const avion={avion:true,obj:{visible:true},subir(){p.seat=avion;p.x=500;p.z=500}}
   const ctx=vm.createContext({
-   cos:Math.cos,sin:Math.sin,PI:Math.PI,
+   cos:Math.cos,sin:Math.sin,PI:Math.PI,primenitPokrytie:()=>{},
    p,cars:[q],traffic:[],AUTO_DUENO,esApodoDueno,elegirLugarParkovka,
    console:{warn:e=>errores.push(e)},
    $:()=>({}),tr:s=>s,say:noop,stop:noop,soltarVista:noop,sincronizarAudio:noop,
