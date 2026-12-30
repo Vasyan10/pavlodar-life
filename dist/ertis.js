@@ -22,7 +22,7 @@ export const ERTIS_CATALOGO=Object.freeze([
  Object.freeze({id:'ertis-14',nombre:'ERTIS Qala',clase:'sedan',archivo:'ertis-14-qala.glb',archivoTrafico:'traffic/ertis-14-qala-traffic.glb',radioRueda:0.33779,largo:4.39,ancho:2.0668,alto:1.4784}),
  Object.freeze({id:'ertis-15',nombre:'ERTIS Arai',clase:'sedan',archivo:'ertis-15-arai.glb',archivoTrafico:'traffic/ertis-15-arai-traffic.glb',radioRueda:0.32428,largo:4.42,ancho:1.9078,alto:1.3616}),
  Object.freeze({id:'ertis-16',nombre:'ERTIS Aqsu',clase:'classic',archivo:'ertis-16-aqsu.glb',archivoTrafico:'traffic/ertis-16-aqsu-traffic.glb',radioRueda:0.31921,largo:4.32,ancho:1.8283,alto:1.3903}),
- Object.freeze({id:'ertis-17',nombre:'ERTIS Sunkar',clase:'box_suv',volteado:true,archivo:'ertis-17-sunkar.glb',archivoTrafico:'traffic/ertis-17-sunkar-traffic.glb',radioRueda:0.45489,largo:4.99,ancho:2.3999,alto:1.9962}),
+ Object.freeze({id:'ertis-17',nombre:'ERTIS Sunkar',clase:'box_suv',archivo:'ertis-17-sunkar.glb',archivoTrafico:'traffic/ertis-17-sunkar-traffic.glb',radioRueda:0.45489,largo:4.99,ancho:2.3999,alto:1.9962}),
 ])
 
 export const ERTIS_POR_ID=new Map(ERTIS_CATALOGO.map(m=>[m.id,m]))
@@ -127,7 +127,7 @@ function instanciarDesdePrototipo(proto,spec){
   spec,
   setSteering(angle){
    const a=Number.isFinite(angle)?angle:0
-   for(const pivot of steering)if(pivot)pivot.rotation.y=a
+   for(const pivot of steering)if(pivot)pivot.rotation.y=-a // Курс игры растёт вправо, поворот Y в Three.js — влево.
   },
   roll(distance){
    if(!Number.isFinite(distance)||distance===0)return
