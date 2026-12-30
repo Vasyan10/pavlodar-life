@@ -22,7 +22,8 @@ function dinamica(p,dt,f,s,freno,nuevo,propio){
   p.desliz=anterior>3&&frenoDeMano(freno,s,{v:anterior,steer:p.steer})
   p.rapidezPrevia=previa
   if(p.desliz){
-   const total=min(maxSpeed,max(0,previa-perdidaZanosa(f)*dt))
+   p.perdidaDesliz=perdidaZanosa(f,.95+(propio[3]??.006)*previa*previa)
+   const total=min(maxSpeed,max(0,previa-p.perdidaDesliz*dt))
    p.v=previa>0?total*anterior/previa:0
    if(previa>0)p.vl=(p.vl||0)*total/previa
   }
@@ -109,7 +110,8 @@ for(const [nombre,propio] of [['седан',[19,6.6,7.4]],['быстрая ма�
   let previa=v0
   for(const q of hb){
    const perdida=(previa-q.sp)/dt
-   assert.ok(perdida>=3&&perdida<=5,nombre+': потеря скорости в заносе '+perdida.toFixed(2)+' м/с²')
+   const natural=.95+(propio[3]??.006)*previa*previa
+   assert.ok(perdida>=max(3,natural)-1e-6&&perdida<=max(5,natural)+1e-6,nombre+': потеря скорости в заносе '+perdida.toFixed(2)+' м/с²')
    previa=q.sp
   }
   const fin=hb.at(-1),finGas=fase(gas,'hb').at(-1)
@@ -211,7 +213,8 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
    run(1.5,gas,1,true,(antes,sp)=>{
     pico=max(pico,abs(anguloZanosa(t.p))*GRAD)
     const perdida=(antes.sp-sp)/h
-    if(!gas)assert.ok(perdida>=3-1e-6&&perdida<=5+1e-6,'Grandeur: потеря скорости в заносе '+perdida.toFixed(2))
+    const natural=.95+AUTO_DUENO.rendimiento[3]*antes.sp*antes.sp
+    if(!gas)assert.ok(perdida>=max(3,natural)-1e-6&&perdida<=max(5,natural)+1e-6,'Grandeur: потеря скорости в заносе '+perdida.toFixed(2))
    })
    const tras=hypot(t.p.v,t.p.vl||0)
    assert.ok(pico>12&&pico<40,'Grandeur: угол заноса '+pico.toFixed(1)+'°')
@@ -235,6 +238,38 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
   }
   const [a,b]=resultados
   итог.push('Grandeur '+Math.round(1/h)+' Гц: обычный поворот до '+a.normal.toFixed(1)+'°, занос до '+a.pico.toFixed(1)+'°, 97.2 → '+a.tras.toFixed(1)+' м/с за 1.5 с (с газом '+b.tras.toFixed(1)+'), после отпускания '+a.finAng.toFixed(1)+'°')
+ }
+
+ // Занос без газа не замедляет машину меньше, чем накат с той же скоростью.
+ {
+  const casos=[
+   ['Grandeur 350 км/ч',[...AUTO_DUENO.rendimiento],97.23],
+   ['Grandeur 20 м/с',[...AUTO_DUENO.rendimiento],20],
+   ['седан',[19,6.6,7.4],18.7],
+   ['седан 10 м/с',[19,6.6,7.4],10],
+  ]
+  for(const [nombre,propio,v0] of casos){
+   const h=1/60
+   const d=crear(v0,{rendimiento:[...propio]}),n=crear(v0,{rendimiento:[...propio]})
+   const primero=[]
+   for(let i=0;i<72;i++){
+    const vd=hypot(d.p.v,d.p.vl||0),vn=hypot(n.p.v,n.p.vl||0)
+    // Накат ещё одной машины с точно той же скоростью, что у машины в заносе.
+    const igual=crear(vd,{rendimiento:[...propio]})
+    d.step(h,0,1,true,false,{})
+    n.step(h,0,0,false,false,{})
+    igual.step(h,0,0,false,false,{})
+    const pd=(vd-hypot(d.p.v,d.p.vl||0))/h
+    const pn=(vd-hypot(igual.p.v,igual.p.vl||0))/h
+    assert.ok(pd>=pn-1e-6,nombre+': занос замедляет слабее наката: '+pd.toFixed(2)+' < '+pn.toFixed(2))
+    if(pn<4.2)assert.ok(pd>=3-1e-6&&pd<=5+1e-6,nombre+': потеря на обычной скорости '+pd.toFixed(2))
+    else assert.ok(abs(pd-pn)<1e-6,nombre+': потеря на высокой скорости '+pd.toFixed(2)+', накат '+pn.toFixed(2))
+    if(i===0)primero.push(pd,pn)
+   }
+   const sd=hypot(d.p.v,d.p.vl||0),sn=hypot(n.p.v,n.p.vl||0)
+   assert.ok(sd<=sn+1e-6,nombre+': после заноса скорость выше, чем после наката')
+   итог.push(nombre+': занос '+primero[0].toFixed(2)+' м/с², накат '+primero[1].toFixed(2)+' м/с²; за 1,2 с '+v0+' → '+sd.toFixed(1)+' м/с (накат '+sn.toFixed(1)+')')
+  }
  }
 
  // Одиночный шаг с подшагами: все части идут по направлению с боковой скоростью.

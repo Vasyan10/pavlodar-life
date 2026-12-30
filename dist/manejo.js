@@ -34,8 +34,12 @@ const CONSERVA=.85        // доля импульса, которая пере�
 export const frenoDeMano=(freno,s,p)=>!!freno&&(abs(s)>.25||abs(p.steer)>.3)&&p.v>3
 
 // Полная потеря скорости в заносе ручником. Действует сразу, с первого шага.
-export function perdidaZanosa(f){
- return FRENO_MANO-AYUDA_GAS*clip(f||0,0,1)
+// Без газа машина в заносе не замедляется меньше, чем при движении накатом.
+// Газ по-прежнему помогает нести занос.
+export function perdidaZanosa(f,natural=0){
+ const gas=clip(f||0,0,1)
+ const sinGas=max(FRENO_MANO,natural)
+ return sinGas+(FRENO_MANO-AYUDA_GAS-sinGas)*gas
 }
 
 // Один шаг бокового движения. giro — поворот курса из dinamica.
@@ -93,7 +97,7 @@ u=u1;w=w1
  }
  // Полная скорость заноса: ручник с поворотом сразу тормозит умеренно.
  if(quiere){
-  const objetivo=min(limite,max(0,previa-perdidaZanosa(f)*dt))
+  const objetivo=min(limite,max(0,previa-(p.perdidaDesliz??perdidaZanosa(f))*dt))
   const actual=hypot(u,w)
   if(actual>1e-6){u*=objetivo/actual;w*=objetivo/actual}
  }

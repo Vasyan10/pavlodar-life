@@ -193,7 +193,9 @@ function dinamica(p,c,dt,f,s,freno,manejo=false){
   p.rapidezPrevia=previa
   p.limiteManejo=maxSpeed
   if(p.desliz){
-   const total=min(maxSpeed,max(0,previa-perdidaZanosa(f)*dt))
+   const natural=.95+arrastre*previa*previa
+   p.perdidaDesliz=perdidaZanosa(f,natural)
+   const total=min(maxSpeed,max(0,previa-p.perdidaDesliz*dt))
    p.v=previa>0?total*anterior/previa:0
    if(previa>0)p.vl=(p.vl||0)*total/previa
   }
