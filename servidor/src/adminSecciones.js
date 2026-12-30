@@ -1,2 +1,4 @@
 // Подключение серверных вкладок. World Builder добавляет сюда импорты своих файлов.
-export {}
+import './adminLideres.js'
+import './adminBloqueos.js'
+import './adminAkim.js'

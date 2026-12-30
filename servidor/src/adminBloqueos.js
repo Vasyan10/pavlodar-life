@@ -31,7 +31,7 @@ function vista(clave,b,mesa,todos){
  const vivo=jugadoresEnLinea(mesa,todos).find(j=>normalizarApodo(j.nombre)===clave||normalizarApodo(j.apodoNorm)===clave)
  return {
   jugador:b.nombre||vivo?.nombre||clave,
-  id:vivo?.id||b.id||idPublicoApodo(clave),
+  id:idPublicoApodo(clave),
   motivo:b.motivo||'',
   desde:b.t||0,
   hasta:b.hasta??null,
@@ -64,7 +64,7 @@ export async function manejarBloqueos(admin,j,m,todos){
  if(m.op==='bloqueos_comprobar'){
   const p=await buscarJugadorAdmin(mesa,todos,m.jugador??m.apodo)
   if(!p)return fallo('sin_jugador')
-  return {ok:true,jugador:{nombre:p.nombre,id:p.id,enLinea:p.enLinea}}
+  return {ok:true,jugador:{nombre:p.nombre,id:idPublicoApodo(p.apodo),enLinea:p.enLinea}}
  }
  if(m.op==='bloqueos_poner'){
   const p=await buscarJugadorAdmin(mesa,todos,m.jugador??m.apodo)
@@ -80,7 +80,7 @@ export async function manejarBloqueos(admin,j,m,todos){
    else return fallo('plazo_invalido')
   }
   const bans=await admin.leerBans()
-  bans[p.apodo]={nombre:p.nombre,t:mesa.ahora(),motivo,hasta,por:j.nombre,id:p.id}
+  bans[p.apodo]={nombre:p.nombre,t:mesa.ahora(),motivo,hasta,por:j.nombre,id:idPublicoApodo(p.apodo)}
   await admin.guardarBans()
   for(const x of jugadoresEnLinea(mesa,todos)){
    if(normalizarApodo(x.nombre)===p.apodo||admin.claveBan(x)===p.apodo)admin.expulsar(x,todos,'ban')
@@ -104,3 +104,11 @@ export async function manejarBloqueos(admin,j,m,todos){
 }
 
 export const OPS_BLOQUEOS=new Set(['bloqueos_estado','bloqueos_comprobar','bloqueos_poner','bloqueos_quitar'])
+
+import {registrarAccionAdmin} from './adminRegistro.js'
+for(const op of OPS_BLOQUEOS){
+ registrarAccionAdmin(op, async ctx=>{
+  const r=await manejarBloqueos(ctx.admin,ctx.j,ctx.m,ctx.todos)
+  return r||{ok:false,codigo:'accion_invalida'}
+ })
+}

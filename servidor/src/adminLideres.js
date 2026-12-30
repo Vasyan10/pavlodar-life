@@ -21,14 +21,14 @@ export async function buscarJugadorAdmin(mesa,todos,consulta){
  if(!q)return null
  const enLinea=jugadoresEnLinea(mesa,todos)
  const porId=enLinea.find(j=>j.id===q)
- if(porId)return {nombre:porId.nombre,apodo:normalizarApodo(porId.apodoNorm||porId.nombre),id:porId.id,enLinea:true,jugador:porId}
+ if(porId)return {nombre:porId.nombre,apodo:normalizarApodo(porId.apodoNorm||porId.nombre),id:idPublicoApodo(porId.apodoNorm||porId.nombre),enLinea:true,jugador:porId}
  const norm=normalizarApodo(q)
  const porNombre=enLinea.find(j=>normalizarApodo(j.nombre)===norm||j.apodoNorm===norm)
- if(porNombre)return {nombre:porNombre.nombre,apodo:normalizarApodo(porNombre.apodoNorm||porNombre.nombre),id:porNombre.id,enLinea:true,jugador:porNombre}
+ if(porNombre)return {nombre:porNombre.nombre,apodo:normalizarApodo(porNombre.apodoNorm||porNombre.nombre),id:idPublicoApodo(porNombre.apodoNorm||porNombre.nombre),enLinea:true,jugador:porNombre}
  const cuenta=norm?await mesa.economia.leerCuenta(norm):null
  if(cuenta)return {nombre:cuenta.apodo||q,apodo:norm,id:idPublicoApodo(norm),enLinea:false,jugador:null}
  const porPublico=enLinea.find(j=>idPublicoApodo(j.apodoNorm||j.nombre)===q)
- if(porPublico)return {nombre:porPublico.nombre,apodo:normalizarApodo(porPublico.apodoNorm||porPublico.nombre),id:porPublico.id,enLinea:true,jugador:porPublico}
+ if(porPublico)return {nombre:porPublico.nombre,apodo:normalizarApodo(porPublico.apodoNorm||porPublico.nombre),id:idPublicoApodo(porPublico.apodoNorm||porPublico.nombre),enLinea:true,jugador:porPublico}
  const almacen=mesa.economia.almacen
  if(almacen?.list&&/^p[0-9a-z]{7}$/.test(q)){
   const lista=await almacen.list({prefix:'cta:'})
@@ -86,13 +86,13 @@ async function fila(mesa,todos,empresa){
  const aprobados=[]
  for(const a of cfg.aprobados){
   const vivo=enLinea.find(j=>normalizarApodo(j.apodoNorm||j.nombre)===a)
-  aprobados.push({nombre:vivo?.nombre||a,id:vivo?.id||idPublicoApodo(a),enLinea:!!vivo})
+  aprobados.push({nombre:vivo?.nombre||a,id:idPublicoApodo(a),enLinea:!!vivo})
  }
  return {
   empresa,
   puesto:NOMBRES[empresa]||empresa,
   jugador:jefe?jefe.nombre:null,
-  id:jefe?(jefe.fuera?idPublicoApodo(jefe.apodoNorm):jefe.id):null,
+  id:jefe?idPublicoApodo(jefe.apodoNorm||jefe.nombre):null,
   enLinea:jefe?!jefe.fuera&&enLinea.some(j=>j.id===jefe.id):false,
   estado:jefe?'asignado':'vacante',
   porAdmin:!!(jefe&&(jefe.porAdmin||guardado&&guardado.apodo===jefe.apodoNorm)),
@@ -174,3 +174,11 @@ export async function manejarLideres(admin,j,m,todos){
 }
 
 export const OPS_LIDERES=new Set(['lideres_estado','lideres_aprobacion','lideres_aprobar','lideres_nombrar','lideres_quitar'])
+
+import {registrarAccionAdmin} from './adminRegistro.js'
+for(const op of OPS_LIDERES){
+ registrarAccionAdmin(op, async ctx=>{
+  const r=await manejarLideres(ctx.admin,ctx.j,ctx.m,ctx.todos)
+  return r||{ok:false,codigo:'accion_invalida'}
+ })
+}

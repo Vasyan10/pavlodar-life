@@ -2,4 +2,5 @@
 import './adminJugadores.js'
 import './adminAnuncios.js'
 import './adminNastroiki.js'
-export {}
+import './adminLideres.js'
+import './adminBloqueos.js'

@@ -3,10 +3,11 @@ import {accionAdmin,escribirRegistro,leerRegistro} from './adminRegistro.js'
 import './adminSecciones.js'
 import {manejarLideres,OPS_LIDERES,restaurarNombrado} from './adminLideres.js'
 import {manejarBloqueos,OPS_BLOQUEOS,bloqueoActivo} from './adminBloqueos.js'
+import {manejarAkimAdmin,OPS_AKIM} from './adminAkim.js'
 import {manejarJugadores,OPS_JUGADORES} from './adminJugadores.js'
 import {manejarAjustes,OPS_AJUSTES} from './adminAjustes.js'
 const norm=s=>String(s??'').trim().normalize('NFC').toLowerCase()
-const LECTURAS=new Set(['estado','registro','lideres_estado','bloqueos_estado','bloqueos_comprobar','jugadores_buscar','anuncios_historia','ajustes_estado'])
+const LECTURAS=new Set(['estado','registro','lideres_estado','bloqueos_estado','bloqueos_comprobar','akim_estado','jugadores_buscar','anuncios_historia','ajustes_estado'])
 const valido=s=>typeof s==='string'&&/^[A-Za-z0-9_.:-]{1,64}$/.test(s)
 
 export function esAdmin(mesa,j){
@@ -121,6 +122,7 @@ export class Admin{
   }
   if(OPS_LIDERES.has(m.op))return manejarLideres(this,j,m,todos)
   if(OPS_BLOQUEOS.has(m.op))return manejarBloqueos(this,j,m,todos)
+  if(OPS_AKIM.has(m.op))return manejarAkimAdmin(this.mesa,m,todos)
   if(OPS_JUGADORES.has(m.op))return manejarJugadores(mesa,j,m,todos)
   if(OPS_AJUSTES.has(m.op))return manejarAjustes(mesa,m,todos)
   const emp=mesa.empresas,mandar=(d,txt)=>mesa.mandar(d,txt),buscar=w=>mesa.recordar(w)
