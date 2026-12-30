@@ -2,6 +2,7 @@ import {esPavlodar,PAVLODAR,PARADAS} from './pavlodarMundo.js'
 import {esAuto} from './manejo.js'
 import {horaKazajstan,tiempoKazajstan,factoresActuales} from './horaKazajstan.js'
 import './hudLayout.js'
+import {pribory} from './pribory.js'
 import {R,ritmo,FIJAS,calidadGuardada} from './nivelGrafico.js'
 import {uso,claseVehiculo} from './uso.js'
 import {sereno} from './luzDelDia.js'
@@ -741,6 +742,7 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
 const cuentaRemota=esPavlodar?iniciarCuentaServidor({red}):null
 if(cuentaRemota)conectarLicenciasTrabajo(cuentaRemota)
 let trabajoAutoczon=esPavlodar?crearTrabajoAutoczon({red,cuenta:cuentaRemota,say,liberar:stop,alCambiar:()=>escuela?.refrescar?.()}):null
+const priboryTablero=pribory({p,arsenal,say,activo:esPavlodar})
 const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:stop,activo:esPavlodar,soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
  if(p.seat===q){
@@ -1178,6 +1180,7 @@ for(const cuando of ['cambio-idioma','guardar-lugar'])addEventListener(cuando,()
 })
 function use(){
  if(paused||viajando||jugador.marcha.enVuelo||jugador.salto>.025)return
+ if(priboryTablero.ispolzovat()){uiTime=-1e4;return}
  if(gruz?.usar()){uiTime=-1e4;return}
  if(gruzPerevozka?.usar()){uiTime=-1e4;return}
  if(salon?.usar()){uiTime=-1e4;return}
@@ -1643,6 +1646,7 @@ function tick(now){
    if(g)restos.soltar(g,altura(g.x,g.z)+(p.seat?.nivel||0)+.55,p.impacto)
    jugadorSalud.choque(p.impacto);mision.choque(p.impacto);camello.choque(p.impacto);escuela.choque(p.impacto,now)
   }
+  priboryTablero.kadr(dt,{viajando})
   if(p.golpeUrbano){
    const golpe=p.golpeUrbano
    // El de un policía lo cobra su propio golpe.
@@ -1743,6 +1747,8 @@ function tick(now){
     const quitar=!cerca.ride?'Quitar carro':cerca.tipo==='bike'?'Quitar bicicleta':'Quitar moto'
     informar('#action span',cerca.avion?tr('Subir a la avioneta'):cerca.tm?tr('Manejar TransMilenio'):cerca.bus?tr(cerca.bus.servicio==='intermunicipal'?'Manejar bus intermunicipal':'Manejar SITP'):ocupado(cerca)?tr(quitar):cerca.ride?tr('Subir a {modelo}',{modelo:tr(cerca.modelo)}):tr('Subir al carro'))
    }
+   const zapravka=priboryTablero.podskazka()
+   if(zapravka){$('#action').hidden=false;informar('#action span',zapravka)}
    if(p.seat){
     const estado=p.seat.salud??100
     informar('#estadoAuto',estado===100?'':estado>0?tr('Estado {n} %',{n:Math.round(estado)}):tr('Averiado'))
