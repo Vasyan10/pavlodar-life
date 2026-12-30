@@ -37,6 +37,7 @@ node source/prueba_pavlodar_trafico.mjs
 node source/prueba_pavlodar_direcciones.mjs
 node source/prueba_idioma.mjs
 node source/prueba_idioma_ruso.mjs
+node source/prueba_pavlodar_rotulos.mjs
 python source/versionar_modulos.py --revisar
 ```
 
