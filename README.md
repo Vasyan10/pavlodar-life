@@ -26,7 +26,7 @@ python source/versionar_modulos.py
 python -m http.server --directory dist 8000
 ```
 
-Открыть http://localhost:8000/?idioma=ru. WASD — движение, мышь — обзор, G — карта, E — действие, Esc — меню. Публикация GitHub Pages настроена через GitHub Actions.
+Открыть http://localhost:8000/?idioma=ru. WASD — движение, мышь — обзор, G — карта, F — действие, Esc — меню. Публикация GitHub Pages настроена через GitHub Actions.
 
 ## Проверки
 
