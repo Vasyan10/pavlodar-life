@@ -165,6 +165,8 @@ export default {
   "Manejar bus intermunicipal": "Қалааралық автобус жүргізу",
   "Quitar carro": "Көлікті алу",
   "Subir a {modelo}": "{modelo} көлігіне отыру",
+  "Bicicleta de reparto": "Жеткізу велосипеді",
+  "Moto de reparto": "Жеткізу мотоциклі",
   "Bicicleta urbana": "Қалалық велосипед",
   "Bicicleta de montaña": "Тау велосипеді",
   "Motoneta": "Скутер",
