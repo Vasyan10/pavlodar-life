@@ -22,6 +22,7 @@ import {PAGO_REPARTO,DISTANCIAS_BICI,esBici,estacionBiciCercana} from './courier
 import {distancia} from './cartografia.js'
 import {segun} from './leyendas.js'
 import {hospitalPara} from './urgencias.js'
+import {puedeTrabajarConLicencia,restanteLicenciaTrabajo,avisoLicenciaTrabajo,estadoLicenciaTrabajoTexto,finLicenciaTrabajo,textoLicenciaTrabajo,avisoAutoAjeno} from './licenciasTrabajo.js'
 
 // Такси: фиксированной оплаты, бонуса серии и чаевых нет. Ставка за км выбирается для каждого заказа.
 export const TARIFA_TAXI={base:0,metro:1.4,referencia:800,minKm:800,maxKm:2000,pasoKm:100}
@@ -132,13 +133,15 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  // Читаем только флаги, код гаража не меняется. Пассажир сидит в отдельном месте pasajeroOnline, а не за рулём.
  // Чужая личная машина на этом клиенте не выдавалась из гаража, поэтому сюда не попадает.
  const esAutoPropio=c=>{
-  if(!c||!c.deGaraje||!c.personalId||c.deTrabajo||c.pasajeroOnline||c.ride||c.avion||c.ajeno===true)return false
+  if(!c||!c.deGaraje||!c.personalId||c.deTrabajo||c.pasajeroOnline||c.ride||c.avion||c.ajeno===true||c.deGarajeAjeno)return false
   // Если гараж доступен, своя — только машина, выданная гаражом этого игрока (чужую он не вызывал).
   const g=globalThis.__garaje?.estado?.()
   return !g||!('autoActivo' in g)||g.autoActivo===c
  }
  const alVolantePropio=()=>!!p.seat&&esAutoPropio(p.seat)&&!p.seat.pasajeroOnline
  const guardar=()=>{guardarPartida('trabajos',JSON.stringify(totales))}
+ const licenciaTaxi=()=>!!soloCentro&&!puedeTrabajarConLicencia('taxi')
+ const ajenoAqui=()=>!!(p.seat&&(p.seat.deGarajeAjeno||p.seat.ajeno===true))
 
  // Punto de calzada libre entre rmin y rmax metros de (cx, cz).
  function puntoVia(cx,cz,rmin,rmax,intentos=60){
@@ -201,6 +204,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   api.sucio=true
  }
  function nuevoViaje(){
+  if(t==='taxi'&&licenciaTaxi()){terminar(finLicenciaTrabajo());return}
   // El primer viaje del turno siempre es un paciente.
   encomienda=t==='ambulancia'&&turno.viajes>0&&Math.random()<.35
   const cfg=oficio()
@@ -290,6 +294,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(ocupado())return say(tr('Termina primero la misión.'))
   if(buscado())return say(tr('Con la policía detrás nadie se te sube.'))
   if(!tieneLicencia())return say(avisoSinLicencia())
+  if(licenciaTaxi())return say(avisoLicenciaTrabajo('taxi'))
   if(!totales.taxista){
    const lugar=etiquetaLugar('centroTrabajo')
    const marcado=marcarLugar('centroTrabajo')
@@ -320,15 +325,18 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    const aviso=tr(marcado?'Para trabajar de taxista, postúlate aquí: {lugar}. Ruta marcada.':'Para trabajar de taxista, postúlate aquí: {lugar}.',{lugar})
    return say(repartoBici&&!tieneLicencia()?aviso+' '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)}):aviso)
   }
+  if((tipo==='taxi'||tipo==='app')&&licenciaTaxi())return say(avisoLicenciaTrabajo('taxi'))
   t=tipo;carro=p.seat;if(carro)carro.enReparto=true;asignado=false;confirmar=0;reintentos=0;racha=0;fuera=0;turno={viajes:0,ganado:0}
   nuevoViaje();pintar()
  }
  // Кнопка «Работать на своей машине» у диспетчера Region: устройство без аренды и сразу смена на своей машине.
  // Служебная машина не выдаётся. Если игрок не за рулём своей машины, смена ждёт посадки в неё (как арендованная).
  function empezarPropioDesdeCentro(){
+  if(ajenoAqui()){say(avisoAutoAjeno());return false}
   if(!tieneLicencia()){say(avisoSinLicencia());return false}
   if(ocupado()){say(tr('Termina primero la misión.'));return false}
   if(buscado()){say(tr('Con la policía detrás nadie se te sube.'));return false}
+  if(licenciaTaxi()){say(avisoLicenciaTrabajo('taxi'));return false}
   if(t&&propio){say(tr('Ya estás en un turno de taxi en tu auto.'));return true}
   const g=globalThis.__garaje?.estado?.()
   const c=alVolantePropio()?p.seat:(g?.autoActivo&&esAutoPropio(g.autoActivo)?g.autoActivo:null)
@@ -348,6 +356,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  }
  function empezarDesdeCentro(tipo,vehiculo){
   if(!TIPOS[tipo]||!vehiculo)return false
+  if((tipo==='taxi'||tipo==='app')&&licenciaTaxi()){say(avisoLicenciaTrabajo('taxi'));return false}
   if(vehiculo.salud===0){say(tr('Este carro está averiado. Busca otro.'));return false}
   if(ocupado()){say(tr('Termina primero la misión.'));return false}
   if(buscado()){say(tr('Con la policía detrás nadie se te sube.'));return false}
@@ -409,6 +418,12 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(!t&&ver&&html&&p.seat&&!p.seat.pasajeroOnline&&(alVolantePropio()&&soloCentro||tipoDe(p.seat)==='domicilio'||tipoDe(p.seat)==='taxi'&&!soloCentro)){
    const tipoTarifa=alVolantePropio()&&soloCentro?'taxi':tipoDe(p.seat)
    html+=`<div class="meta"><span>${tarifaTexto(tipoTarifa,p.seat)}</span></div>`
+  }
+  if(soloCentro&&ver&&(t==='taxi'||!t&&alVolantePropio())){
+   const permiso=puedeTrabajarConLicencia('taxi')
+   const texto=permiso||t==='taxi'||restanteLicenciaTrabajo('taxi')>0?estadoLicenciaTrabajoTexto('taxi'):avisoLicenciaTrabajo('taxi')
+   html+='<div class="meta"><span>'+texto+'</span></div>'
+   if(t==='taxi'&&!permiso)html+='<div class="aviso">'+textoLicenciaTrabajo('terminar')+'</div>'
   }
   if(panel.hidden===ver)panel.hidden=!ver
   if(html!==ultimo){panel.classList.toggle('activo',!!t);panel.classList.toggle('confirmar',!!t&&confirmar>0);panel.innerHTML=html;ultimo=html}
@@ -502,6 +517,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   return '<small>'+tarifa+'</small><small>'+alquiler+saldo+'</small>'
  }
  api.empezarPropioDesdeCentro=empezarPropioDesdeCentro
+ api.enAutoAjeno=ajenoAqui
  Object.defineProperty(api,'activo',{get:()=>!!t})
  api.mini=(map,scale)=>{
   api.sucio=!!t

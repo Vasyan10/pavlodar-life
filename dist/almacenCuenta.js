@@ -163,7 +163,7 @@ export function guardarPartida(clave,valor,almacen=almacenDefecto()){
 }
 
 // Marcas independientes por cuenta para el saldo inicial y el primer encargo.
-const TIPOS_INICIO=['saldo','respaldo','mision','licencia']
+const TIPOS_INICIO=['saldo','respaldo','mision','licencia','licenciasTrabajo','servidor','colaServidor']
 const claveInicio=(tipo,id)=>'pavlodar.inicio.'+tipo+'.v1.'+encodeURIComponent(id)
 export function leerInicioCuenta(tipo,conPermiso=false,almacen=almacenDefecto()){
  if(!TIPOS_INICIO.includes(tipo)||congelado||modo!=='cuenta'||!cuentaActivaId||!almacen)return {bloqueado:true,valor:null,puede:false}
@@ -244,6 +244,22 @@ export function guardarCompraLicenciaLocal({precio,arsenal,licencia},almacen=alm
  }catch(e){
   return {ok:false,codigo:clasificarErrorAlmacen(e)}
  }
+}
+
+export function respaldarParaServidor(almacen=almacenDefecto()){
+ if(congelado||modo!=='cuenta'||!cuentaActivaId||!almacen)return {ok:false,codigo:'bloqueado'}
+ const clave='pavlodar.respaldo.servidor.v1.'+encodeURIComponent(cuentaActivaId)
+ try{
+  if(almacen.getItem(clave)!==null)return {ok:true,previo:true}
+  const snap={
+   version:1,
+   fecha:new Date().toISOString(),
+   arsenal:leerPartida('arsenal',almacen),
+   licencia:almacen.getItem(claveInicio('licencia',cuentaActivaId)),
+  }
+  almacen.setItem(clave,JSON.stringify(snap))
+  return {ok:true,creado:true}
+ }catch(e){return {ok:false,codigo:clasificarErrorAlmacen(e)}}
 }
 
 export function detectarLegado(almacen=almacenDefecto()){

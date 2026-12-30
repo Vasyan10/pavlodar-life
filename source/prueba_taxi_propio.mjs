@@ -1,3 +1,5 @@
+import * as licenciasPrueba from './licencias_trabajo_prueba.mjs'
+licenciasPrueba.concederLicenciasPrueba()
 // Такси на своей машине: устройство в Region один раз, смена за рулём своей машины по K или кнопке,
 // без служебной машины и аренды, отдельный счётчик заказов такси и ставки такси из ceny.json.
 import assert from 'node:assert/strict'
@@ -25,6 +27,7 @@ Math.random=()=>{semilla=(Math.imul(semilla,1664525)+1013904223)>>>0;return semi
 let disco=null
 const pagos=[],liberados=[]
 const deps={
+ ...licenciasPrueba,
  cierre:{dentro:null},puntoMini(){},leerPartida:()=>disco,guardarPartida:(k,v)=>{disco=v},
  arsenal:{sumar(n){pagos.push(n)}},pesos:n=>n+' ₸',
  calleCercana:()=>[-3,'',0],bloqueo:()=>false,SIN_CALLE:'—',interiorMapa:()=>true,
