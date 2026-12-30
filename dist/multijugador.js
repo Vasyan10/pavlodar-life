@@ -314,8 +314,9 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   // Sólo envía al moverse (hasta 5 Hz), manda un cierre (q:1) al detenerse y un latido cada 25 s.
   const clave=d.join(),ahoraMs=performance.now()
   if(clave!==ultimaPose){
-   ultimaPose=clave;enviada=ahoraMs;movioPendiente=!quieto
-   enviar(quieto?{t:'p',d,q:1}:{t:'p',d})
+   const paro=quieto||(movioPendiente&&d[5]===0)
+   ultimaPose=clave;enviada=ahoraMs;movioPendiente=!paro
+   enviar(paro?{t:'p',d,q:1}:{t:'p',d})
    return
   }
   if(movioPendiente){
