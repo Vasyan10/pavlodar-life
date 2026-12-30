@@ -138,7 +138,8 @@ export function autoescuela({
   detenerControles?.();liberar?.()
   fondo.hidden=false
   gente.abrir(panel)
-  trabajo?.pedirEstado?.()
+  const trb=typeof trabajo==='function'?trabajo():trabajo
+  trb?.pedirEstado?.()
   pintar()
  }
 
@@ -300,7 +301,7 @@ export function autoescuela({
      +'<p class="sub">'+esc(tr('Teoría: {n} preguntas de ПДД (mínimo {min} correctas). Luego práctica en el autódromo. Si fallas, podrás reintentar en 5 minutos.',{n:CONFIG_EXAMEN.preguntas,min:CONFIG_EXAMEN.aprobar}))+'</p>'
     acciones='<button class="primario" data-teoria="1">'+esc(tr('Comenzar teoría'))+'</button><button class="secundario" data-cerrar="1">'+esc(tr('Cerrar'))+'</button>'
    }
-   caja.innerHTML='<header><div><h3>'+esc(tr('АвтоЦОН'))+'</h3><p class="sub">'+esc(tr(ENTRADA_AUTOCZON.direccion))+'</p></div><button class="secundario" data-cerrar="1">×</button></header>'+cuerpo+'<div class="acciones">'+acciones+'</div>'+(trabajo?.renderizarHtml?.()||'')
+   caja.innerHTML='<header><div><h3>'+esc(tr('АвтоЦОН'))+'</h3><p class="sub">'+esc(tr(ENTRADA_AUTOCZON.direccion))+'</p></div><button class="secundario" data-cerrar="1">×</button></header>'+cuerpo+'<div class="acciones">'+acciones+'</div>'+((typeof trabajo==='function'?trabajo():trabajo)?.renderizarHtml?.()||'')
   }else if(vista==='teoria'&&sesion){
    const q=sesion.preguntas[sesion.indice]
    const ops=q.options.map((texto,i)=>{
@@ -335,7 +336,8 @@ export function autoescuela({
     +'<div class="aviso '+(ok?'ok':'mal')+'">'+esc(msg)+'</div>'
     +'<div class="acciones">'+(ok?'<button class="primario" data-practica="1">'+esc(tr('Comenzar práctica'))+'</button>':'')+'<button class="secundario" data-cerrar="1">'+esc(tr('Cerrar'))+'</button></div>'
   }
-  trabajo?.conectarEventos?.(caja)
+  const trbEvt=typeof trabajo==='function'?trabajo():trabajo
+  trbEvt?.conectarEventos?.(caja)
   for(const b of caja.querySelectorAll('[data-cerrar]'))b.onclick=cerrar
   for(const b of caja.querySelectorAll('[data-teoria]'))b.onclick=iniciarTeoria
   for(const b of caja.querySelectorAll('[data-practica]'))b.onclick=iniciarPractica
@@ -365,7 +367,7 @@ export function autoescuela({
  },true)
 
  const api={
-  get ocupado(){return abierto||!!trabajo?.ocupado},
+  get ocupado(){return abierto||!!(typeof trabajo==='function'?trabajo():trabajo)?.ocupado},
   get activa(){return !!practica},
   get sucio(){return !!practica},
   tieneLicencia:()=>tieneLicencia({requerida}),

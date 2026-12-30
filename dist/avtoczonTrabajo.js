@@ -214,6 +214,7 @@ export function crearTrabajoAutoczon({red,cuenta,say,liberar,alCambiar}={}){
  }
 
  red?.alMensaje?.(manejarMensaje)
+ cuenta?.alEstado?.(()=>notificar())
  red?.alConectar?.(()=>pedirEstado())
  red?.alDesconectar?.(()=>{
   sala={jefe:null,empleados:[],requiereAprobacionDueno:false}
@@ -223,8 +224,12 @@ export function crearTrabajoAutoczon({red,cuenta,say,liberar,alCambiar}={}){
 
  function renderizarHtml(){
   if(!red?.activo||!cuenta?.activo?.()){
+   const err=cuenta?.errorAuth?.()
+   const msg=err==='token_invalido'
+    ?tr('Este apodo ya está registrado en otro dispositivo. Puedes seguir jugando localmente, pero el trabajo en el АвтоЦОН requiere tu dispositivo original u otro apodo.')
+    :tr('Conéctate en línea para trabajar en el АвтоЦОН o vender licencias a otros jugadores.')
    return '<div class="trabajoAutoczon"><h4>'+esc(tr('Trabajo en el АвтоЦОН'))+'</h4>'
-    +'<p class="sub">'+esc(tr('Conéctate en línea para trabajar en el АвтоЦОН o vender licencias a otros jugadores.'))+'</p></div>'
+    +(err?'<div class="aviso mal">'+esc(msg)+'</div>':'<p class="sub">'+esc(msg)+'</p>')+'</div>'
   }
   const rol=miRol()
   const precio=precioActual()
