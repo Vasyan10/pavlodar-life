@@ -1,6 +1,8 @@
+import {enCampoNpc,fijarAlfaNpc,limpiarTransicionNpc,esperarSalidaNpc,avanzarTransicionNpc} from './transicionNpc.js'
 import {numeroCarriles} from './demarcacion.js'
 import {factorAutosTiempo} from './horaKazajstan.js'
 import {esPavlodar} from './pavlodarMundo.js'
+import {enAutodromo,cruzaAutodromo} from './zonaAutodromo.js'
 // Reutiliza los coches del núcleo en las calles de los sectores cercanos.
 import {traffic,cars,moveTraffic,mostrarAutos} from './cars.js'
 import {ubicarAuto,cabeAuto} from './espacio.js'
@@ -50,14 +52,24 @@ function restablecer(q){
  q.tomado=false;q.salud=100;q.nx=null
  q.subterraneo=undefined;q.nivelRuta=0
 }
+let jugadorTransito=null,reinicioTransito=true
+const cargandoNpc=()=>{
+ const e=globalThis.document?.getElementById('loading')
+ return !!e&&!e.hidden
+}
+function retrasar(q){
+ return esPavlodar&&!!jugadorTransito&&!esperarSalidaNpc(q,jugadorTransito,reinicioTransito)
+}
 function ocultar(q){
  // El motor de colisiones consulta x,z incluso si la malla no se dibuja.
+ limpiarTransicionNpc(q)
  q.obj.visible=false
  q.x=q.z=1e5
  circulando.delete(q)
  if(q.ambulancia)acabarTurno(q)
 }
 export function limpiarTransito(ocupado=null){
+ jugadorTransito=null;reinicioTransito=true
  for(const q of traffic)if(q!==ocupado&&(q.exterior||q.desplazado===true)){
   ocultar(q)
   if(q.desplazado===true)liberar(q)
@@ -71,6 +83,7 @@ export function limpiarTransito(ocupado=null){
  reiniciarTurnos()
 }
 function devolver(q){
+ limpiarTransicionNpc(q)
  restablecer(q)
  q.exterior=false
  q.obj.visible=!q.reincorporar
@@ -197,7 +210,15 @@ function podar(){
 function giroLegal(s,t){
  return (t.b.x!==s.a.x||t.b.z!==s.a.z)&&s.u*t.u+s.v*t.v>=-.22
 }
+const segmentosAutodromo=new WeakMap()
+function tramoAutodromo(s){
+ if(!esPavlodar||!s)return false
+ let v=segmentosAutodromo.get(s)
+ if(v===undefined){v=cruzaAutodromo(s.a.x,s.a.z,s.b.x,s.b.z);segmentosAutodromo.set(s,v)}
+ return v
+}
 function siguiente(s,r,salidas=s.b.salidas){
+ if(esPavlodar&&salidas.some(tramoAutodromo))salidas=salidas.filter(t=>!tramoAutodromo(t))
  let mejor=null,puntos=-Infinity
  for(const t of salidas){
   if(!giroLegal(s,t)||r?.corredor&&!enCorredor(r.corredor,t,s))continue
@@ -235,6 +256,7 @@ function extender(r,distancia=440){
  let intentos=100
  while(r.siguiente&&r.l-r.d<distancia&&intentos-->0){
   const s=r.siguiente
+  if(tramoAutodromo(s)){r.siguiente=null;break}
   const prolongar=r.finCarril===r.l&&r.l-r.d>=2*radioEnlace&&admiteSegunda(s,r.pasos.at(-1).s)
   r.pasos.push({s,inicio:r.l});r.l+=s.l
   if(prolongar)r.finCarril=r.l
@@ -399,6 +421,7 @@ function preparar(p,inicial){
   for(const {s,d,x:X,z:Z} of lista){
    const x=X-p.x,z=Z-p.z,d2=x*x+z*z
    if(d2>radio*radio||d2<24*24)continue
+   if(tramoAutodromo(s))continue
    const dist=Math.sqrt(d2)
    const visible=x*fx+z*fz+8>dist*.45
    if(!visible&&dist>132)continue
@@ -439,6 +462,7 @@ function invadeSalida(prueba,p){
 }
 const velocidades=[6.3,8.4,10.1,11.2]
 function colocar(q,p,{s,d,extra},localesLibres=Infinity){
+ if(tramoAutodromo(s))return false
  if(!q.bus&&!q.emergencia&&s.tipo<=1&&localesLibres<=0)return false
  const r={...ruta(s,d,Math.imul(serie+1,0x9e3779b9),q.bus),corredor:q.bus}
  if(r.l-d<(q.bus||q.emergencia?200:56))return false
@@ -457,6 +481,9 @@ function colocar(q,p,{s,d,extra},localesLibres=Infinity){
   if(d2<(8.5+e)**2&&!(extra&&lado>3&&abs(sin(a-t.a))<.1)||d2<((s.unico?13:15)+2*e)**2&&lado<2.8)return false
  }
  if(!sembrando&&enVista(x,z,p)&&hypot(x-p.x,z-p.z)<entrada)return false
+ // Вблизи новые машины появляются только вне поля зрения.
+ if(esPavlodar&&!reinicioTransito&&!sembrando&&enCampoNpc(x,z,p)&&hypot(x-p.x,z-p.z)<entrada)return false
+ if(esPavlodar&&enAutodromo(x,z))return false
  if(hypot(x-p.x,z-p.z)<19||p.movilidad?.invade(q,x,z,a)||cabeAuto(x,z,a,q,h))return false
  // Deja espacio para avanzar antes de incorporar el coche.
  for(const avance of [7,14]){
@@ -470,6 +497,10 @@ function colocar(q,p,{s,d,extra},localesLibres=Infinity){
  r.v=r.vel*.9
  restablecer(q);q.subterraneo=capa;q.nivelRuta=nivelRuta;q.nivel=h;q.inactivo=false
  ubicarAuto(q,x,z,a);q.obj.visible=true;q.reincorporar=false;circulando.set(q,r)
+ if(esPavlodar){
+  limpiarTransicionNpc(q)
+  if(!reinicioTransito&&!sembrando&&enCampoNpc(x,z,p))fijarAlfaNpc(q,0)
+ }
  return true
 }
 function quitarDelIndice(ficha){
@@ -871,6 +902,16 @@ function simular(p,dt,vecinas){
  if(!fuera)desdeCentro=true
  // Mantener la anticipación al frenar o doblar durante dos segundos.
  const avance2=viaX===undefined?0:(p.x-viaX)**2+(p.z-viaZ)**2
+ const salto=viaX!==undefined&&avance2>max(3600,(abs(p.v||0)*dt*3)**2)
+ reinicioTransito=esPavlodar&&(viaX===undefined||salto||cargandoNpc())
+ jugadorTransito=p
+ if(esPavlodar){
+  if(salto){sembrando=true;candidatos=[];espera=0}
+  for(const q of traffic){
+   if(q===p.seat){if(q.salidaNpc||(q.alfaNpc??1)<1)limpiarTransicionNpc(q);continue}
+   if(q.salidaNpc||(q.alfaNpc??1)<1)avanzarTransicionNpc(q,dt)
+  }
+ }
  if(avance2>dt*dt){
   enMarcha=2
   // Al correr o conducir se encuentra la siguiente fila antes.
@@ -898,7 +939,7 @@ function simular(p,dt,vecinas){
  // Ciclovía: el carro que quedó adentro al abrir se va apenas no se le ve de cerca.
  if(cierre.dentro)for(const q of traffic)if(q!==p.seat&&q.exterior&&circulando.has(q)&&cierre.dentro(q.x,q.z)){
   const d2=(q.x-p.x)**2+(q.z-p.z)**2
-  if(estreno!==cierre.revision||d2>70**2||!enVista(q.x,q.z,p))ocultar(q)
+  if(estreno!==cierre.revision||d2>70**2||!(esPavlodar?enCampoNpc(q.x,q.z,p):enVista(q.x,q.z,p))){if(!retrasar(q))ocultar(q)}
  }
  estreno=cierre.revision
  if(fuera){
@@ -912,6 +953,7 @@ function simular(p,dt,vecinas){
    if(q===p.seat||q.exterior||q.desplazado===true)continue
    const cerca=q.obj.visible&&(q.x-p.x)**2+(q.z-p.z)**2<260**2
    if(cerca&&enVista(q.x,q.z,p))quedanNucleo++
+   else if(retrasar(q))quedanNucleo++
    else{q.exterior=true;ocultar(q)}
   }
   if(quedanNucleo)moveTraffic(dt,p)
@@ -930,21 +972,33 @@ function simular(p,dt,vecinas){
   const tiempo=esPavlodar?factorAutosTiempo():1
   // На улицах Павлодара машин примерно вдвое меньше: люди перенесены в парки, на набережную и ко входам ТЦ.
   const calle=esPavlodar?.5:1
-  const metaAutos=max(2,min(traffic.length,Math.round(traffic.length*cfgDensidad.escala*zona.autos*tiempo*calle)))
-  const metaLocales=max(1,Math.round(cfgDensidad.locales*zona.autos*tiempo*calle))
+  const anteriorAutos=max(2,min(traffic.length,Math.round(traffic.length*cfgDensidad.escala*zona.autos*tiempo*calle)))
+  const anteriorLocales=max(1,Math.round(cfgDensidad.locales*zona.autos*tiempo*calle))
+  // Ещё вдвое меньше относительно предыдущего значения, включая минимальные лимиты.
+  const metaAutos=esPavlodar?max(1,floor(anteriorAutos/2)):anteriorAutos
+  const metaLocales=esPavlodar?floor(anteriorLocales/2):anteriorLocales
   let cupo=max(0,min(disponibles,metaAutos-quedanNucleo-desplazados.length))
   // Если машин больше цели (ночь, смена уровня), убираем только те, что далеко или вне поля зрения.
   if(circulando.size>cupo+quedanNucleo){
-   const sobran=[]
+   const sobran=[],visiblesSobra=[]
+   let saliendo=0
    for(const [q,r] of circulando){
+    if(q.salidaNpc){saliendo++;continue}
     if(q===p.seat||q.ambulancia||q.bus||q.pool&&(q.desplazado||q.salud<=0))continue
     const d2=(q.x-p.x)**2+(q.z-p.z)**2
-    if(d2<40**2||enVista(q.x,q.z,p)&&d2<260**2)continue
+    if(d2<40**2||(esPavlodar?enCampoNpc(q.x,q.z,p):enVista(q.x,q.z,p))&&(esPavlodar||d2<260**2)){
+     if(esPavlodar&&d2>=40**2)visiblesSobra.push([d2,q])
+     continue
+    }
     sobran.push([d2,q])
    }
    sobran.sort((a,b)=>b[0]-a[0])
-   let exceso=circulando.size-cupo-quedanNucleo
-   for(const [,q] of sobran){if(exceso--<=0)break;ocultar(q)}
+   visiblesSobra.sort((a,b)=>b[0]-a[0])
+   let exceso=circulando.size-cupo-quedanNucleo-saliendo
+   for(const [,q] of sobran.concat(visiblesSobra)){
+    if(exceso--<=0)break
+    if(!retrasar(q))ocultar(q)
+   }
   }
   let localesActivos=0
   for(const r of circulando.values())if(r.tipo<=1)localesActivos++
@@ -990,12 +1044,16 @@ function simular(p,dt,vecinas){
  for(const q of ambulancias)if(q.emergencia&&circulando.has(q))urgencias.push(q)
  if(p.seat?.sirena)urgencias.push(p.seat)
  for(const [q,r] of circulando){
-  if(q===p.seat||q.pool&&(q.desplazado||q.salud<=0)){circulando.delete(q);continue}
+  if(q===p.seat||q.pool&&(q.desplazado||q.salud<=0)){
+   if(esPavlodar)limpiarTransicionNpc(q)
+   circulando.delete(q);continue
+  }
   const distancia2=(q.x-p.x)**2+(q.z-p.z)**2,rutaCorta=r.l-r.d<4
   // La que va con sirena sigue hasta que casi no se oye: si no, el sonido se corta de golpe.
   // Застрявшую машину убираем, только если её не видно: иначе она исчезает на глазах у игрока.
   const atascadoLejos=fuera&&!q.enFila&&!enVista(q.x,q.z,p)&&(rutaCorta&&!r.siguiente&&r.parado>3&&distancia2>22**2||r.parado>12&&distancia2>30**2)
-  if(distancia2>distanciaDibujo2||atascadoLejos||distancia2>25**2&&(!fuera||distancia2>(q.emergencia?235:enMarcha?88:133)**2||rutaCorta||r.parado>5)&&!enVista(q.x,q.z,p)){
+  const debeSalir=(esPavlodar&&enAutodromo(q.x,q.z))||q.salidaNpc||distancia2>distanciaDibujo2||atascadoLejos||distancia2>25**2&&(!fuera||distancia2>(q.emergencia?235:enMarcha?88:133)**2||rutaCorta||r.parado>5)&&!(esPavlodar?enCampoNpc(q.x,q.z,p):enVista(q.x,q.z,p))
+  if(debeSalir&&!retrasar(q)){
    if(fuera||q.pool)ocultar(q)
    else{devolver(q);repintar=true}
    indexarAuto(q,posicionAuto.get(q))
@@ -1048,7 +1106,11 @@ function simular(p,dt,vecinas){
   r.v=min(r.v+dt*(q.bus?2.9:q.emergencia?5:3.6+(r.orden%5)*.18),max(tope,r.v-dt*7.8))
   const d=marchaAtras?max(marchaAtras.d,r.d-dt*r.v):min(r.l-1,r.d+min(dt*r.v,q.hastaRojo??Infinity))
   const [x,z,a,h,capa,nivelRuta]=posicion(r,d)
-  if(abs(d-r.d)<.00001||!pasoLibre(q,p,x,z,a,h)){
+  const bloqueoAutodromo=esPavlodar&&cruzaAutodromo(q.x,q.z,x,z)
+  if(bloqueoAutodromo&&q!==p.seat){
+   if(esperarSalidaNpc(q,p,reinicioTransito)){q.salidaNpc=true;fijarAlfaNpc(q,0)}
+  }
+  if(abs(d-r.d)<.00001||bloqueoAutodromo||!pasoLibre(q,p,x,z,a,h)){
    r.v=0;r.parado+=dt;q.marcha=0
    if(marchaAtras)r.reversa=null
   }else{
