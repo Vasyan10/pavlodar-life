@@ -45,3 +45,4 @@ assert.ok(bancas >= 20, 'мало скамеек: ' + bancas)
 console.log('OK paisaje:', {celdas: Object.keys(indice.celdas).length, barandas, senderos, pergolas, fuentes, canteros, arbustos, arboles, bancas})
 
 await import('./prueba_pavlodar_paisaje_raskladka.mjs')
+await import('./prueba_pavlodar_paisaje_kolizii.mjs')
