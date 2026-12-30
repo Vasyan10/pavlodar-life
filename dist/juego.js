@@ -15,7 +15,8 @@ import {mirada,orientar} from './mirada.js'
 import {mandoListo,segun,doble,glifo} from './leyendas.js'
 import {circular,fijarDensidadRodantes} from "./rodantes.js"
 import {ambulancias} from './ambulancias.js'
-import {anticipoTransito,transito,limpiarTransito,zonaExterior,rutaLigera,muestraLigera,fijarDensidadTransito} from './transito.js'
+import {anticipoTransito,transito,limpiarTransito,zonaExterior,rutaLigera,muestraLigera,fijarDensidadTransito,enlazarSyncNpc,autosCirculando,liberarAutoLocal,adoptarAutoLocal,retirarAutoRemoto} from './transito.js'
+import {crearSyncNpc} from './syncNpc.js'
 import {repartirSubidas} from './subidas.js'
 import {telefono,tactil} from './telefono.js'
 import {insistir,cuadro,alCuadro} from './turnos.js'
@@ -672,6 +673,10 @@ centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parque
 }})
 const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
+const syncNpc=crearSyncNpc({p,movilidad:p.movilidad,traffic,ubicarAuto,autosCirculando,liberarAutoLocal,adoptarAutoLocal,retirarAutoRemoto,enviar:m=>red.enviarNpc(m),cargando:()=>!cargaInicial.hidden||viajando,esPavlodar})
+red.alNpc(m=>syncNpc.recibir(m))
+enlazarSyncNpc(syncNpc)
+document.addEventListener('visibilitychange',()=>syncNpc.fijarPestanaActiva(!document.hidden))
 const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:stop,activo:esPavlodar,soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
  if(p.seat===q){
@@ -1511,6 +1516,8 @@ function tick(now){
   patios.actualizar(dt)
   // La red vial se corre hacia adelante lo mismo que la entrada de carros.
   const adelanto=anticipoTransito(p,mobile?90:220),corrido=Math.sign(p.v||0)*adelanto*.8
+  if(cargaInicial.hidden)syncNpc.marcarTerrenoListo()
+  syncNpc.actualizar(dt)
   transito(p,dt,zonaExterior(p.x,p.z)?ciudad.vecinas(p.x+sin(p.a)*corrido,p.z-cos(p.a)*corrido,260):null,adelanto)
   circular(p,dt,zonaExterior(p.x,p.z),rutaLigera,muestraLigera,blocked,posePiloto,circuitoLigero,!cargaInicial.hidden)
   if(cargaInicial.hidden)pintarPilotos(p.movilidad.ligeros,camera,dt,telefono)

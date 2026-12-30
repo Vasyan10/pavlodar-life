@@ -52,7 +52,23 @@ function restablecer(q){
  q.tomado=false;q.salud=100;q.nx=null
  q.subterraneo=undefined;q.nivelRuta=0
 }
-let jugadorTransito=null,reinicioTransito=true
+let jugadorTransito=null,reinicioTransito=true,syncNpc=null
+export function enlazarSyncNpc(api){syncNpc=api||null}
+export function autosCirculando(){return circulando}
+export function liberarAutoLocal(q){circulando.delete(q)}
+export function retirarAutoRemoto(q){q.remotoNpc=false;ocultar(q)}
+export function adoptarAutoLocal(q,x,z,a,v=0){
+ const cerca=tramoCercano(x,z,18)
+ if(!cerca)return false
+ const r=ruta(cerca.s,cerca.d,Math.imul(serie+1,0x9e3779b9),q.bus)
+ if(r.l-cerca.d<12)return false
+ r.tipo=cerca.s.tipo;r.vel=velocidades[cerca.s.tipo]??8.4
+ if(q.bus)r.vel=min(r.vel,8)
+ q.remotoNpc=false;q.exterior=true;q.inactivo=false
+ ubicarAuto(q,x,z,a);q.obj.visible=true
+ incorporar(q,r,v)
+ return true
+}
 const cargandoNpc=()=>{
  const e=globalThis.document?.getElementById('loading')
  return !!e&&!e.hidden
@@ -484,6 +500,7 @@ function colocar(q,p,{s,d,extra},localesLibres=Infinity){
  // Вблизи новые машины появляются только вне поля зрения.
  if(esPavlodar&&!reinicioTransito&&!sembrando&&enCampoNpc(x,z,p)&&hypot(x-p.x,z-p.z)<entrada)return false
  if(esPavlodar&&enAutodromo(x,z))return false
+ if(esPavlodar&&syncNpc?.activo&&!syncNpc.puedeGenerar(x,z))return false
  if(hypot(x-p.x,z-p.z)<19||p.movilidad?.invade(q,x,z,a)||cabeAuto(x,z,a,q,h))return false
  // Deja espacio para avanzar antes de incorporar el coche.
  for(const avance of [7,14]){
@@ -573,7 +590,7 @@ function limite(q,r,p){
   if(!celda)continue
   for(const {q:t,estacionado} of celda){
    if(estacionado&&t!==p.seat&&t!==q&&!circulando.has(t))ceder(t,5.8+extra,2.04,1.13)
-   if(!estacionado&&t.desplazado===true)ceder(t,6.2+extra+sobra(t),2.04,1.3)
+   if(!estacionado&&(t.desplazado===true||t.remotoNpc&&t.obj.visible))ceder(t,6.2+extra+sobra(t),2.04,1.3)
    const dx=t.x-q.x,dz=t.z-q.z
    if(q===t||abs(dx)>24||abs(dz)>24||abs((t.nivel||0)-(q.nivel||0))>2.4)continue
    const b=circulando.get(t)
@@ -950,7 +967,7 @@ function simular(p,dt,vecinas){
   }
   let quedanNucleo=0
   for(const q of traffic){
-   if(q===p.seat||q.exterior||q.desplazado===true)continue
+   if(q===p.seat||q.exterior||q.desplazado===true||q.remotoNpc)continue
    const cerca=q.obj.visible&&(q.x-p.x)**2+(q.z-p.z)**2<260**2
    if(cerca&&enVista(q.x,q.z,p))quedanNucleo++
    else if(retrasar(q))quedanNucleo++
@@ -965,7 +982,9 @@ function simular(p,dt,vecinas){
   const cfgDensidad=DENSIDADES_TRANSITO[densidadTransito]
   const zona=densidadZona(p.x,p.z,vecinas)
   if(p.movilidad)p.movilidad.zona=zona
-  let disponibles=traffic.length-quedanNucleo-desplazados.length
+  let remotosActivos=0
+  for(const q of traffic)if(q.remotoNpc)remotosActivos++
+  let disponibles=max(0,traffic.length-quedanNucleo-desplazados.length-remotosActivos)
   // Las ambulancias sin turno no cuentan: si no, se buscaría puesto para ellas todo el tiempo.
   for(const q of ambulancias)if(!q.turno&&q!==p.seat&&q.exterior&&q.desplazado!==true)disponibles--
   // Множитель времени Павлодара поверх уровня игрока и плотности района.
@@ -1010,7 +1029,7 @@ function simular(p,dt,vecinas){
    }
    let intentos=18,puestos=0
    for(const q of traffic){
-    if(q===p.seat||!q.exterior||q.desplazado===true||circulando.has(q)||q.ambulancia&&!q.turno)continue
+    if(q===p.seat||!q.exterior||q.desplazado===true||q.remotoNpc||circulando.has(q)||q.ambulancia&&!q.turno)continue
     if(q.bus){
      // Solo un candidato de su corredor; sin él, el bus espera sin gastar los de los carros.
      const k=candidatos.findLastIndex(c=>!c.extra&&enCorredor(q.bus,c.s))
@@ -1039,12 +1058,12 @@ function simular(p,dt,vecinas){
    devolver(q);repintar=true
   }
  }
- if(circulando.size)indexarTransito()
+ if(circulando.size||syncNpc?.activo&&syncNpc.remotos.size)indexarTransito()
  urgencias.length=0
  for(const q of ambulancias)if(q.emergencia&&circulando.has(q))urgencias.push(q)
  if(p.seat?.sirena)urgencias.push(p.seat)
  for(const [q,r] of circulando){
-  if(q===p.seat||q.pool&&(q.desplazado||q.salud<=0)){
+  if(q===p.seat||q.remotoNpc||q.pool&&(q.desplazado||q.salud<=0)){
    if(esPavlodar)limpiarTransicionNpc(q)
    circulando.delete(q);continue
   }

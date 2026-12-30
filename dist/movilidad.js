@@ -104,7 +104,8 @@ function aproximacion(d){
  return d<=.045?0:min(sqrt(6.5*d),d*1.74)
 }
 export function crearMovilidad(trafico,estacionados){
- let reloj=0,red=[],cx=Infinity,cz=Infinity
+ let reloj=0,relojServidor=null,red=[],cx=Infinity,cz=Infinity
+ function fijarRelojServidor(fn){relojServidor=typeof fn==='function'?fn:null}
  const fijos=esPavlodar?[]:chico
  const cruces=fijos.slice(),ligeros=[],accesos=[]
  // Los peatones se cargan por proximidad. La 93B puede aparecer antes
@@ -154,7 +155,9 @@ export function crearMovilidad(trafico,estacionados){
   red.sort((a,b)=>a.x-b.x||a.z-b.z)
  }
  function avanzar(p,dt){
-  reloj+=dt
+  const srv=relojServidor?.()
+  if(Number.isFinite(srv))reloj=srv
+  else reloj+=dt
   for(let i=caidos.length-1;i>=0;i--){
    const {q,ruedas,r}=caidos[i]
    if(ruedas?!q.activo||q.vuelco!==r||r.reincorporado:q.reaccion!==r||!q.g?.visible)caidos.splice(i,1)
@@ -329,5 +332,5 @@ export function crearMovilidad(trafico,estacionados){
   }
   return false
  }
- return {postes:0,registrarCaida,invade,avanzar,reconstruir,regular,cruzar,pasajero,cruces,accesos,ligeros,caminantes,trafico,estacionados,get reloj(){return reloj}}
+ return {postes:0,registrarCaida,invade,avanzar,reconstruir,regular,cruzar,pasajero,cruces,accesos,ligeros,caminantes,trafico,estacionados,fijarRelojServidor,get reloj(){return reloj}}
 }
