@@ -12,14 +12,20 @@ export const esAuto=c=>!!c&&!c.ride&&!c.tm&&!c.bus&&!c.avion
 
 // Отклик руля: быстрее прежнего и меньше слабеет со скоростью.
 export function ritmoVolante(s,steer,velocidad){
- return s*steer<=0?13:11/(1+.016*velocidad)
+ return s*steer<=0?16:14/(1+.012*velocidad)
+}
+// Сила рабочего тормоза, м/с², без сопротивления качению.
+// На городской скорости около 15, к 200 км/ч около 24.
+export function frenoServicio(velocidad){
+ const v=abs(velocidad)
+ return 15+22*Math.min(1,Math.max(0,(v-14)/(55.6-14)))
 }
 // Боковое ускорение, которое держат шины в обычном повороте.
-export const agarreNormal=agarre=>agarre*1.4
+export const agarreNormal=agarre=>agarre*1.8
 
-const GUINADA=1.3         // добавка к скорости поворота под ручником, доля
-const GUINADA_MAX=.75     // рад/с
-const RUEDA_T=.45         // с: занос набирается и сходит плавно
+const GUINADA=1.7         // добавка к скорости поворота под ручником, доля
+const GUINADA_MAX=1.05     // рад/с
+const RUEDA_T=.22         // с: занос набирается и сходит плавно
 const BOCA_MANO=1.0       // 1/с: поперечная скорость под ручником гаснет слабо
 const BOCA_NORMAL=7.5     // 1/с: шины держат дорогу
 const BOCA_SUELTA=4.5     // 1/с: сразу после ручника
@@ -69,7 +75,9 @@ u=u1;w=w1
  // Сцепление: гасим поперечную скорость.
  const tras=clip(p.suelta||0,0,1)
  const boca=BOCA_NORMAL+(BOCA_SUELTA-BOCA_NORMAL)*tras
- const agarre=boca+(BOCA_MANO-boca)*rueda
+ let agarre=boca+(BOCA_MANO-boca)*rueda
+ // На экзамене пробел не должен оставлять заметного бокового скольжения.
+ if(p.frenoExamen)agarre=Math.max(agarre,12)
  const antesR=hypot(u,w)
  w*=exp(-agarre*dt)
  // В заносе и при выходе из него большая часть бокового импульса переходит вперёд.
@@ -89,6 +97,14 @@ u=u1;w=w1
   u1=u*cg+w*sg;w1=w*cg-u*sg
 u=u1;w=w1
   if(!quiere&&abs(atan2(w,u))<.02)p.zanoso=0
+ }
+ // Ручник с поворотом доворачивает и траекторию, а не только кузов.
+ if(quiere&&rueda>.001&&u>2){
+  const lado=sign(abs(s)>.25?s:p.steer)
+  const d=lado*Math.min(.85, .62*rueda)*dt*Math.min(1.35, hypot(u,w)/13)/(1+Math.max(0,hypot(u,w)-22)*.035)
+  cg=cos(d);sg=sin(d)
+  u1=u*cg-w*sg;w1=u*sg+w*cg
+  u=u1;w=w1
  }
  // После отпускания остаточное скольжение отнимает лишь немного скорости.
  if(rueda>.001&&!quiere){
