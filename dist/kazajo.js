@@ -348,5 +348,16 @@ export default {
   "Saliste de la sala": "Бөлмеден шықтың",
   "Alguien": "Біреу",
   "alguien": "біреу",
-  "Se desconectó el mando": "Контроллер ажыратылды"
-};
+  "Se desconectó el mando": "Контроллер ажыратылды",
+  "Tráfico": "Қозғалыс",
+  "Vehículos": "Көлік",
+  "Peatones": "Жаяу жүргіншілер",
+  "Baja": "Төмен",
+  "Normal": "Қалыпты",
+  "Pocos vehículos, sobre todo en calles locales.": "Көлік аз, әсіресе шағын көшелер мен жеке секторда.",
+  "Equilibrado: más movimiento en avenidas, calma en barrios.": "Теңгерімді: даңғылдарда қозғалыс көбірек, тұрғын көшелер тыныш.",
+  "Más tráfico en avenidas y calles principales.": "Даңғылдар мен басты көшелерде тығызырақ қозғалыс.",
+  "Poca gente en las aceras.": "Тротуарларда адам аз.",
+  "Más gente cerca de tiendas y centros comerciales.": "СО мен ірі дүкендер маңында адам көбірек, тыныш аудандарда азырақ.",
+  "Calles muy concurridas, sobre todo en zonas comerciales.": "Көшелерде, әсіресе сауда аймақтарында адам өте көп."
+}

@@ -5,6 +5,11 @@ import {entradaCilindro} from './impactos.js'
 const {sin,cos,min,max,abs,hypot}=Math
 const calles=[0,0,4,0,5,1,2,4,0,5,2,1,0]
 let estreno=0 // revisión de la ciclovía ya aplicada
+const DENSIDADES_RODANTES={baja:.45,normal:.75,alta:1}
+let escalaRodantes=DENSIDADES_RODANTES.normal
+export function fijarDensidadRodantes(nivel){
+ if(nivel in DENSIDADES_RODANTES)escalaRodantes=DENSIDADES_RODANTES[nivel]
+}
 const consulta={listas:[[]],autos:[],cotas:new Float64Array(0),x:Infinity,z:Infinity}
 function salida(q,p,fz,trazar,inicial){
  const n=q.salida??0
@@ -59,33 +64,37 @@ function objetivo(q,m){
   if(abs(dx)>26||abs(dz)>26||!o.obj.visible||abs(o.nivel||0)>.9)continue
   const f=dx*u-dz*v,l=dx*v+dz*u
   if(f<0||abs(l)>5)continue
+  const mismoSentido=cos(o.a-q.a)>0
   const cruce=abs(sin(o.a-q.a)),ancho=(o.contorno?.ancho??.98)+.47
   const largo=o.contorno?.largo??o.semilargo??2.3
+  if(!mismoSentido&&cruce<.57){
+   // Встречная машина в своей полосе не должна останавливать велосипед или мотоцикл.
+   if(f<10&&abs(l)<1.15)tope=min(tope,f-largo<1.74?0:(f-largo-1.72)*1.44)
+   continue
+  }
   if(abs(l)<ancho+cruce*largo){
    tope=min(tope,f-largo<1.74?0:(f-largo-1.72)*1.44)
-   if(!bici&&f<masCerca&&cruce<.22&&(o.marcha||0)<6){
-    masCerca=f;centro=q.lateral+l;separacion=ancho+.16
+   if(f<masCerca&&cruce<.28&&(o.marcha||0)<(bici?3.5:6)){
+    masCerca=f;centro=q.lateral+l;separacion=ancho+.18
    }
   }else if(!bici&&abs(l)<2.65){
    entre=true;tope=min(tope,5.65+max(0,o.marcha||0)*.62)
   }
  }
- if(!bici){
-  // Mantener la decisión durante la pasada para no oscilar entre espejos.
-  if(m.reloj>=q.revisar){
-   q.revisar=m.reloj+.16
-   if(separacion){
-    const signo=q.lado>=centro?1:-1
-    for(const s of [signo,-signo]){
-     const lado=centro+s*separacion
-     if(lado<q.minimo||lado>q.maximo||abs(lado-q.lateral)>2.25)continue
-     if(!corredor(m,q,u,v,lado))continue
-     q.hueco=lado;q.hasta=m.reloj+1.25
-     break
-    }
-   }else if(entre&&q.hueco!=null)q.hasta=m.reloj+.68
-   else if(m.reloj>=q.hasta&&corredor(m,q,u,v,q.lado))q.hueco=null
-  }
+ // Объезд препятствий и медленных машин для мотоциклов и велосипедов.
+ if(m.reloj>=q.revisar){
+  q.revisar=m.reloj+.16
+  if(separacion){
+   const signo=q.lado>=centro?1:-1
+   for(const s of [signo,-signo]){
+    const lado=centro+s*separacion
+    if(lado<q.minimo||lado>q.maximo||abs(lado-q.lateral)>(bici?2.6:2.25))continue
+    if(!corredor(m,q,u,v,lado))continue
+    q.hueco=lado;q.hasta=m.reloj+1.5
+    break
+   }
+  }else if(entre&&q.hueco!=null)q.hasta=m.reloj+.68
+  else if(m.reloj>=q.hasta&&corredor(m,q,u,v,q.lado))q.hueco=null
  }
  return tope
 }
@@ -242,6 +251,9 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
  const enVista=(dx,dz)=>dx*fx+dz*fz+8>hypot(dx,dz)*.45
  // Sin piloto, la montura queda en el suelo hasta que alguien la levante.
  if(m.monturas)for(const q of m.monturas)if(q.vuelco&&!q.vuelco.quieta)recuperar(q,p,dt,bloqueo,pose)
+ const limiteLigeros=max(2,Math.round(m.ligeros.length*escalaRodantes*(m.zona?.autos??1)))
+ let activosLigeros=0
+ for(const o of m.ligeros)if(o.activo)activosLigeros++
  for(const q of m.ligeros){
   if(q.activo){
    const dx=q.x-p.x,dz=q.z-p.z
@@ -258,22 +270,34 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
   if(q.vuelco){recuperar(q,p,dt,bloqueo,pose);continue}
   const nuevo=!q.activo,bici=q.tipo==='bike'
   if(nuevo){
+   if(activosLigeros>=limiteLigeros)continue
    q.espera-=dt
    if(!inicial&&q.espera>0)continue
    q.espera=.24+(q.turno%5)*.054;q.fuera=fuera
    if(!(fuera?iniciar(q,p,inicial):salida(q,p,fz,trazar,inicial)))continue
-   q.salud=100;q.lateral=q.lado;q.marcha=0;q.hueco=null;q.hasta=q.revisar=q.bloqueado=0
+   q.salud=100;q.lateral=q.lado;q.marcha=0;q.hueco=null;q.hasta=q.revisar=q.bloqueado=q.parado=0
    q.ambarX=undefined;q.hastaRojo=Infinity
   }
+  if(!nuevo&&!q.enFila&&q.marcha<.3){
+   q.parado=(q.parado||0)+dt
+   const distP=hypot(q.x-p.x,q.z-p.z)
+   if(q.parado>5.5&&(distP>20||!enVista(q.x-p.x,q.z-p.z))){
+    q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--;continue
+   }
+  }else if(!nuevo&&q.marcha>=.3)q.parado=0
   if(!nuevo&&q.marcha===0&&q.bloqueado>m.reloj)continue
   const tope=nuevo?0:objetivo(q,m)
-  if(!nuevo&&tope===0&&q.marcha===0&&q.hueco==null)continue
+  if(!nuevo&&tope===0&&q.marcha===0&&q.hueco==null){
+   if(!q.enFila)q.parado=(q.parado||0)+dt
+   continue
+  }
   q.marcha=min(q.marcha+dt*(bici?1.84:5.1),max(tope,q.marcha-dt*8.4))
   if(q.enFila)q.marcha=min(q.marcha,tope)
   const d=q.d+min(q.marcha*dt,q.hastaRojo??Infinity)
   if(!nuevo&&!(q.fuera?muestra(q,d):trazar(q,d))){
-   if(hypot(q.x-p.x,q.z-p.z)>58&&!enVista(q.x-p.x,q.z-p.z)){q.activo=q.obj.visible=false;q.ruta=null}
-   else q.marcha=0
+   const distP=hypot(q.x-p.x,q.z-p.z)
+   if(distP>20||!enVista(q.x-p.x,q.z-p.z)){q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--}
+   else{q.marcha=0;q.parado=(q.parado||0)+dt}
    continue
   }
   const meta=min(q.maximo,max(q.minimo,q.hueco??q.lado))
@@ -283,12 +307,35 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
   if(nuevo&&hypot(x-p.x,z-p.z)<(inicial?9:155)&&(inicial||enVista(x-p.x,z-p.z)))continue
   // En la ciclovía la gente es otra: ni motos ni bicicletas del tráfico.
   if(cierre.dentro&&cierre.dentro(x,z)&&(nuevo||!cierre.dentro(q.x,q.z))){q.marcha=0;q.bloqueado=m.reloj+.12;continue}
-  if(obstruido(m,p,q,x,z,a)||bloqueo(x,z,.43,null,true,0,false,consulta)||bloqueo(x+.72*u,z-.72*v,.41,null,true,0,false,consulta)||
-      (nuevo||lado!==q.lateral)&&bloqueo(x-.75*u,z+.75*v,.42,null,true,0,false,consulta)){
+  const libre=(L)=>{
+   const X=q.X+v*L,Z=q.Z+u*L
+   return !obstruido(m,p,q,X,Z,a)&&!bloqueo(X,Z,.43,null,true,0,false,consulta)&&
+    !bloqueo(X+.72*u,Z-.72*v,.41,null,true,0,false,consulta)&&
+    (!(nuevo||L!==q.lateral)||!bloqueo(X-.75*u,Z+.75*v,.42,null,true,0,false,consulta))
+  }
+  if(!libre(lado)){
+   // Найти свободную боковую траекторию для объезда препятствия вместо застревания.
+   if(!nuevo){
+    if(q.hueco==null||!libre(q.hueco)){
+     for(const delta of [-.85,.85,-1.55,1.55,-2.2,2.2]){
+      const cand=min(q.maximo,max(q.minimo,q.lateral+delta))
+      if(abs(cand-q.lateral)<.25)continue
+      if(libre(cand)&&corredor(m,q,u,v,cand)){q.hueco=cand;q.hasta=m.reloj+2;break}
+     }
+    }
+    if(q.hueco!=null&&libre(q.hueco)){
+     // Плавно сместиться в сторону свободной полосы, не продвигаясь в препятствие.
+     const pasoLat=dt*(bici?1.2:2.2),sigLat=q.lateral+min(pasoLat,max(-pasoLat,q.hueco-q.lateral))
+     const X=q.X+v*sigLat,Z=q.Z+u*sigLat
+     if(!bloqueo(X,Z,.38,null,true,0,false,consulta)){
+      q.x=X;q.z=Z;q.lateral=sigLat;q.marcha=.25;pose(q);continue
+     }
+    }
+   }
    q.marcha=0;q.bloqueado=m.reloj+.12;continue
   }
   if(nuevo){
-   q.px=q.pz=null;q.estrenado=q.activo=q.obj.visible=true;q.marcha=bici?3:5
+   q.px=q.pz=null;q.estrenado=q.activo=q.obj.visible=true;q.marcha=bici?3:5;activosLigeros++
   }
   const giro=nuevo?0:sin(a-q.a)
   const inclinacion=(lado-q.lateral)/max(.01,dt)

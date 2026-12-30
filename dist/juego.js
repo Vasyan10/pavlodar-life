@@ -12,9 +12,9 @@ import {accion} from './accion.js'
 import {infraestructura,corte94} from './pisos.js'
 import {mirada,orientar} from './mirada.js'
 import {mandoListo,segun,doble,glifo} from './leyendas.js'
-import {circular} from "./rodantes.js"
+import {circular,fijarDensidadRodantes} from "./rodantes.js"
 import {ambulancias} from './ambulancias.js'
-import {anticipoTransito,transito,limpiarTransito,zonaExterior,rutaLigera,muestraLigera} from './transito.js'
+import {anticipoTransito,transito,limpiarTransito,zonaExterior,rutaLigera,muestraLigera,fijarDensidadTransito} from './transito.js'
 import {repartirSubidas} from './subidas.js'
 import {telefono,tactil} from './telefono.js'
 import {insistir,cuadro,alCuadro} from './turnos.js'
@@ -36,7 +36,7 @@ import {cine,lentePara,acercarLente,toma,rezago,brazo} from './lente.js'
 import {actualizarTramos,materialTela} from './tramos.js'
 import {anticiparExcavacion} from './desniveles.js'
 import {primero,entradaCilindro,libre as tramoLibre} from './impactos.js'
-import {vida,muestraPersona,bajarConductor,tocarPeaton,alarmaPeatones} from './vida.js'
+import {vida,muestraPersona,bajarConductor,tocarPeaton,alarmaPeatones,fijarDensidadPeatones} from './vida.js'
 import {perros,anticipoPerro} from './perros.js'
 import {deportistas} from './deportistas.js'
 import {desgaste,humoCompartido} from './desgaste.js'
@@ -830,6 +830,35 @@ selector('ahorro',modoAhorro==='auto'&&!navigator.getBattery?'no':modoAhorro,{..
  modoAhorro=v
  try{localStorage.setItem(claveAhorro,v)}catch{}
  aplicarAhorro(false)
+})
+// Densidad de vehículos y peatones: multiplica la densidad propia de cada zona y se aplica al instante.
+const claveTrafico='bogota.trafico',clavePeatones='bogota.peatones'
+const densidadValida=v=>v==='baja'||v==='normal'||v==='alta'?v:'normal'
+let modoTrafico='normal',modoPeatones='normal'
+try{
+ modoTrafico=densidadValida(localStorage.getItem(claveTrafico))
+ modoPeatones=densidadValida(localStorage.getItem(clavePeatones))
+}catch{}
+if(opciones.get('trafico'))modoTrafico=densidadValida(opciones.get('trafico'))
+if(opciones.get('peatones'))modoPeatones=densidadValida(opciones.get('peatones'))
+fijarDensidadTransito(modoTrafico);fijarDensidadRodantes(modoTrafico);fijarDensidadPeatones(modoPeatones)
+selector('trafico',modoTrafico,{
+ baja:tr('Pocos vehículos, sobre todo en calles locales.'),
+ normal:tr('Equilibrado: más movimiento en avenidas, calma en barrios.'),
+ alta:tr('Más tráfico en avenidas y calles principales.')
+},v=>{
+ modoTrafico=v
+ try{localStorage.setItem(claveTrafico,v)}catch{}
+ fijarDensidadTransito(v);fijarDensidadRodantes(v)
+})
+selector('peatones',modoPeatones,{
+ baja:tr('Poca gente en las aceras.'),
+ normal:tr('Más gente cerca de tiendas y centros comerciales.'),
+ alta:tr('Calles muy concurridas, sobre todo en zonas comerciales.')
+},v=>{
+ modoPeatones=v
+ try{localStorage.setItem(clavePeatones,v)}catch{}
+ fijarDensidadPeatones(v)
 })
 selector('ciclovia',modoCiclovia,{real:tr('Domingos y festivos, de 7 a. m. a 2 p. m., como en Bogotá.'),siempre:tr('Abierta todos los días, a cualquier hora.'),
  no:tr('Sin ciclovía: todas las calles con carros.')},v=>{

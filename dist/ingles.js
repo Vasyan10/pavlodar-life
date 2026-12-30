@@ -810,4 +810,15 @@ export default {
 "Ropa para pasear y trabajar en Pavlodar.":"Clothing for work and walks in Pavlodar.",
 "Vivienda en Pavlodar":"Home in Pavlodar",
 "Vivienda con garaje junto a una calle de Pavlodar.":"Home with a garage on a street in Pavlodar.",
+  "Tráfico": "Traffic",
+  "Vehículos": "Vehicles",
+  "Peatones": "Pedestrians",
+  "Baja": "Low",
+  "Normal": "Normal",
+  "Pocos vehículos, sobre todo en calles locales.": "Few vehicles, especially on local streets.",
+  "Equilibrado: más movimiento en avenidas, calma en barrios.": "Balanced: livelier avenues, quieter residential streets.",
+  "Más tráfico en avenidas y calles principales.": "Heavier traffic on avenues and main streets.",
+  "Poca gente en las aceras.": "Few people on the sidewalks.",
+  "Más gente cerca de tiendas y centros comerciales.": "More people near shops and shopping centers.",
+  "Calles muy concurridas, sobre todo en zonas comerciales.": "Busy sidewalks, especially around shopping areas."
 }

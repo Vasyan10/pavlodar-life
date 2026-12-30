@@ -10,6 +10,7 @@ import {pasoDeRuta} from './desniveles.js'
 import {offsetPuente} from './viaductos.js'
 import {cierre} from './calzadaCerrada.js'
 import {ambulancias,darTurnos,acabarTurno,reiniciarTurnos} from './ambulancias.js'
+import {densidadZona} from './movilidad.js'
 
 const {sin,cos,abs,min,max,atan2,hypot,ceil,floor}=Math
 const circulando=new Map(),indice=new Map(),desplazados=[]
@@ -24,6 +25,26 @@ const distanciaReciclaje2=260**2,distanciaDibujo2=530**2
 let alcance=alcance0,entrada=entrada0,adelanto=0
 let anterior=[],candidatos=[],exterior=false,espera=0,serie=0,sembrando=false
 let desdeCentro=false,viaX,viaZ,enMarcha=0,objetivoFrente=16
+const DENSIDADES_TRANSITO={
+ baja:{escala:.35,locales:4,frente:.55},
+ normal:{escala:.65,locales:10,frente:.8},
+ alta:{escala:1,locales:20,frente:1}
+}
+let densidadTransito='normal'
+export function fijarDensidadTransito(nivel){
+ if(!(nivel in DENSIDADES_TRANSITO))return
+ densidadTransito=nivel
+ const cfg=DENSIDADES_TRANSITO[densidadTransito]
+ const limite=max(2,Math.round(traffic.length*cfg.escala))
+ let localesActivos=0
+ for(const r of circulando.values())if(r.tipo<=1)localesActivos++
+ for(const [q,r] of circulando){
+  if(circulando.size<=limite&&(r.tipo>1||localesActivos<=cfg.locales))break
+  if(q.ambulancia||q.bus)continue
+  if(r.tipo<=1&&localesActivos>cfg.locales){ocultar(q);localesActivos--;continue}
+  if(circulando.size>limite)ocultar(q)
+ }
+}
 let fx=0,fz=-1
 let nodos=new Map(),revisionVial=0
 const claveNodo=(x,z)=>Math.round(x*10)*100000+Math.round(z*10)
@@ -130,6 +151,31 @@ function construir(datos){
      const k=clave(floor(x/paso),floor(z/paso))
      if(!indice.has(k))indice.set(k,[])
      indice.get(k).push({s:tramo,d,x,z})
+    }
+   }
+  }
+ }
+ // Стыковка перекрывающихся участков дорог на границах 256-метровых секторов.
+ for(const n of nodos.values()){
+  for(const s of n.entradas){
+   if(n.salidas.some(t=>giroLegal(s,t)))continue
+   let mejor=null,menor=.8
+   const cx=floor(n.x/paso),cz=floor(n.z/paso)
+   for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){
+    const lista=indice.get(clave(i,j))
+    if(!lista)continue
+    for(const {s:t} of lista){
+     if(t===s||t.a===n||t.b===n||t.tipo!==s.tipo||t.nombre!==s.nombre||t.nivelRuta!==s.nivelRuta||t.subterraneo!==s.subterraneo)continue
+     if(s.u*t.u+s.v*t.v<.96)continue
+     const dx=n.x-t.a.x,dz=n.z-t.a.z,proj=dx*t.u+dz*t.v,perp=abs(dx*t.v-dz*t.u)
+     if(perp<menor&&proj>=-.8&&proj<t.l-.8){menor=perp;mejor=t}
+    }
+   }
+   if(mejor){
+    const dx=mejor.b.x-n.x,dz=mejor.b.z-n.z,l=hypot(dx,dz)
+    if(l>.4){
+     const puente={...mejor,a:n,b:mejor.b,u:dx/l,v:dz/l,l}
+     n.salidas.push(puente);mejor.b.entradas.push(puente)
     }
    }
   }
@@ -368,9 +414,10 @@ function preparar(p,inicial){
    if(entrante&&!enVia&&(rumbo<.56||frente<.55||!enMarcha&&rumbo<.86))continue
    // Dar ventaja a la siguiente fila cerca del umbral de entrada. El resto
    // de los cupos sigue disponible para quienes vienen de frente y de lado.
+   const patio=s.tipo<=1&&(s.nombre==='Проезд'||s.nombre==='Vía local')?-10:0
    const peso=enVia?69-abs(dist-(inicial?65:182+adelanto))*.32:
-    entrante?frente*28+rumbo*26+4*s.tipo-abs(dist-202-adelanto)*.22-abs(x*fz-z*fx)*.55:
-    (inicial?frente*16:0)+rumbo*23+4*s.tipo-abs(dist-(inicial?47:59))*.56
+    entrante?frente*28+rumbo*26+9*s.tipo+patio-abs(dist-202-adelanto)*.22-abs(x*fz-z*fx)*.55:
+    (inicial?frente*16:0)+rumbo*23+9*s.tipo+patio-abs(dist-(inicial?47:59))*.56
    if(s.unico&&s.ancho>=5&&(enVia||entrante&&rumbo>.9&&frente>.9))
     candidatos.push({s,d,peso:peso-2.3,x:X,z:Z,extra:true})
    candidatos.push({s,d,peso,x:X,z:Z})
@@ -396,9 +443,11 @@ function invadeSalida(prueba,p){
  return false
 }
 const velocidades=[6.3,8.4,10.1,11.2]
-function colocar(q,p,{s,d,extra}){
+function colocar(q,p,{s,d,extra},localesLibres=Infinity){
+ if(!q.bus&&!q.emergencia&&s.tipo<=1&&localesLibres<=0)return false
  const r={...ruta(s,d,Math.imul(serie+1,0x9e3779b9),q.bus),corredor:q.bus}
  if(r.l-d<(q.bus||q.emergencia?200:56))return false
+ if(!q.bus&&!q.emergencia&&!r.siguiente&&r.l-d<120)return false
  if(extra){
   if(q.bus)return false
   segundoCarril(r,s)
@@ -518,12 +567,18 @@ function limite(q,r,p){
      continue
     }
    }
+   const mismoSentido=cos(t.a-q.a)>0
    if(abs(giro)<.57){
-    if(frente>0&&abs(lateral)<(urgente&&r.maniobra?1.98:2.04+1.3*abs(giro))){
-     const hueco=max(5.5,(q.contorno?.largo??2.24)+(t.contorno?.largo??2.24)+1.72+(q.bus||t.bus?(t.contorno?.centro??0)-(q.contorno?.centro??0):0))
-     if(t.enFila&&frente<hueco+4)q.enFila=true
-     // La ambulancia guarda distancia para poder abrirse a pasar.
-     maximo=min(maximo,max(0,(frente-hueco-(urgente&&!r.maniobra?7:0))*1.02))
+    if(frente>0){
+     if(mismoSentido&&abs(lateral)<(urgente&&r.maniobra?1.98:2.04+1.3*abs(giro))){
+      const hueco=max(5.5,(q.contorno?.largo??2.24)+(t.contorno?.largo??2.24)+1.72+(q.bus||t.bus?(t.contorno?.centro??0)-(q.contorno?.centro??0):0))
+      if(t.enFila&&frente<hueco+4)q.enFila=true
+      // La ambulancia guarda distancia para poder abrirse a pasar.
+      maximo=min(maximo,max(0,(frente-hueco-(urgente&&!r.maniobra?7:0))*1.02))
+     }else if(!mismoSentido&&frente<12&&abs(lateral)<1.62&&r.orden>b.orden){
+      // На узком повороте встречного разъезда уступает только одна машина.
+      maximo=min(maximo,max(0,(frente-6.2)*1.02))
+     }
     }
     continue
    }
@@ -531,8 +586,11 @@ function limite(q,r,p){
    const otro=-lateral/giro,cruce=frente+otro*cos(t.a-q.a)
    if(otro< -4-(t.bus&&t.contorno?t.contorno.largo+t.contorno.centro-2.24:0)||cruce<3.4||cruce>17+extra||otro>18)continue
    const preferencia=urgente!==!!t.emergencia?urgente:r.tipo>b.tipo||r.tipo===b.tipo&&r.orden<b.orden
-   if(otro<4||!preferencia&&otro<b.v*(cruce/r.vel+1.15)+4.3)
+   const bloqueaCruce=otro<1.8||otro<4&&(b.v>.4||!preferencia)
+   if(bloqueaCruce||!preferencia&&otro<b.v*(cruce/r.vel+1.15)+4.3){
+    if(!preferencia)r.cediendo=true
     maximo=min(maximo,max(0,(cruce-5.3-extra)*1.07))
+   }
   }
  }
  return maximo
@@ -821,7 +879,7 @@ function simular(p,dt,vecinas){
  if(avance2>dt*dt){
   enMarcha=2
   // Al correr o conducir se encuentra la siguiente fila antes.
-  objetivoFrente=(avance2>16*dt*dt?18:16)+Math.round(adelanto*.05)
+  objetivoFrente=max(4,Math.round(((avance2>16*dt*dt?18:16)+Math.round(adelanto*.05))*DENSIDADES_TRANSITO[densidadTransito].frente))
  }else enMarcha=max(0,enMarcha-dt)
  viaX=p.x;viaZ=p.z
  if(!fuera&&!exterior&&!circulando.size&&!traffic.some(q=>q.desplazado===true))return
@@ -867,9 +925,17 @@ function simular(p,dt,vecinas){
   }
   espera-=dt
   darTurnos(p,dt)
-  let cupo=traffic.length-quedanNucleo-desplazados.length
+  const cfgDensidad=DENSIDADES_TRANSITO[densidadTransito]
+  const zona=densidadZona(p.x,p.z,vecinas)
+  if(p.movilidad)p.movilidad.zona=zona
+  let disponibles=traffic.length-quedanNucleo-desplazados.length
   // Las ambulancias sin turno no cuentan: si no, se buscaría puesto para ellas todo el tiempo.
-  for(const q of ambulancias)if(!q.turno&&q!==p.seat&&q.exterior&&q.desplazado!==true)cupo--
+  for(const q of ambulancias)if(!q.turno&&q!==p.seat&&q.exterior&&q.desplazado!==true)disponibles--
+  const metaAutos=max(2,min(traffic.length,Math.round(traffic.length*cfgDensidad.escala*zona.autos)))
+  const metaLocales=max(2,Math.round(cfgDensidad.locales*zona.autos))
+  let cupo=max(0,min(disponibles,metaAutos-quedanNucleo-desplazados.length))
+  let localesActivos=0
+  for(const r of circulando.values())if(r.tipo<=1)localesActivos++
   // Al avanzar, descartar propuestas viejas que ya quedaron atrás.
   if(enMarcha&&espera<=0&&!sembrando)candidatos.length=0
   if(circulando.size<cupo){
@@ -893,7 +959,7 @@ function simular(p,dt,vecinas){
      intentos--
      const candidato=candidatos.pop()
      if(q.reincorporar&&enVista(candidato.x,candidato.z,p)&&hypot(candidato.x-p.x,candidato.z-p.z)<entrada)continue
-     if(colocar(q,p,candidato)){puestos++;break}
+     if(colocar(q,p,candidato,metaLocales-localesActivos)){if(candidato.s.tipo<=1)localesActivos++;puestos++;break}
     }
     if(!intentos||puestos>=7||!candidatos.length)break
    }
@@ -915,7 +981,8 @@ function simular(p,dt,vecinas){
   if(q===p.seat||q.pool&&(q.desplazado||q.salud<=0)){circulando.delete(q);continue}
   const distancia2=(q.x-p.x)**2+(q.z-p.z)**2,rutaCorta=r.l-r.d<4
   // La que va con sirena sigue hasta que casi no se oye: si no, el sonido se corta de golpe.
-  if(distancia2>distanciaDibujo2||distancia2>25**2&&(!fuera||distancia2>(q.emergencia?235:enMarcha?88:133)**2||rutaCorta||r.parado>5)&&!enVista(q.x,q.z,p)){
+  const atascadoLejos=fuera&&!q.enFila&&(rutaCorta&&!r.siguiente&&r.parado>3&&distancia2>22**2||r.parado>12&&distancia2>30**2)
+  if(distancia2>distanciaDibujo2||atascadoLejos||distancia2>25**2&&(!fuera||distancia2>(q.emergencia?235:enMarcha?88:133)**2||rutaCorta||r.parado>5)&&!enVista(q.x,q.z,p)){
    if(fuera||q.pool)ocultar(q)
    else{devolver(q);repintar=true}
    indexarAuto(q,posicionAuto.get(q))

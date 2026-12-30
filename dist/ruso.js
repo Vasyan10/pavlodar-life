@@ -974,4 +974,15 @@ export default {
 "Ropa para pasear y trabajar en Pavlodar.":"Одежда для работы и прогулок по Павлодару.",
 "Vivienda en Pavlodar":"Жильё в Павлодаре",
 "Vivienda con garaje junto a una calle de Pavlodar.":"Жильё с гаражом у городской улицы Павлодара.",
-};
+  "Tráfico": "Трафик",
+  "Vehículos": "Транспорт",
+  "Peatones": "Пешеходы",
+  "Baja": "Низкая",
+  "Normal": "Обычная",
+  "Pocos vehículos, sobre todo en calles locales.": "Мало машин, особенно на обычных улицах и в частном секторе.",
+  "Equilibrado: más movimiento en avenidas, calma en barrios.": "Баланс: оживлённые проспекты и спокойные жилые улицы.",
+  "Más tráfico en avenidas y calles principales.": "Более плотный поток на проспектах и главных улицах.",
+  "Poca gente en las aceras.": "Мало пешеходов на тротуарах.",
+  "Más gente cerca de tiendas y centros comerciales.": "Больше людей у ТЦ и крупных магазинов, меньше в тихих кварталах.",
+  "Calles muy concurridas, sobre todo en zonas comerciales.": "Много людей на улицах, особенно возле торговых центров."
+}
