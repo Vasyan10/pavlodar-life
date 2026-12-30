@@ -1,6 +1,7 @@
 // Админ-панель: каждое действие разрешает сервер только подтверждённому владельцу (/owner).
 import {manejarLideres,OPS_LIDERES,restaurarNombrado} from './adminLideres.js'
 import {manejarBloqueos,OPS_BLOQUEOS,bloqueoActivo} from './adminBloqueos.js'
+import {manejarAkimAdmin,OPS_AKIM} from './adminAkim.js'
 const norm=s=>String(s??'').trim().normalize('NFC').toLowerCase()
 const valido=s=>typeof s==='string'&&/^[A-Za-z0-9_.:-]{1,64}$/.test(s)
 
@@ -35,7 +36,7 @@ export class Admin{
    try{
     if(!esAdmin(mesa,j)){this.enviar(j,{t:'admin',ok:false,opId,codigo:'sin_permiso'});return}
     const r=await this.ejecutar(j,m,todos)
-    if(r&&!r.pendiente&&(OPS_LIDERES.has(m.op)||OPS_BLOQUEOS.has(m.op)))await this.anotar(j,m,r)
+    if(r&&!r.pendiente&&(OPS_LIDERES.has(m.op)||OPS_BLOQUEOS.has(m.op)||OPS_AKIM.has(m.op)))await this.anotar(j,m,r)
     if(r?.pendiente)return
     await this.responder(j,m,todos,r)
    }catch(e){
@@ -104,6 +105,7 @@ export class Admin{
   if(m.op==='estado')return {ok:true}
   if(OPS_LIDERES.has(m.op))return manejarLideres(this,j,m,todos)
   if(OPS_BLOQUEOS.has(m.op))return manejarBloqueos(this,j,m,todos)
+  if(OPS_AKIM.has(m.op))return manejarAkimAdmin(this.mesa,m,todos)
   const emp=mesa.empresas,mandar=(d,txt)=>mesa.mandar(d,txt),buscar=w=>mesa.recordar(w)
   if(m.op==='quitar_jefe'){
    const fuera=await emp.quitarJefe('autoczon',todos,mandar,buscar)
