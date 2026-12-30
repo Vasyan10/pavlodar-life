@@ -35,7 +35,10 @@ for(const mal of [
 ])assert.equal(deCasa(mal),false,'Debe rechazar '+String(mal))
 
 // 2. Configuración del cliente y sin referencias a salas.bogo.town
-assert.equal(SERVIDOR_ONLINE,'','SERVIDOR_ONLINE debe estar vacío hasta desplegar')
+assert.equal(SERVIDOR_ONLINE,'wss://pavlodar-life-online.vasavirimeev.workers.dev')
+assert.equal(resolverServidor(SERVIDOR_ONLINE,''),SERVIDOR_ONLINE)
+assert.equal(resolverServidor(SERVIDOR_ONLINE,'?servidor=ws://127.0.0.1:8887'),'ws://127.0.0.1:8887','La prueba local manda sobre el servidor publicado')
+assert.equal(resolverServidor(SERVIDOR_ONLINE,'?servidor=wss://evil.example'),SERVIDOR_ONLINE,'Un ?servidor= ajeno no cambia el servidor')
 assert.equal(resolverServidor('',''),'')
 assert.equal(resolverServidor('','?servidor=ws://127.0.0.1:8787'),'ws://127.0.0.1:8787')
 assert.equal(resolverServidor('','?servidor=ws://localhost:8787/plaza/pavlodar'),'ws://localhost:8787')
@@ -188,5 +191,75 @@ assert.equal(resultado,false,'Debe cerrar conexión que inunda el servidor')
  assert.equal(sala.gente.size,0)
 }
 
+// Puntos del mapa: un jugador a 480 m recibe posiciones en cada paquete; a 700 m, una de cada diez.
+{
+ let ahora=1000
+ const sala=new Mesa(()=>ahora,null)
+ const a=crearWs(),cerca=crearWs(),lejos=crearWs(),todos=[a]
+ sala.sumar(a,todos);sala.recibir(a,JSON.stringify({t:'entrar',nombre:'Centro'}),todos)
+ todos.push(cerca);sala.sumar(cerca,todos);sala.recibir(cerca,JSON.stringify({t:'entrar',nombre:'Cerca'}),todos)
+ todos.push(lejos);sala.sumar(lejos,todos);sala.recibir(lejos,JSON.stringify({t:'entrar',nombre:'Lejos'}),todos)
+ const pos=(x,z)=>[x,z,0,0,0,0,0,0,0,0,0]
+ sala.recibir(a,JSON.stringify({t:'p',d:pos(40000,40000)}),todos)
+ sala.recibir(cerca,JSON.stringify({t:'p',d:pos(40480,40000)}),todos)
+ sala.recibir(lejos,JSON.stringify({t:'p',d:pos(40700,40000)}),todos)
+ let recibidosCerca=0,recibidosLejos=0
+ for(let i=1;i<=20;i++){
+  ahora+=200
+  cerca.enviados.length=0;lejos.enviados.length=0
+  sala.recibir(a,JSON.stringify({t:'p',d:pos(40000+i*.1,40000)}),todos)
+  const ve=(ws,id)=>ws.enviados.some(m=>m.t==='l'&&m.j.some(j=>j[0]===id))
+  const idA=a.deserializeAttachment().id
+  if(ve(cerca,idA))recibidosCerca++
+  if(ve(lejos,idA))recibidosLejos++
+ }
+ assert.equal(recibidosCerca,20,'A 480 m las posiciones llegan en cada paquete')
+ assert.ok(recibidosLejos<=3,'A 700 m las posiciones llegan rara vez: '+recibidosLejos)
+}
+
+
+// Pavlodar: el servidor no reparte golpe, baja, puno ni partida. tiro (sólo dibujo) sí pasa.
+{
+ const sala=new Mesa(()=>5000,null)
+ const a=crearWs(),b=crearWs(),todos=[a]
+ sala.sumar(a,todos);sala.recibir(a,JSON.stringify({t:'entrar',nombre:'Uno'}),todos)
+ todos.push(b);sala.sumar(b,todos);sala.recibir(b,JSON.stringify({t:'entrar',nombre:'Dos'}),todos)
+ const idB=b.deserializeAttachment().id
+ sala.recibir(a,JSON.stringify({t:'p',d:[40000,40000,0,0,0,0,0,0,0,0,0]}),todos)
+ sala.recibir(b,JSON.stringify({t:'p',d:[40002,40000,0,0,0,0,0,0,0,0,0]}),todos)
+ b.enviados.length=0
+ for(const m of [{t:'golpe',a:idB,daño:100},{t:'baja',a:idB},{t:'puno'},{t:'partida',dura:300,meta:10}])sala.recibir(a,JSON.stringify(m),todos)
+ assert.deepEqual(b.enviados.filter(m=>['golpe','baja','puno','partida'].includes(m.t)),[])
+ sala.recibir(a,JSON.stringify({t:'tiro',x:40000,y:1,z:40000,tx:40002,ty:1,tz:40000}),todos)
+ assert.equal(b.enviados.some(m=>m.t==='tiro'),true,'tiro sólo dibuja el rastro')
+}
+
+// Un jugador lejano recibe la primera posición y la de parada sin esperar.
+{
+ let reloj=10000
+ const sala=new Mesa(()=>reloj,null)
+ const a=crearWs(),b=crearWs(),todos=[a]
+ const pos=(x,q)=>JSON.stringify({t:'p',d:[x,40000,0,0,0,0,0,0,0,0,0],...(q?{q:1}:{})})
+ sala.sumar(a,todos);sala.recibir(a,JSON.stringify({t:'entrar',nombre:'Uno'}),todos);sala.recibir(a,pos(40000),todos)
+ todos.push(b);sala.sumar(b,todos);sala.recibir(b,JSON.stringify({t:'entrar',nombre:'Dos'}),todos)
+ const ve=x=>a.enviados.some(m=>m.t==='l'&&m.j.some(f=>f[1]===x))
+ reloj+=300;sala.recibir(b,pos(40700),todos)
+ assert.ok(ve(40700),'primera posición de un jugador lejano')
+ reloj+=300;sala.recibir(b,pos(40710,true),todos)
+ assert.ok(ve(40710),'posición de parada de un jugador lejano')
+}
+
 assert.equal(SALA_PAVLODAR,'pavlodar')
+
+// Cliente: en Pavlodar no se envían ni se aceptan golpe, baja, puno ni partida, y no hay botón ni contador de bajas.
+{
+ const src=leer('../dist/multijugador.js')
+ assert.match(src,/const SIN_PVP=esPavlodar/)
+ assert.ok(src.includes("SIN_PVP&&(m.t==='golpe'||m.t==='baja'||m.t==='puno'||m.t==='partida')"))
+ assert.ok(src.includes("if(SIN_PVP)return\n   const antes=salud.muerto"))
+ assert.ok(src.includes('if(!yo||SIN_PVP)return null'))
+ assert.ok(src.includes('SIN_PVP?\'\':`<button class="partida">'))
+ assert.ok(src.includes('Tab abre y cierra la lista'))
+ assert.ok(src.includes('CERCA_MAPA=500'))
+}
 console.log('OK prueba_servidor_online')
