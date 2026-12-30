@@ -27,17 +27,32 @@ export const ERTIS_CATALOGO=Object.freeze([
 
 export const ERTIS_POR_ID=new Map(ERTIS_CATALOGO.map(m=>[m.id,m]))
 
+// Отдельные модели вне каталога автосалона и трафика (например, личная машина владельца).
+const MODELOS_PROPIOS=new Map([
+ ['grandeur2017',Object.freeze({
+  id:'grandeur2017',
+  nombre:'Hyundai Grandeur 2017',
+  clase:'executive',
+  url:'./modelos/owner/azera.glb',
+  radioRueda:0.32864,
+  largo:4.93,
+  ancho:1.9706,
+  alto:1.4634,
+ })],
+])
+
 export function esModeloErtis(id){
- return typeof id==='string'&&ERTIS_POR_ID.has(id)
+ return typeof id==='string'&&(ERTIS_POR_ID.has(id)||MODELOS_PROPIOS.has(id))
 }
 
 export function obtenerSpecErtis(id){
- return ERTIS_POR_ID.get(id)||null
+ return ERTIS_POR_ID.get(id)||MODELOS_PROPIOS.get(id)||null
 }
 
 export function urlModeloErtis(id,{trafico=false}={}){
  const spec=obtenerSpecErtis(id)
  if(!spec)return ''
+ if(spec.url)return spec.url
  return BASE_URL+(trafico?spec.archivoTrafico:spec.archivo)
 }
 
