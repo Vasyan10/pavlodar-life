@@ -1,6 +1,7 @@
 import {esPavlodar,PAVLODAR,PARADAS} from './pavlodarMundo.js'
 import {esAuto} from './manejo.js'
 import {horaKazajstan,tiempoKazajstan,factoresActuales} from './horaKazajstan.js'
+import './hudLayout.js'
 import {R,ritmo,FIJAS,calidadGuardada} from './nivelGrafico.js'
 import {uso,claseVehiculo} from './uso.js'
 import {sereno} from './luzDelDia.js'

@@ -1,0 +1,64 @@
+/* Часть 1 HUD: чат слева сверху, время и дата над миникартой, адрес под ней,
+   справа сверху оружие, здоровье и деньги. Панели работ и кнопки остаются на своих местах ниже этого блока. */
+#chat{left:var(--mx)!important;right:auto!important;top:var(--top)!important;bottom:auto!important;transform:none!important;
+ width:min(360px,34vw)!important;font-size:13px}
+#chat ul{max-height:132px;overflow:hidden;justify-content:flex-end}
+#abrirSala{top:calc(var(--top) + 168px)!important}
+#enLinea{top:calc(var(--top) + 206px)!important}
+#llamarTaxi{top:calc(var(--top) + 206px)!important}
+#vozCerca{left:calc(var(--mx) + min(360px,34vw) + 12px)!important;top:var(--top)!important}
+
+#mini{bottom:calc(var(--bot) + 24px)!important}
+#horaHud{position:absolute;left:var(--mx);bottom:calc(var(--bot) + 24px + clamp(148px,15vw,216px) + 8px);
+ display:flex;gap:8px;align-items:baseline;color:#fff;font:650 15px/1.1 system-ui,sans-serif;
+ text-shadow:0 1px 4px #000,0 0 8px #000a;pointer-events:none;font-variant-numeric:tabular-nums}
+#horaHud .fecha{font-weight:550;font-size:13px;opacity:.9}
+#place{left:var(--mx)!important;top:auto!important;bottom:var(--bot)!important;max-width:min(340px,42vw)}
+#place .micro{display:none!important}
+#road{font-size:13px!important;font-weight:550!important;letter-spacing:0!important;line-height:1.2;margin-top:0!important;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#equipo{top:calc(var(--top) + 52px)!important;bottom:auto!important;right:calc(max(22px,env(safe-area-inset-right)) + 168px)!important;
+ padding:4px!important;gap:3px!important}
+#vida{left:auto!important;right:max(22px,env(safe-area-inset-right))!important;bottom:auto!important;
+ top:calc(var(--top) + 58px)!important;width:150px!important}
+#plata{top:calc(var(--top) + 108px)!important;right:max(22px,env(safe-area-inset-right))!important;font-size:28px!important}
+#ojos{top:calc(var(--top) + 52px)!important}
+
+#mision,#taxiHud,#trabajo{top:calc(var(--top) + 156px)!important}
+#hud:has(#estrellas:not([hidden])) #mision,
+#hud:has(#estrellas:not([hidden])) #taxiHud,
+#hud:has(#estrellas:not([hidden])) #trabajo{top:calc(var(--top) + 182px)!important}
+#estrellas{top:calc(var(--top) + 150px)!important}
+#gruzchik,#cargaHud{top:calc(var(--top) + 168px)!important}
+#hud:has(#trabajo:not([hidden])) #gruzchik{top:calc(var(--top) + 280px)!important}
+
+@media(pointer:coarse),(max-width:730px){
+ #chat{width:min(250px,58vw)!important;font-size:11px!important}
+ #chat ul{max-height:72px}
+ #mini{top:calc(var(--top) + 118px)!important;bottom:auto!important}
+ #horaHud{top:calc(var(--top) + 94px);bottom:auto;font-size:13px}
+ #place{bottom:auto!important;top:calc(var(--top) + 118px + 112px + 4px)!important;max-width:150px}
+ #road{font-size:11px!important}
+ #llamarTaxi{top:calc(var(--top) + 268px)!important}
+ #abrirSala{top:calc(var(--top) + 150px)!important}
+ #equipo{top:calc(var(--top) + 50px)!important;right:calc(max(14px,env(safe-area-inset-right)) + 112px)!important;bottom:auto!important}
+ #equipo button{min-width:34px!important;height:36px!important;padding:4px!important}
+ #equipo svg{width:18px!important;height:18px!important}
+ #vida{top:calc(var(--top) + 54px)!important;width:104px!important;right:max(14px,env(safe-area-inset-right))!important}
+ #plata{top:calc(var(--top) + 100px)!important;right:max(14px,env(safe-area-inset-right))!important;font-size:20px!important}
+ #ojos{right:calc(var(--mx) + 8px)!important;top:calc(var(--top) + 148px)!important}
+ #mision,#taxiHud,#trabajo{top:calc(var(--top) + 168px)!important}
+ #gruzchik,#cargaHud{top:calc(var(--top) + 196px)!important}
+}
+@media(max-width:360px),(max-height:480px){
+ #mini{width:84px}
+ #place{top:calc(var(--top) + 118px + 84px + 4px)!important}
+}
+@media(pointer:coarse) and (max-height:480px){
+ #chat{width:min(220px,36vw)!important}
+ #mini{top:calc(var(--top) + 92px)!important}
+ #horaHud{top:calc(var(--top) + 70px)}
+ #place{top:calc(var(--top) + 92px + 84px + 2px)!important}
+ #llamarTaxi{top:calc(var(--top) + 210px)!important}
+}
