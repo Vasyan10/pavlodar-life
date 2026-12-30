@@ -399,3 +399,53 @@ export function autoescuela({
      if(practica.fueraRuta>=1.5&&now-practica.ultimoFuera>4000){
       practica.ultimoFuera=now;practica.fueraRuta=0
       sumarError(tr('Saliste de la ruta del examen'))
+     }
+    }else practica.fueraRuta=0
+   }
+   pintarHudPractica()
+  },
+  mini(map,jugador,scale){
+   if(!practica||!puntoMini)return
+   const cp=RUTA_EXAMEN.puntos[practica.indice]
+   if(cp)puntoMini(map,jugador||p,cp.x,cp.z,scale,DORADO)
+  },
+  puntos(){
+   if(!practica)return []
+   const cp=RUTA_EXAMEN.puntos[practica.indice]
+   return cp?[{x:cp.x,z:cp.z,nombre:tr('Examen práctico · Punto {n} de {total}',{n:practica.indice+1,total:RUTA_EXAMEN.puntos.length}),color:DORADO}]:[]
+  },
+  estado(){
+   const registro=leerEstadoLicencia()
+   return {
+    activo:true,abierto,vista,practica:!!practica,
+    punto:practica?practica.indice:0,totalPuntos:RUTA_EXAMEN.puntos.length,
+    errores:practica?practica.errores:0,tiempo:practica?Math.max(0,practica.tiempo):0,
+    licencia:!!registro.aprobada,registro,
+   }
+  },
+  sesionTeoria:()=>sesion,
+ }
+
+ function limpiarEspera(){
+  const est=leerEstadoLicencia()
+  guardarEstadoLicencia({...est,reintentoHasta:0})
+  if(abierto)pintar()
+ }
+
+ function otorgarLicencia(valor=true){
+  const est=leerEstadoLicencia()
+  if(valor)guardarEstadoLicencia({...est,aprobada:true,teoriaAprobada:true,reintentoHasta:0,fecha:est.fecha||new Date().toISOString()})
+  else guardarEstadoLicencia({...est,aprobada:false,fecha:null})
+  if(abierto)pintar()
+ }
+
+ // Для ручной проверки: состояние, открыть окно, сессия теории, сброс ожидания, выдать/забрать права.
+ globalThis.__autoescuela={
+  estado:api.estado,
+  abrir:()=>abrir(),
+  sesionTeoria:()=>sesion,
+  limpiarEspera,
+  otorgarLicencia,
+ }
+ return api
+}
