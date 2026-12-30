@@ -65,7 +65,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   sube:['Recogiste el pedido. Detente en el punto de entrega: {d}'],llevar:'Entrega el pedido'}
  const oficio=()=>encomienda?ENCOMIENDA:enBici(t,carro)?repartoBicicleta:TIPOS[t]
  const esReparto=()=>repartoBici&&t==='domicilio'
- let asientoPrevio=null
+ let asientoPrevio=null,avisoMoto=null
  const api={sucio:false}
 
  const tactil=!!globalThis.matchMedia?.('(pointer:coarse)').matches
@@ -230,13 +230,29 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   say('+'+pesos(pago)+nota+(bono?' · '+tr('racha ×{n}',{n:racha}):'')+' · '+tr(azar(cfg.llega)))
   fase='pausa';pausa=2.6;colocar(null)
  }
+ // Доставка на мотоцикле требует водительских прав, как такси. Без прав остаётся только велосипед (esBici).
+ const necesitaLicenciaMoto=(tipo,c)=>repartoBici&&tipo==='domicilio'&&!!c?.ride&&!esBici(c)&&!tieneLicencia()
+ function avisarLicenciaMoto(){
+  const lugar=etiquetaLugar('autoczon')
+  const marcado=marcarLugar('autoczon')
+  const avisoLic=tr(marcado?'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.':'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}.',{lugar})
+  return say(avisoLic+' '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)}))
+ }
+
  function empezar(){
   if(!p.seat||p.seat.avion)return say(segun(tr('Súbete a un taxi, una moto o un carro para camellar (K).'),tr('Súbete a un taxi, una moto o un carro para camellar (Cruceta ↓).')))
   if(p.seat.salud===0)return say(tr('Este carro está averiado. Busca otro.'))
   if(ocupado())return say(tr('Termina primero la misión.'))
   if(buscado())return say(tr('Con la policía detrás nadie se te sube.'))
   const tipo=tipoDe(p.seat)
+  if(necesitaLicenciaMoto(tipo,p.seat))return avisarLicenciaMoto()
   if(soloCentro?.has(tipo)){
+   if(!tieneLicencia()){
+    const lugar=etiquetaLugar('autoczon')
+    const marcado=marcarLugar('autoczon')
+    const avisoLic=tr(marcado?'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.':'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}.',{lugar})
+    return say(repartoBici?avisoLic+' '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)}):avisoLic)
+   }
    const lugar=etiquetaLugar('centroTrabajo')
    const marcado=marcarLugar('centroTrabajo')
    const aviso=tr(marcado?'Para trabajar de taxista, postúlate aquí: {lugar}. Ruta marcada.':'Para trabajar de taxista, postúlate aquí: {lugar}.',{lugar})
@@ -289,7 +305,8 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    const tipo=p.seat&&!p.seat.avion?tipoDe(p.seat):null
    const bici=enBici(tipo,p.seat)
    ver=!!tipo&&!soloCentro?.has(tipo)&&!ocupado()&&!buscado()&&(bici||Math.abs(p.v)<3)
-   html=ver&&bici?`<b>🚲 ${tr('Mensajero en bicicleta')}</b> · ${segun(tactil?tr('Toca aquí para tomar un pedido'):tr('K: tomar un pedido'),tr('Cruceta ↓: tomar un pedido'))}`:ver?`<b>💼 ${tr(TIPOS[tipo].nombre)}</b> · ${segun(tactil?tr('Toca para camellar'):tr('K para camellar')+(tipo==='ambulancia'?' · '+tr('B: sirena'):''),tr('Cruceta ↓ para camellar'))}`:''
+   const motoSinLic=ver&&necesitaLicenciaMoto(tipo,p.seat)
+   html=ver&&bici?`<b>🚲 ${tr('Mensajero en bicicleta')}</b> · ${segun(tactil?tr('Toca aquí para tomar un pedido'):tr('K: tomar un pedido'),tr('Cruceta ↓: tomar un pedido'))}`:motoSinLic?`<b>💼 ${tr(TIPOS[tipo].nombre)}</b> · ${tr('Se requiere licencia de conducir: {lugar}',{lugar:etiquetaLugar('autoczon')})}`:ver?`<b>💼 ${tr(TIPOS[tipo].nombre)}</b> · ${segun(tactil?tr('Toca para camellar'):tr('K para camellar')+(tipo==='ambulancia'?' · '+tr('B: sirena'):''),tr('Cruceta ↓ para camellar'))}`:''
   }else{
    const cfg=oficio(),llevar=fase==='llevar'
    const resta=llevar&&limite?Math.ceil(limite-reloj):null
@@ -322,7 +339,11 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   }
   if(p.seat!==carro){
    // En turnos del centro de empleo no se puede cambiar a un carro cualquiera.
-   if(!asignado&&p.seat&&tipoDe(p.seat)===t&&fase!=='llevar'){carro=p.seat;fuera=0}
+   if(!asignado&&p.seat&&tipoDe(p.seat)===t&&fase!=='llevar'&&!necesitaLicenciaMoto(t,p.seat)){carro=p.seat;fuera=0;avisoMoto=null}
+   else if(!asignado&&p.seat&&tipoDe(p.seat)===t&&fase!=='llevar'&&necesitaLicenciaMoto(t,p.seat)){
+    if(avisoMoto!==p.seat){avisoMoto=p.seat;avisarLicenciaMoto()}
+    fuera+=dt;if(fuera>15)return terminar(tr('Dejaste el vehículo'))
+   }
    else{fuera+=dt;if(fuera>15)return terminar(fase==='llevar'?tr(oficio().abandono||'Dejaste botado al cliente'):tr('Dejaste el vehículo'))}
   }else fuera=0
   if(fase==='pausa'){
