@@ -3,8 +3,10 @@
 import {registrarLugar} from './lugaresJuego.js'
 import {leerInicioCuenta} from './almacenCuenta.js'
 
-// Misma escala de pago que antes. La siguiente actualización de precios cambiará sólo este objeto.
-export const PAGO_REPARTO=Object.freeze({base:2500,metro:10,multaTarde:.5,propina:3000})
+// Оплата курьера по ceny.json: 2,5 ₸ за метр. База и чаевые пересчитаны на фактические заказы велокурьера
+// (150–380 м, в среднем 265 м): за смену из 20 заказов (~3 мин, ~1 час) с чаевыми и бонусом серии
+// в среднем получается 3 750 ₸ за заказ, около 75 000 ₸ в час.
+export const PAGO_REPARTO=Object.freeze({base:1670,metro:2.5,multaTarde:.5,propina:300})
 
 export const DISTANCIAS_BICI=Object.freeze({desde:[35,120],min:150,max:380,ajuste:60,tiempoBase:40,velocidad:3.5})
 
