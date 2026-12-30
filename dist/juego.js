@@ -709,7 +709,7 @@ const hogar=casas({parqueo,hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),p
   puede:()=>viajando||jugadorSalud.muerto?tr('Espera a llegar'):ley.estrellas?tr('Con la policía detrás no te dejan subir'):null}})
 async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false){
  if(viajando)return
- hogar.cancelar();taxiNpc?.cancelar()
+ hogar.cancelar();if(typeof taxiNpc!=="undefined")taxiNpc?.cancelar()
  soltarVista();viajando=true;stop();sincronizarAudio()
  $('#status').textContent=tr('Preparando {nombre}…',{nombre:tr(nombre)});$('#loading').hidden=false
  try{
