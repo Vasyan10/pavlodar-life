@@ -49,7 +49,9 @@ export function crearVoz({hud,say}){
   @media(pointer:coarse) and (max-height:480px){#vozCerca{top:calc(var(--top) + 136px)}}`
  document.head.appendChild(estilo)
  hud.appendChild(caja)
- for(const ev of ['keydown','keyup'])caja.addEventListener(ev,e=>e.stopPropagation())
+ // Tras un clic el foco vuelve al juego para que WASD siga funcionando.
+ caja.addEventListener('click',e=>{if(e.detail)e.target.closest?.('button')?.blur()})
+ caja.addEventListener('keydown',e=>{if(e.code==='Enter'||e.code==='Space')e.stopPropagation()})
  caja.addEventListener('pointerdown',e=>e.stopPropagation())
  const boton=caja.querySelector('.vozPrincipal'),botonMudo=caja.querySelector('.vozMudo'),estado=caja.querySelector('.vozEstado'),audios=caja.querySelector('.vozAudios')
 
