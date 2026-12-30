@@ -351,7 +351,7 @@ export default {
   "Se desconectó el mando": "Контроллер ажыратылды",
  "Ruta":"Бағыт",
  "Quitar ruta":"Бағытты өшіру",
- "Cerca de {via}":"{via} маңында",
+ "Calle más cercana: {via}":"Жақын көше: {via}",
  "{distancia} por carretera · ~{min} min":"Жолмен {distancia} · ~{min} мин",
  "Sin ruta vial · {distancia} en línea recta":"Жол бағыты жоқ · тура {distancia}",
  "Comercio":"Сауда",
@@ -361,5 +361,6 @@ export default {
  "Cultura y educación":"Мәдениет және білім",
  "Servicios viales":"Автосервис және ЖҚС",
  "Alojamiento":"Тұрғын үй және қонақүй",
- "Lugar":"Орын"
+ "Lugar":"Орын",
+ "Edificio":"Ғимарат"
 };

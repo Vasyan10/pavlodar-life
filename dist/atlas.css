@@ -115,7 +115,8 @@ body.mapa2gis #norteMini circle{fill:#fffffff2;stroke:#cbd5e1;stroke-width:2}
 body.mapa2gis #norteMini text{fill:#1e293b;font-weight:750}
 
 body.mapa2gis #barrio{background:#0f172a73}
-body.mapa2gis #atlas{--lime:#16a34a;background:#ffffff;color:#1f2937;border:1px solid #e2e8f0;box-shadow:0 20px 64px #0f172a38}
+body.mapa2gis #atlas{--lime:#1da51d;background:#ffffff;color:#1f2937;border:1px solid #e2e8f0;box-shadow:0 20px 64px #0f172a38;padding:16px 22px}
+body.mapa2gis #columna{width:min(100%,max(300px,calc(94dvh - 215px)))}
 body.mapa2gis #cerrarMapa{background:#f1f5f9;color:#334155;border:1px solid #e2e8f0}
 body.mapa2gis #cerrarMapa:hover{background:#e2e8f0;color:#0f172a}
 body.mapa2gis .escalas{background:#f1f5f9}
@@ -164,8 +165,8 @@ body.mapa2gis #aqui:after{border-bottom-color:#1a73e8}
 body.mapa2gis .fichaAtlas{background:#f8fafc;border:1px solid #cbd5e1;color:#0f172a;box-shadow:0 4px 14px #0f172a0f}
 body.mapa2gis .fichaAtlas b{color:#0f172a;font-size:15px}
 body.mapa2gis .fichaDir{color:#475569}
-body.mapa2gis .fichaDist{color:#1a73e8}
+body.mapa2gis .fichaDist{color:#15803d}
 body.mapa2gis .fichaAcciones button.primario{background:#16a34a;color:#ffffff}
 body.mapa2gis .fichaAcciones button.viajar{background:#e2e8f0;color:#1e293b}
 body.mapa2gis .fichaAtlas>button:last-child{color:#64748b}
-body.mapa2gis .verMarca{background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;font-weight:650;padding:5px 10px;font-size:12px;margin-top:5px}
+body.mapa2gis .verMarca{background:#f0fdf4;color:#15803d;border:1px solid #bbf7d0;font-weight:650;padding:5px 10px;font-size:12px;margin-top:5px}

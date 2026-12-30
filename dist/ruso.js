@@ -976,7 +976,7 @@ export default {
 "Vivienda con garaje junto a una calle de Pavlodar.":"Жильё с гаражом у городской улицы Павлодара.",
  "Ruta":"Маршрут",
  "Quitar ruta":"Убрать маршрут",
- "Cerca de {via}":"Рядом с {via}",
+ "Calle más cercana: {via}":"Ближайшая улица: {via}",
  "{distancia} por carretera · ~{min} min":"{distancia} по дорогам · ~{min} мин",
  "Sin ruta vial · {distancia} en línea recta":"Нет проезда · {distancia} по прямой",
  "Comercio":"Торговля",
@@ -986,5 +986,6 @@ export default {
  "Cultura y educación":"Культура и образование",
  "Servicios viales":"Автосервис и АЗС",
  "Alojamiento":"Жильё и отели",
- "Lugar":"Место"
+ "Lugar":"Место",
+ "Edificio":"Здание"
 };

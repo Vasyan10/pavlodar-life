@@ -55,11 +55,13 @@ const CATS={
  hogar:{id:'hogar',color:'#0d9488',etiqueta:'Alojamiento'},
  via:{id:'via',color:'#475569',etiqueta:'Vía'},
  cruce:{id:'cruce',color:'#475569',etiqueta:'Cruce'},
+ edificio:{id:'edificio',color:'#64748b',etiqueta:'Edificio'},
  lugar:{id:'lugar',color:'#16a34a',etiqueta:'Lugar'}
 }
 function categoriaDe(nombre='',sub=''){
  if(sub==='Vía')return CATS.via
  if(sub==='Cruce')return CATS.cruce
+ if(sub==='Edificio')return CATS.edificio
  const t=(nombre+' '+sub).toLowerCase()
  if(/(больниц|поликлиник|клиник|аптек|медиц|стоматолог|госпитал|hospital|clinic|pharmacy|urgencias)/i.test(t))return CATS.salud
  if(/(цум|тц|тд|торгов|супермаркет|маркет|магазин|рынок|базар|продукт|меломан|спорттовар|мебел|shop|mall|market|armer|ropa|tienda)/i.test(t))return CATS.comercio
@@ -105,9 +107,17 @@ function dibujarIconoPoi(g,x,y,r,cat,destacado=false){
  }
  g.restore()
 }
+function puntoEnPoligono(r,x,z){
+ let dentro=false
+ for(let i=0,j=r.length-1;i<r.length;j=i++){
+  const [xi,zi]=r[i],[xj,zj]=r[j]
+  if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi)+xi)dentro=!dentro
+ }
+ return dentro
+}
 function dibujarLineaRuta(g,puntos,proyectar,opts={}){
  if(!puntos||puntos.length<2)return
- const {color='#1a73e8',anchoLinea=5,borde='#ffffff',punteada=false,alfa=1}=opts
+ const {color='#1da51d',anchoLinea=5.5,borde='#ffffff',punteada=false,alfa=1}=opts
  g.save();g.globalAlpha=alfa;g.lineCap='round';g.lineJoin='round'
  if(punteada)g.setLineDash([8,7])
  const trazar=()=>{
@@ -118,16 +128,18 @@ function dibujarLineaRuta(g,puntos,proyectar,opts={}){
   }
  }
  if(!punteada){
-  trazar();g.strokeStyle=borde;g.lineWidth=anchoLinea+3.5;g.stroke()
+  trazar();g.strokeStyle=borde;g.lineWidth=anchoLinea+4;g.stroke()
  }
  trazar();g.strokeStyle=color;g.lineWidth=anchoLinea;g.stroke()
  g.setLineDash([])
  const [sx,sy]=proyectar(puntos[0][0],puntos[0][1])
  const [ex,ey]=proyectar(puntos[puntos.length-1][0],puntos[puntos.length-1][1])
- g.fillStyle='#ffffff';g.strokeStyle=color;g.lineWidth=2.5
- g.beginPath();g.arc(sx,sy,4.5,0,Math.PI*2);g.fill();g.stroke()
- g.fillStyle=color;g.strokeStyle='#ffffff';g.lineWidth=2.5
- g.beginPath();g.arc(ex,ey,6.5,0,Math.PI*2);g.fill();g.stroke()
+ g.textAlign='center';g.textBaseline='middle';g.font='700 10px system-ui'
+ for(const [bx,by,letra,bg] of [[sx,sy,'A','#2cb02c'],[ex,ey,'B',color]]){
+  g.beginPath();g.arc(bx,by,9,0,Math.PI*2);g.fillStyle=bg;g.fill()
+  g.lineWidth=2.2;g.strokeStyle='#ffffff';g.stroke()
+  g.fillStyle='#ffffff';g.fillText(letra,bx,by+0.5)
+ }
  g.restore()
 }
 async function prepararAtlas([vias,zonas,lugares],barrios){
@@ -207,12 +219,12 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
  g.lineCap='round';g.lineJoin='round'
  if(esPavlodar){
   for(let i=0;i<4;i++){
-   g.strokeStyle=['#dad5ca','#cfc9bc','#d4b25c','#d4922a'][i]
+   g.strokeStyle=['#dad5ca','#cfc9bc','#d9b664','#d98412'][i]
    g.lineWidth=[7.2,9.8,12.8,17.2][i]
    g.stroke(ejes[i])
   }
   for(let i=0;i<4;i++){
-   g.strokeStyle=['#f5f2ea','#ffffff','#fde6a4','#f4b954'][i]
+   g.strokeStyle=['#f5f2ea','#ffffff','#fce4a6','#f5a623'][i]
    g.lineWidth=[5.2,7.4,10,13.8][i]
    g.stroke(ejes[i])
   }
@@ -255,7 +267,7 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
    areas.get(k).push(zona)
   }
  }
- function detalle(g,cx,cz,w,h,s,sectores=[]){
+ function detalle(g,cx,cz,w,h,s,sectores=[],conRuta=false){
   const caminos=Array.from({length:4},()=>new Path2D()),vistos=new Set()
   const X=w/(2*s),Z=h/(2*s)
   for(let i=Math.floor((cx-X)/130)-1;i<=Math.floor((cx+X)/130)+1;i++){
@@ -311,8 +323,10 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
    }
   }
   g.lineCap=g.lineJoin='round'
+  const bPav=conRuta?['#dad5ca','#cfc9bc','#e0cf96','#e0c478']:['#dad5ca','#cfc9bc','#d9b664','#d98412']
+  const cPav=conRuta?['#f5f2ea','#ffffff','#faf1d4','#fdeab3']:['#f5f2ea','#ffffff','#fce4a6','#f5a623']
   for(let borde=1;borde>=0;borde--)for(let i=0;i<4;i++){
-   g.strokeStyle=esPavlodar?(borde?['#dad5ca','#cfc9bc','#d4b25c','#d4922a'][i]:['#f5f2ea','#ffffff','#fde6a4','#f4b954'][i]):(borde?'#14252e':['#506876','#708996','#91b1ba','#c1d8d6'][i])
+   g.strokeStyle=esPavlodar?(borde?bPav[i]:cPav[i]):(borde?'#14252e':['#506876','#708996','#91b1ba','#c1d8d6'][i])
    g.lineWidth=Math.max((1+i*.45)/s,[4.2,6.5,8.5,11][i])+borde*1.85/s
    g.stroke(caminos[i])
   }
@@ -444,12 +458,14 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   ficha.classList.toggle('preguntando',si)
  }
  function direccionReal(d){
+  const extra=d[7]
+  if(extra?.direccion)return extra.direccion
   const sub=(d[1]||'').trim()
-  if(sub&&sub!=='Павлодар'&&sub!=='Vía'&&sub!=='Cruce')return zonaDe(d)
+  if(sub&&sub!=='Павлодар'&&sub!=='Vía'&&sub!=='Cruce'&&sub!=='Edificio')return zonaDe(d)
   if(sub!=='Vía'&&atlas){
    const c=atlas.proyectar(d[2],d[3])
-   if(c&&c[0]&&c[0]!=='Vía local'&&c[0]!=='Дорога'&&c[0]!=='Проезд'&&Math.hypot(c[2]-d[2],c[3]-d[3])<120){
-    return tr('Cerca de {via}',{via:c[0]})
+   if(c&&c[0]&&c[0]!=='Vía local'&&c[0]!=='Дорога'&&c[0]!=='Проезд'&&Math.hypot(c[2]-d[2],c[3]-d[3])<160){
+    return tr('Calle más cercana: {via}',{via:c[0]})
    }
   }
   return sub==='Vía'||sub==='Cruce'?zonaDe(d):''
@@ -459,7 +475,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   const distTexto=rutaActiva&&objetivoRuta?.fuente==='marca'?distancia(rutaActiva.distancia):distancia(Math.hypot(marca[2]-p.x,marca[3]-p.z))
   verMarca.textContent='↗  '+nombreDe(marca)+' · '+distTexto
  }
- function calcularRutaHacia(x,z,fuente,color='#1a73e8',nombre=''){
+ function calcularRutaHacia(x,z,fuente,color='#1da51d',nombre=''){
   if(!atlas?.grafo)return null
   const r=calcularRuta(atlas.grafo,p.x,p.z,x,z)
   if(!r)return null
@@ -479,7 +495,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
    direccionEl.textContent=dir;direccionEl.hidden=!dir
    const linea=Math.hypot(d[2]-p.x,d[3]-p.z)
    if(atlas?.grafo&&!local()){
-    rutaPreview=calcularRutaHacia(d[2],d[3],'preview','#1a73e8',nombreDe(d))
+    rutaPreview=calcularRutaHacia(d[2],d[3],'preview','#1da51d',nombreDe(d))
    }
    if(rutaPreview){
     const mins=Math.max(1,Math.round(rutaPreview.distancia/580))
@@ -502,8 +518,8 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
    if(objetivoRuta?.fuente==='marca'){rutaActiva=null;objetivoRuta=null;sinRutaActiva=false;versionRuta++}
    miniTexto.innerHTML=rotuloMini
   }else{
-   objetivoRuta={x:d[2],z:d[3],nombre:nombreDe(d),color:'#1a73e8',fuente:'marca'}
-   rutaActiva=calcularRutaHacia(d[2],d[3],'marca','#1a73e8',nombreDe(d))
+   objetivoRuta={x:d[2],z:d[3],nombre:nombreDe(d),color:'#1da51d',fuente:'marca'}
+   rutaActiva=calcularRutaHacia(d[2],d[3],'marca','#1da51d',nombreDe(d))
    sinRutaActiva=!rutaActiva&&!!atlas?.grafo
    ultimoRecalc=performance.now();versionRuta++
   }
@@ -512,7 +528,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
  }
  function sincronizarRuta(externo){
   if(marca&&Math.hypot(marca[2]-p.x,marca[3]-p.z)<16)fijar(null)
-  const meta=externo||(marca?{x:marca[2],z:marca[3],nombre:nombreDe(marca),color:'#1a73e8',fuente:'marca'}:null)
+  const meta=externo||(marca?{x:marca[2],z:marca[3],nombre:nombreDe(marca),color:'#1da51d',fuente:'marca'}:null)
   if(!meta){
    if(rutaActiva||objetivoRuta){rutaActiva=null;objetivoRuta=null;sinRutaActiva=false;versionRuta++;miniTexto.innerHTML=rotuloMini}
    return
@@ -528,7 +544,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   }
   if(cambio||fueraDeRuta||(!rutaActiva&&!sinRutaActiva&&ahora-ultimoRecalc>1500)){
    objetivoRuta={...meta}
-   rutaActiva=calcularRutaHacia(meta.x,meta.z,meta.fuente,meta.color||'#1a73e8',meta.nombre||'')
+   rutaActiva=calcularRutaHacia(meta.x,meta.z,meta.fuente,meta.color||'#1da51d',meta.nombre||'')
    sinRutaActiva=!rutaActiva
    ultimoRecalc=ahora;versionRuta++
    if(meta.fuente==='marca')actualizarResumenMarca()
@@ -553,10 +569,10 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
    for(let i=inicioIdx+1;i<pts.length;i++)ctx.lineTo(pts[i][0],pts[i][1])
   }
   trazar();ctx.strokeStyle='#ffffff';ctx.lineWidth=11/s;ctx.stroke()
-  trazar();ctx.strokeStyle=rutaActiva.color||'#1a73e8';ctx.lineWidth=6.5/s;ctx.stroke()
+  trazar();ctx.strokeStyle=rutaActiva.color||'#1da51d';ctx.lineWidth=6.5/s;ctx.stroke()
   const fin=pts[pts.length-1]
-  ctx.beginPath();ctx.arc(fin[0],fin[1],7.5/s,0,Math.PI*2)
-  ctx.fillStyle=rutaActiva.color||'#1a73e8';ctx.fill()
+  ctx.beginPath();ctx.arc(fin[0],fin[1],9/s,0,Math.PI*2)
+  ctx.fillStyle=rutaActiva.color||'#1da51d';ctx.fill()
   ctx.lineWidth=3/s;ctx.strokeStyle='#ffffff';ctx.stroke()
   ctx.restore()
  }
@@ -611,7 +627,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   }
   const a=Math.atan2(z,x),r=Math.min(176,d*s)
   ctx.save();ctx.translate(220,220);ctx.rotate(a);ctx.translate(r,0)
-  ctx.fillStyle=esPavlodar?'#1a73e8':'#62ffdf';ctx.strokeStyle=esPavlodar?'#ffffff':'#092a32';ctx.lineWidth=5
+  ctx.fillStyle=esPavlodar?'#1da51d':'#62ffdf';ctx.strokeStyle=esPavlodar?'#ffffff':'#092a32';ctx.lineWidth=5
   ctx.beginPath();ctx.moveTo(20,0);ctx.lineTo(-12,-16);ctx.lineTo(r===176?-6:-24,0);ctx.lineTo(-12,16)
   ctx.closePath();ctx.fill();ctx.stroke();ctx.restore()
  }
@@ -628,7 +644,8 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   const s=w*zoom/ancho,proyectar=local()?((x,z)=>[(x+124)*w/256,(z+267)*h/308]):((x,z)=>[w/2+(x-cx)*s,h/2+(z-cz)*s])
   let tramos=[]
   if(!local()&&atlas){
-   if(zoom>=14)tramos=atlas.detalle(g,cx,cz,w,h,s,ventana)
+   const conRuta=Boolean(rutaActiva?.puntos||(rutaPreview?.puntos&&elegido!==marca))
+   if(zoom>=14)tramos=atlas.detalle(g,cx,cz,w,h,s,ventana,conRuta)
    else{
     const src=atlas.fondo.width/ancho
     g.drawImage(atlas.fondo,(cx-centroX+mitad-mitad/zoom)*src,(cz-medioZ+mitad-mitad/zoom)*src,ancho*src/zoom,ancho*src/zoom,0,0,w,h)
@@ -645,15 +662,23 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   pulsables=[]
   const registrar=(x,y,d,r,nombre,ex,ez)=>pulsables.push({x,y,d,r,nombre,ex,ez})
   if(!local()){
-   if(rutaActiva?.puntos)dibujarLineaRuta(g,rutaActiva.puntos,proyectar,{color:rutaActiva.color||'#1a73e8',anchoLinea:5,borde:'#ffffff'})
-   if(rutaPreview?.puntos&&elegido!==marca)dibujarLineaRuta(g,rutaPreview.puntos,proyectar,{color:'#1a73e8',anchoLinea:4,punteada:true,alfa:0.78})
+   if(elegido?.[7]?.anillo){
+    g.save();g.beginPath()
+    for(let i=0;i<elegido[7].anillo.length;i++){
+     const [bx,by]=proyectar(elegido[7].anillo[i][0],elegido[7].anillo[i][1])
+     if(i===0)g.moveTo(bx,by);else g.lineTo(bx,by)
+    }
+    g.closePath();g.fillStyle='#ef444455';g.fill();g.strokeStyle='#ef4444';g.lineWidth=2;g.stroke();g.restore()
+   }
+   if(rutaActiva?.puntos)dibujarLineaRuta(g,rutaActiva.puntos,proyectar,{color:rutaActiva.color||'#1da51d',anchoLinea:5.5,borde:'#ffffff'})
+   if(rutaPreview?.puntos&&elegido!==marca)dibujarLineaRuta(g,rutaPreview.puntos,proyectar,{color:'#2cb02c',anchoLinea:4.5,punteada:true,alfa:0.85})
   }
   for(const d of new Set([elegido,marca])){
    if(!d)continue
    const [x,y]=proyectar(d[2],d[3])
    if(x<0||y<0||x>w||y>h)continue
    if(esPavlodar){
-    dibujarIconoPoi(g,x,y,10,d===marca?{id:'lugar',color:'#1a73e8'}:categoriaDe(d[0],d[1]),true)
+    dibujarIconoPoi(g,x,y,10,d===marca?{id:'lugar',color:'#1da51d'}:categoriaDe(d[0],d[1]),true)
    }else{
     g.save();g.translate(x,y);g.rotate(Math.PI/4)
     g.fillStyle=d===marca?'#64fada':'#fff';g.strokeStyle='#103334';g.lineWidth=2.5
@@ -675,6 +700,11 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
    x=limitar(x,m,w-m);y=limitar(y,10,h-10)
    g.lineWidth=4;g.strokeStyle=esPavlodar?'#ffffffef':'#0d1d25';g.strokeText(nombre,x,y);g.fillStyle=esPavlodar?'#0f172a':color;g.fillText(nombre,x,y)
    ocupados.push([x,y,m,8])
+  }
+  if(!local()&&atlas&&zoom>=14){
+   const principales=[]
+   for(const seg of tramos)if(seg.tipo>=2)principales.push(seg)
+   rotular(g,principales,proyectar,w,h,s,ocupados)
   }
   for(const {x:ex,z:ez,nombre,color='#b05cff',clave} of extras()){
    const rotulado=tr(nombre)
@@ -719,7 +749,11 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
    const [u,v]=proyectar(x,z)
    if(u>0&&v>0&&u<w&&v<h&&zoom>=5)rotulo(nombre.toUpperCase(),u,v,esPavlodar?'#52606d':'#a9cfd1',10)
   }
-  if(zoom>=14)rotular(g,tramos,proyectar,w,h,s,ocupados)
+  if(zoom>=14){
+   const locales=[]
+   for(const seg of tramos)if(seg.tipo<2)locales.push(seg)
+   rotular(g,locales,proyectar,w,h,s,ocupados)
+  }
   else for(const {via,mejor} of atlas.calles){
    if(ocupados.length>w*h/8100+8||mejor.tipo<2)break
    const [x,y]=proyectar(mejor.x+mejor.dx/2,mejor.z+mejor.dz/2)
@@ -792,12 +826,14 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   }
   tooltip.hidden=true;list.replaceChildren();pines.replaceChildren();list.scrollTop=0;destacada=-1
   elementos=coincidencias.map(([destino,idx],i)=>{
-   const nombre=nombreDe(destino),via=zonaDe(destino),num=idx===-1?'↗':String(idx+1)
+   const cat=categoriaDe(destino[0],destino[1])
+   const nombre=nombreDe(destino),subRaw=(destino[1]||'').trim()
+   const via=(!subRaw||subRaw==='Павлодар')?tr(cat.etiqueta):zonaDe(destino)
+   const num=idx===-1?'↗':String(idx+1)
    const op=crear('button')
    op.append(crear('span',num),crear('b',nombre),crear('small',via));op.title=nombre+' · '+via
    op.onclick=()=>seleccionarPunto(destino,true)
    list.append(op)
-   const cat=categoriaDe(destino[0],destino[1])
    const pin=crear('button',local()?num:'','pin')
    pin.style.setProperty('--cat',cat.color);pin.dataset.cat=cat.id
    pin.title=nombre;pin.setAttribute('aria-label',tr('Ver {nombre}',{nombre}))
@@ -891,6 +927,23 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
     if(d<mejorD){mejorD=d;mejorPoi=lug}
    }
    if(mejorPoi)return mejorPoi
+  }
+  if(esPavlodar&&ventana.length){
+   for(const d of ventana){
+    if(!d?.[1])continue
+    for(const ed of d[1]){
+     const r=ed[3]
+     if(!r||r.length<3)continue
+     let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
+     for(const [rx,rz] of r){if(rx<x0)x0=rx;if(rx>x1)x1=rx;if(rz<z0)z0=rz;if(rz>z1)z1=rz}
+     if(wx<x0||wx>x1||wz<z0||wz>z1)continue
+     if(!puntoEnPoligono(r,wx,wz))continue
+     const meta=ed[5]
+     const dir=typeof meta==='string'?meta:meta?.street?(meta.housenumber?meta.street+', '+meta.housenumber:meta.street):(meta?.addr||'')
+     const tituloEd=meta?.name||dir||'Edificio'
+     return [tituloEd,'Edificio',(x0+x1)/2,(z0+z1)/2,0,.065,undefined,{anillo:r,direccion:dir}]
+    }
+   }
   }
   return atlas.proyectar(wx,wz)
  }
@@ -1096,5 +1149,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   }
  },true)
  if(esPavlodar)setTimeout(()=>{if(!atlas&&!cargando&&!fallo)cargar()},1800)
- return {get marca(){return marca},get versionRuta(){return versionRuta},get rutaActiva(){return rutaActiva},indicar,mando,sincronizarRuta,dibujarRutaMini,dibujarPoisMini}
+ const api={get marca(){return marca},get versionRuta(){return versionRuta},get rutaActiva(){return rutaActiva},get atlas(){return atlas},p,indicar,mando,sincronizarRuta,dibujarRutaMini,dibujarPoisMini,seleccionarPunto,fijar}
+ globalThis.__mapa=api
+ return api
 }

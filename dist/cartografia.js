@@ -1,12 +1,14 @@
-import {region,tr} from './idioma.js'
+import {idioma,region,tr} from './idioma.js'
 import {esPavlodar} from './pavlodarMundo.js'
 // Nombres abreviados compartidos por el atlas y el plano del HUD.
 export function abreviar(via){
- return tr(via.replace(/^Avenida Carrera /,'Cra. ').replace(/^Avenida Calle /,'Cl. ')
+ const t=tr(via.replace(/^Avenida Carrera /,'Cra. ').replace(/^Avenida Calle /,'Cl. ')
   .replace(/^Carrera /,'Cra. ').replace(/^Calle /,'Cl. ').replace(/^Avenida /,'Av. ')
   .replace(/^Transversal /,'Tv. ').replace(/^Diagonal /,'Dg. '))
+ if(t.length>16)return t.replace(/^улица /i,'ул. ').replace(/^проспект /i,'пр. ').replace(/^переулок /i,'пер. ').replace(/Академика /i,'Акад. ')
+ return t
 }
-export const rotulable=via=>via&&!/^(Vía local|Conector|Sin nombre|Acceso|Sendero|Vía de servicio)$/i.test(via)
+export const rotulable=via=>via&&!/^(Vía local|Conector|Sin nombre|Acceso|Sendero|Vía de servicio|Дорога|Проезд)$/i.test(via)
 export const colorMapa=c=>c==='#ffdb61'?'#64f5e0':c
 
 // Al renovar el fondo, recortar los ejes a los 600 px de reserva. Durante
@@ -69,11 +71,14 @@ export function rotular(ctx,tramos,proyectar,w,h,s,ocupados){
  const nombres=new Set(),opciones=[]
  for(const {x,z,dx,dz,long,via,tipo} of tramos){
   if(!rotulable(via)||long*s*s<36)continue
-  const [X,Y]=proyectar(x+dx/2,z+dz/2)
-  if(X<0||Y<0||X>w||Y>h)continue
-  const a=Math.atan2(dz,dx)
-  const peso=tipo*100+Math.min(120,Math.sqrt(long)*s)-Math.hypot(X-w/2,Y-h/2)*.12
-  opciones.push({via,X,Y,a,peso,tipo})
+  const a=Math.atan2(dz,dx),largoPx=Math.sqrt(long)*s
+  const pasos=largoPx>110?[.5,.25,.75]:[.5]
+  for(const k of pasos){
+   const [X,Y]=proyectar(x+dx*k,z+dz*k)
+   if(X<0||Y<0||X>w||Y>h)continue
+   const peso=tipo*100+Math.min(120,largoPx)-Math.hypot(X-w/2,Y-h/2)*.12-(k===.5?0:6)
+   opciones.push({via,X,Y,a,peso,tipo})
+  }
  }
  opciones.sort((a,b)=>b.peso-a.peso)
  ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round'
@@ -102,5 +107,6 @@ export function reservar(cajas,x,y,rx,ry,w,h){
 }
 
 export function distancia(d){
- return d<1000?Math.round(d)+' m':(d/1000).toFixed(1).replace('.',region==='es-CO'?',':'.')+' km'
+ const cir=idioma==='ru'||idioma==='kk'
+ return d<1000?Math.round(d)+(cir?' м':' m'):(d/1000).toFixed(1).replace('.',region==='es-CO'?',':'.')+(cir?' км':' km')
 }

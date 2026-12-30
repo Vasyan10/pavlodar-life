@@ -1124,7 +1124,7 @@ const nombreVia=()=>{const [d,via]=calleCercana(p.x,p.z);return nombreTroncal(p.
 let revisionMini=-1,zoomMini=0,mapX,mapZ,miniX,miniZ,conJugadores=false,ultimaVersionRuta=-1
 function objetivoRutaActual(){
  const trabajo=camello.puntos()[0]
- if(trabajo)return {x:trabajo.x,z:trabajo.z,nombre:trabajo.nombre,color:'#0284c7',fuente:'camello'}
+ if(trabajo)return {x:trabajo.x,z:trabajo.z,nombre:trabajo.nombre,color:'#1da51d',fuente:'camello'}
  if(mision.activa){
   const clave=mision.puntos().find(q=>q.clave)
   if(clave)return {x:clave.x,z:clave.z,nombre:clave.nombre,color:'#7c3aed',fuente:'mision'}

@@ -97,8 +97,8 @@ export function sectoresPavlodar(preparar){
    for(const [w,,nombre,r] of d[0])vias.push([nombre,r,w])
   }
   ctx.lineCap=ctx.lineJoin='round'
-  for(const [,r,w] of vias){linea(r);ctx.lineWidth=w/50+1.5;ctx.strokeStyle=w>=450?'#d4952e':'#cbc5b7';ctx.stroke()}
-  for(const [,r,w] of vias){linea(r);ctx.lineWidth=w/50;ctx.strokeStyle=w>=450?'#f5be5b':'#ffffff';ctx.stroke()}
+  for(const [,r,w] of vias){linea(r);ctx.lineWidth=w/50+1.5;ctx.strokeStyle=w>=450?'#d98412':'#cbc5b7';ctx.stroke()}
+  for(const [,r,w] of vias){linea(r);ctx.lineWidth=w/50;ctx.strokeStyle=w>=450?'#f5a623':'#ffffff';ctx.stroke()}
   ctx.strokeStyle='#d69d2e';ctx.lineWidth=2;ctx.setLineDash([10,6])
   for(const pol of PAVLODAR.boundary){linea(pol.outer);ctx.closePath();ctx.stroke()}
   ctx.setLineDash([])
