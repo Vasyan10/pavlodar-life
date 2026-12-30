@@ -51,6 +51,7 @@ jobs:
           node source/prueba_autoescuela_lugar.mjs
           node source/prueba_garaje_dueno.mjs
           node source/prueba_manejo.mjs
+          node source/prueba_tecla_r.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:
     needs: verify
