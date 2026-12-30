@@ -12,10 +12,11 @@ import {tr} from './idioma.js'
 import {seguirDedo} from './dedo.js'
 import {doble,glifo,segun} from './leyendas.js'
 import {crearGrafo,calcularRuta,progresoRuta} from './rutas.js'
-import {listarLugares,buscarLugares,destinoLugar,etiquetaLugar,conectarRutaLugares} from './lugaresJuego.js'
+import {listarLugares,buscarLugares,destinoLugar,etiquetaLugar,conectarRutaLugares,conectarLimpiezaRuta} from './lugaresJuego.js'
 import './centroTrabajo.js'
 import './inicio.js'
 import './courierBici.js'
+import './datosGruzchik.js'
 const partida=['Balcony 93','Carrera 16',5.45,-140.25,-1.45,.13]
 const chico=[
  ['Esquina de la 93','Carrera 16',.45,4.97,-.12,.21],
@@ -669,6 +670,12 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   // Conservar la ruta de un trabajo o una misión en curso.
   if(enEncargo()||Math.hypot(l.x-p.x,l.z-p.z)<16)return false
   fijarRutaLugar(l)
+  return true
+ })
+ if(esPavlodar)conectarLimpiezaRuta(l=>{
+  // Удалять только маршрут, который поставила эта работа.
+  if(!marca||marca!==destinoLugar(l))return false
+  fijar(null)
   return true
  })
  function fijar(d){
