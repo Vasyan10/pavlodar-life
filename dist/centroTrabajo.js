@@ -4,6 +4,7 @@ import {tr} from './idioma.js'
 import {registrarLugar,datosCentro,etiquetaLugar,nombreLugar,direccionLugar,lugarJuego,marcarLugar} from './lugaresJuego.js'
 import {doble,glifo} from './leyendas.js'
 import {tieneLicenciaGuardada} from './courierBici.js'
+import './datosGruzchik.js'
 
 registrarLugar({
  id:'centroTrabajo',
