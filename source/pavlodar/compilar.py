@@ -196,6 +196,8 @@ OSM_EDIFICIOS=MAPA/'pavlodar_osm_tags.json.gz'
 OSM_DIRECCIONES=MAPA/'pavlodar_osm_addr_nodes.json.gz'
 OSM_CALLES=MAPA/'pavlodar_osm_road_names.json.gz'
 BASE_MAIN=MAPA/'pavlodar_base_main.json'
+OSM_GEOMETRIA=MAPA/'pavlodar_osm_road_geometry.json'
+OSM_CARRILES=MAPA/'pavlodar_osm_road_lanes.json'
 
 def orientado(parte,origen):
     # Comprueba que el recorte conserva el sentido de la línea original.
@@ -291,6 +293,25 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 for k in ('name:ru','name:kk','alt_name'):
                     if o.get(k):t[k]=o[k]
                 if o.get('name'):t['_nombre_osm']=o['name']
+        # GeoPackage оставил от некоторых проездов только кольцо, потеряв начало линии до улицы.
+        if OSM_GEOMETRIA.exists():
+            complemento_vias=json.loads(OSM_GEOMETRIA.read_text(encoding='utf-8'))
+            completas={e['id']:e for e in complemento_vias['elements']}
+            carriles_enlaces=complemento_vias.get('link_lanes',{})
+            for e in datos['elements']:
+                t=e['tags']
+                if 'highway' not in t:continue
+                if str(e['id']) in carriles_enlaces and t['highway'].endswith('_link'):
+                    t['lanes']=carriles_enlaces[str(e['id'])]
+                if e['id'] in completas:
+                    e['_geometria_anterior']=e['geometry']
+                    e['geometry']=completas[e['id']]['geometry']
+        # В GeoPackage нет столбца lanes: берём число полос из сохранённых тегов OSM.
+        if OSM_CARRILES.exists():
+            carriles_osm={e['id']:e['tags']['lanes'] for e in json.loads(OSM_CARRILES.read_text(encoding='utf-8'))['elements'] if e.get('tags',{}).get('lanes')}
+            for e in datos['elements']:
+                t=e['tags']
+                if 'highway' in t and e['id'] in carriles_osm:t['lanes']=carriles_osm[e['id']]
         conservados={}
         for m in base.get('place_names',[]):
             for id_ in m['osm_ids']:conservados[(id_,m['from'])]=m['to']
@@ -331,7 +352,8 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
     alturas_reales=0;huellas=0;vias=0;ids=set();poligonos=[];caminos=[]
     dir_reales=0;dir_calle_derivada=0;dir_solo_calle=0;dir_sin_datos=0
     hitos=[]
-    anchuras={'motorway':7,'trunk':7,'primary':7,'secondary':7,'tertiary':3.5,'residential':3.5,'unclassified':3.5,'living_street':3.5,'service':3.5,'track':3.5}
+    anchuras={'motorway':7,'trunk':7,'primary':7,'secondary':7,'tertiary':3.5,'residential':3.5,'unclassified':3.5,'living_street':3.5,'service':3.5,'track':3.5,
+                'motorway_link':3.5,'trunk_link':3.5,'primary_link':3.5,'secondary_link':3.5,'tertiary_link':3.5}
     # Anchura de las calles del centro por identificador OSM (map-source/pavlodar_center_width.csv).
     ancho_centro={}
     tabla_centro=MAPA/'pavlodar_center_width.csv'
@@ -345,12 +367,21 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
         # El antiguo Кутузова es ahora el проспект Нурсултана Назарбаева (Нұрсұлтан Назарбаев даңғылы).
         kutuzov=bool(re.search('кутуз|kutuz|назарбаев|nazarbaye?v', ' '.join(t.get(k,'') or '' for k in ('name','old_name','name:ru','name:kk','_nombre_osm')),re.I))
         carriles=3 if kutuzov and unica else 6 if kutuzov else (2 if numero(t.get('lanes'),0)>=2 or via in ('motorway','trunk','primary','secondary') else 1) if unica else 4 if numero(t.get('lanes'),0)>=4 or via in ('motorway','trunk','primary','secondary') else 2
+        if via.endswith('_link'):
+            # Съезды не получают ширину всей главной улицы из-за общего названия.
+            indicados=int(numero(t.get('lanes'),0))
+            carriles=indicados if indicados>0 else 2
         # La tabla sólo ensancha respecto a la regla general; Назарбаева no cambia.
         if id_via in ancho_centro and not kutuzov and ancho_centro[id_via]>carriles:
             carriles=ancho_centro[id_via]
         return carriles*1.76,unica,carriles
     # La unión completa evita bordillos transversales en cruces y costuras de celdas.
     superficies=[];ejes=[];ejes_nom=[];nombres_ejes=[]
+    # Фасады и адреса зданий сохраняют привязку к прежней сети: добавляются только дороги.
+    ejes_edificios=[]
+    def anterior(e):
+        t=e.get('tags',{})
+        return not (t.get('highway') or '').endswith('_link')
     for e in elementos:
         t=e.get('tags',{});g=e.get('geometry',[])
         if e['type']=='way' and t.get('highway') in anchuras and len(g)>1:
@@ -359,14 +390,19 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             nom_via=(t.get('name:ru') or t.get('name') or '').strip()
             for tramo in partes(linea,'LineString'):
                 superficies.append(tramo.buffer(mitad,cap_style=2,join_style=2));ejes.append(tramo)
-                if nom_via and nom_via not in ('Проезд','Дорога'):
-                    ejes_nom.append(tramo);nombres_ejes.append(nom_via)
-    calzadas=unary_union(superficies);reserva_calzadas=calzadas.buffer(.12);indice_vias=STRtree(ejes)
+            if anterior(e):
+                previa=LineString([proyectar(p['lon'],p['lat']) for p in e.get('_geometria_anterior',g)]).intersection(limite)
+                for tramo in partes(previa,'LineString'):
+                    ejes_edificios.append(tramo)
+                    if nom_via and nom_via not in ('Проезд','Дорога'):
+                        ejes_nom.append(tramo);nombres_ejes.append(nom_via)
+    calzadas=unary_union(superficies);reserva_calzadas=calzadas.buffer(.12);indice_vias=STRtree(ejes_edificios)
     vias_idiomas=[]
     if base is not None:
         for e in elementos:
             t=e.get('tags',{});g=e.get('geometry',[])
-            if e['type']!='way' or t.get('highway') not in anchuras or len(g)<2:continue
+            if e['type']!='way' or t.get('highway') not in anchuras or len(g)<2 or not anterior(e):continue
+            g=e.get('_geometria_anterior',g)
             nom=(t.get('name:ru') or t.get('name') or '').strip()
             if not nom or nom in ('Проезд','Дорога'):continue
             linea=LineString([proyectar(p['lon'],p['lat']) for p in g]).intersection(limite)
@@ -441,7 +477,7 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 for k,(x,z) in enumerate(ring):
                     X,Z=ring[(k+1)%len(ring)];l=math.hypot(X-x,Z-z)
                     if l<2.1:continue
-                    medio=Point((x+X)/2,(z+Z)/2);via_cerca=ejes[indice_vias.nearest(medio)]
+                    medio=Point((x+X)/2,(z+Z)/2);via_cerca=ejes_edificios[indice_vias.nearest(medio)]
                     q=via_cerca.interpolate(via_cerca.project(medio))
                     if medio.distance(q)<65 and (q.x-medio.x)*(Z-z)-(q.y-medio.y)*(X-x)>l:
                         frentes.append(k)
@@ -503,7 +539,8 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             mitad,unica,carriles=ficha_via(t,e['id'])
             origen=LineString(list(reversed(puntos)) if t.get('oneway')=='-1' else puntos)
             if t.get('oneway')=='-1':linea=origen.intersection(limite)
-            tipo=3 if via in ('motorway','trunk','primary') else 2 if via in ('secondary','tertiary') else 1
+            clase_via=via[:-5] if via.endswith('_link') else via
+            tipo=3 if clase_via in ('motorway','trunk','primary') else 2 if clase_via in ('secondary','tertiary') else 1
             nombre_via=nombre or ('Проезд' if via=='service' else 'Дорога')
             for tramo in partes(linea,'LineString'):
                 if tramo.length<.1:continue

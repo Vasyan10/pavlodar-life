@@ -1,0 +1,205 @@
+// Almacenamiento aislado por cuenta y migración segura del guardado anterior.
+// Cada cuenta tiene su propio espacio con doble búfer (.0 / .1 + .ptr) para que un fallo
+// de cuota o una escritura interrumpida nunca dañe el guardado existente.
+
+export const CLAVES_CUENTA=['arsenal','casas','misiones','embudo','ropero','trabajos','nombre','sala']
+export const CLAVES_COMPARTIDAS=[
+ 'bogotown.idioma','bogotown.sonido','bogotown.ciclovia',
+ 'bogota.resolucion','bogota.calidad','bogota.ahorro','bogota.paso','bogota.sliders',
+ 'bogotown.caida','bogotown.espera','bogotown.jugador'
+]
+export const CLAVE_RESPALDO_LEGADO='pavlodar.respaldo.legado.v1'
+export const CLAVE_MIGRACION_LEGADO='pavlodar.migracion.legado.v1'
+
+const PREFIJO_CUENTA='pavlodar.cuenta.'
+
+let modo='bloqueado' // 'bloqueado' | 'cuenta' | 'legado'
+let cuentaActivaId=null
+let apodoActivo=''
+let congelado=false
+
+function almacenDefecto(){
+ try{return globalThis.localStorage||null}catch{return null}
+}
+
+export function clasificarErrorAlmacen(e){
+ if(!e)return 'error'
+ const nombre=String(e.name||'')
+ const msg=String(e.message||'')
+ if(nombre==='QuotaExceededError'||nombre==='NS_ERROR_DOM_QUOTA_REACHED'||e.code===22||e.code===1014||/quota/i.test(msg))return 'cuota'
+ if(nombre==='SecurityError'||/denied|blocked|security|access/i.test(msg))return 'bloqueado'
+ return 'error'
+}
+
+export function probarAlmacen(almacen=almacenDefecto()){
+ if(!almacen)return {ok:false,codigo:'bloqueado'}
+ const clave='pavlodar.prueba.'+Math.random().toString(36).slice(2)
+ try{
+  almacen.setItem(clave,'1')
+  const v=almacen.getItem(clave)
+  almacen.removeItem(clave)
+  return v==='1'?{ok:true}:{ok:false,codigo:'bloqueado'}
+ }catch(e){
+  try{almacen.removeItem(clave)}catch{}
+  return {ok:false,codigo:clasificarErrorAlmacen(e)}
+ }
+}
+
+// Escritura atómica con doble búfer: primero escribe la copia completa en el hueco libre
+// y sólo cuando tiene éxito mueve el puntero (.ptr). Si falla por cuota, el hueco previo queda intacto.
+export function escribirAtomico(base,objeto,almacen=almacenDefecto()){
+ if(!almacen)return {ok:false,codigo:'bloqueado'}
+ let actual='0'
+ try{actual=almacen.getItem(base+'.ptr')==='1'?'1':'0'}catch(e){return {ok:false,codigo:clasificarErrorAlmacen(e)}}
+ const siguiente=actual==='0'?'1':'0'
+ const texto=JSON.stringify(objeto)
+ try{
+  almacen.setItem(base+'.datos.'+siguiente,texto)
+  almacen.setItem(base+'.ptr',siguiente)
+  return {ok:true,hueco:siguiente}
+ }catch(e){
+  return {ok:false,codigo:clasificarErrorAlmacen(e)}
+ }
+}
+
+export function leerAtomico(base,almacen=almacenDefecto()){
+ if(!almacen)return null
+ try{
+  const ptr=almacen.getItem(base+'.ptr')
+  const huecos=ptr==='1'?['1','0']:ptr==='0'?['0','1']:['0','1']
+  for(const h of huecos){
+   const raw=almacen.getItem(base+'.datos.'+h)
+   if(raw==null)continue
+   try{
+    const parsed=JSON.parse(raw)
+    if(parsed&&typeof parsed==='object')return parsed
+   }catch{}
+  }
+ }catch{}
+ return null
+}
+
+function notificarErrorAlmacen(codigo){
+ try{
+  if(typeof CustomEvent==='function'&&typeof dispatchEvent==='function'){
+   dispatchEvent(new CustomEvent('cuenta-error-almacen',{detail:{codigo}}))
+  }
+ }catch{}
+}
+
+export function estadoAlmacen(){
+ return {modo,cuentaId:cuentaActivaId,apodo:apodoActivo,congelado}
+}
+
+export function apodoCuentaActiva(){
+ return apodoActivo
+}
+
+export function activarCuenta(cuentaId,apodo='',almacen=almacenDefecto()){
+ if(!cuentaId||typeof cuentaId!=='string')throw new Error('cuentaId inválido')
+ cuentaActivaId=cuentaId
+ apodoActivo=String(apodo||'')
+ congelado=false
+ modo='cuenta'
+ const base=PREFIJO_CUENTA+cuentaId
+ if(almacen&&!leerAtomico(base,almacen)){
+  const r=escribirAtomico(base,{version:1,claves:{}},almacen)
+  if(!r.ok)return r
+ }
+ return {ok:true}
+}
+
+export function activarModoLegado(){
+ cuentaActivaId=null
+ apodoActivo=''
+ congelado=false
+ modo='legado'
+}
+
+// Bloquea cualquier escritura posterior (por ejemplo al cerrar sesión, antes de recargar),
+// para que un temporizador o beforeunload jamás escriba en la siguiente cuenta.
+export function congelarCuenta(){
+ congelado=true
+ cuentaActivaId=null
+ apodoActivo=''
+ modo='bloqueado'
+}
+
+export function leerPartida(clave,almacen=almacenDefecto()){
+ if(!CLAVES_CUENTA.includes(clave)||congelado)return null
+ if(modo==='legado'){
+  try{return almacen?almacen.getItem('bogotown.'+clave):null}catch{return null}
+ }
+ if(modo!=='cuenta'||!cuentaActivaId)return null
+ const reg=leerAtomico(PREFIJO_CUENTA+cuentaActivaId,almacen)
+ const val=reg?.claves?.[clave]
+ return typeof val==='string'?val:null
+}
+
+export function guardarPartida(clave,valor,almacen=almacenDefecto()){
+ if(!CLAVES_CUENTA.includes(clave)||congelado)return {ok:false,codigo:'bloqueado'}
+ const str=String(valor)
+ if(modo==='legado'){
+  if(!almacen)return {ok:false,codigo:'bloqueado'}
+  try{almacen.setItem('bogotown.'+clave,str);return {ok:true}}catch(e){
+   const codigo=clasificarErrorAlmacen(e)
+   notificarErrorAlmacen(codigo)
+   return {ok:false,codigo}
+  }
+ }
+ if(modo!=='cuenta'||!cuentaActivaId)return {ok:false,codigo:'bloqueado'}
+ const base=PREFIJO_CUENTA+cuentaActivaId
+ const actual=leerAtomico(base,almacen)||{version:1,claves:{}}
+ const siguiente={version:1,claves:{...(actual.claves||{}),[clave]:str}}
+ const r=escribirAtomico(base,siguiente,almacen)
+ if(!r.ok)notificarErrorAlmacen(r.codigo)
+ return r
+}
+
+export function detectarLegado(almacen=almacenDefecto()){
+ if(!almacen)return {hay:false,claves:[]}
+ try{
+  if(almacen.getItem(CLAVE_MIGRACION_LEGADO))return {hay:false,claves:[]}
+  const claves=[]
+  for(const k of CLAVES_CUENTA){
+   if(almacen.getItem('bogotown.'+k)!==null)claves.push(k)
+  }
+  return {hay:claves.length>0,claves}
+ }catch{
+  return {hay:false,claves:[]}
+ }
+}
+
+// Copia el guardado anterior UNA sola vez a la primera cuenta creada.
+// Nunca borra las claves bogotown.* originales y además guarda un respaldo byte a byte.
+export function migrarLegadoACuenta(cuentaId,almacen=almacenDefecto()){
+ if(!almacen)return {ok:false,codigo:'bloqueado',migrado:false}
+ try{
+  if(almacen.getItem(CLAVE_MIGRACION_LEGADO)){
+   return {ok:true,migrado:false,motivo:'ya_migrado'}
+  }
+  const snapshot={}
+  for(const k of CLAVES_CUENTA){
+   const v=almacen.getItem('bogotown.'+k)
+   if(v!==null)snapshot[k]=v
+  }
+  const claves=Object.keys(snapshot)
+  if(!claves.length){
+   almacen.setItem(CLAVE_MIGRACION_LEGADO,JSON.stringify({version:1,cuentaId,vacio:true,fecha:new Date().toISOString()}))
+   return {ok:true,migrado:false,motivo:'sin_datos'}
+  }
+  // 1. Respaldo byte a byte antes de cualquier cambio (si no existe ya).
+  if(almacen.getItem(CLAVE_RESPALDO_LEGADO)===null){
+   almacen.setItem(CLAVE_RESPALDO_LEGADO,JSON.stringify({version:1,fecha:new Date().toISOString(),claves:snapshot}))
+  }
+  // 2. Escritura atómica del guardado en la cuenta destino.
+  const base=PREFIJO_CUENTA+cuentaId
+  const r=escribirAtomico(base,{version:1,claves:snapshot},almacen)
+  if(!r.ok)return {ok:false,codigo:r.codigo,migrado:false}
+  // 3. Marcar migración completada sólo después de confirmar el guardado.
+  almacen.setItem(CLAVE_MIGRACION_LEGADO,JSON.stringify({version:1,cuentaId,claves,fecha:new Date().toISOString()}))
+  return {ok:true,migrado:true,claves}
+ }catch(e){
+  return {ok:false,codigo:clasificarErrorAlmacen(e),migrado:false}
+ }
+}

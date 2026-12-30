@@ -16,6 +16,6 @@ export function pisados(datos){
 if(raiz){
  const datos=new Map(readdirSync(dir).filter(f=>f.endsWith('.bin')&&f!=='atlas.bin').map(f=>[f.slice(0,-4),JSON.parse(gunzipSync(readFileSync(dir+f)))]))
  const anchos={};for(const [id,d] of datos)anchos[id]=d[0].map(v=>v[0])
- writeFileSync(salida,gzipSync(JSON.stringify({fuente:'main d85ee43f',anchos,pisados:[...pisados(datos)].sort((a,b)=>a-b)})))
+ writeFileSync(salida,gzipSync(JSON.stringify({fuente:'main fb61a44c',anchos,pisados:[...pisados(datos)].sort((a,b)=>a-b)})))
  console.log('celdas',datos.size,'edificios pisados',pisados(datos).size)
 }

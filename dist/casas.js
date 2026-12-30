@@ -14,6 +14,7 @@ import {ropero,PINTAS,TIENDAS} from './ropero.js'
 import {cars,perfilesCarro} from './cars.js'
 import {ubicarAuto} from './espacio.js'
 import {tr,idioma} from './idioma.js'
+import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {doble,glifo} from './leyendas.js'
 
 const {sin,cos,hypot,PI}=Math
@@ -42,7 +43,7 @@ export function cupo(casa,i){
 }
 function leer(){
  let d={}
- try{d=JSON.parse(localStorage.getItem(CLAVE))||{}}catch{}
+ try{d=JSON.parse(leerPartida('casas'))||{}}catch{}
  const propias=(Array.isArray(d.propias)?d.propias:[]).filter(casaDe),garajes={}
  for(const c of CASAS){
   const g=Array.isArray(d.garajes?.[c.id])?d.garajes[c.id]:[]
@@ -111,7 +112,7 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
  }
 
  function guardar(){
-  try{localStorage.setItem(CLAVE,JSON.stringify(estado))}catch{}
+  guardarPartida('casas',JSON.stringify(estado))
  }
  const propia=c=>estado.propias.includes(c.id)
  let actual=null
