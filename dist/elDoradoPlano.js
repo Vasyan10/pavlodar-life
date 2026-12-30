@@ -397,7 +397,7 @@ export const losa2=(()=>{
  return p
 })()
 
-// Local de comida cuyo mostrador está al alcance, para comprar con E.
+// Local de comida cuyo mostrador está al alcance, para comprar con F.
 const cartas={'Crepes & Waffles':'crepeDorado','Dunkin\'':'donaDorado','El Corral':'hamburguesaDorado','Frisby':'polloDorado','Kokoriko':'polloDorado','Sandwich Qbano':'sandwichDorado'}
 export function comidaCerca(u,v,y){
  for(const [u0,v0,u1,v1,n,cara,nombre,,tipo] of locales){

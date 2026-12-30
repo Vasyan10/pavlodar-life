@@ -40,7 +40,7 @@ export const niza={
   [3.55,5.18,4.15,5.8,1.75],[1.25,5.2,3.5,5.8,.92],[1.25,5.42,3.5,5.8,ALTO,1.46],[0,2.35,.43,3.65,1.05]
  ],
  entrada:{u:1.55,v:4.55,a:PI/2-.35},
- // E se ofrece al estar a menos de r del punto.
+ // F se ofrece al estar a menos de r del punto.
  usos:[
   {id:'cama',u:3.78,v:2.35,r:1.05,etiqueta:'Descansar · guardar la partida'},
   {id:'closet',u:2.32,v:1.12,r:.85,etiqueta:'Abrir el clóset'},
