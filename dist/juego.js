@@ -66,6 +66,7 @@ import {inicioHabilitado} from './inicio.js'
 import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
 import {trabajos} from './trabajos.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
+import {autoescuela} from './autoescuela.js'
 import {autoescuelaLugar} from './autoescuelaLugar.js'
 import {COMIDAS,taller} from './economia.js'
 import {arsenal,pesos} from './arsenal.js'
@@ -472,7 +473,7 @@ let joy={f:0,side:0,correr:false,freno:false,vuelo:null,leer(){},soltar(){}}
 const {sin,cos,hypot,abs,min,max}=Math
 let lastMsg=0,timeout,ultimoChoque=-1000
 function say(str){
- clearTimeout(timeout);let t=$('#toast');t.textContent=str;t.style.opacity=1;t.style.maxWidth=esPavlodar&&String(str).length>110?(innerWidth>730?'min(660px, 50vw)':'90vw'):'';timeout=setTimeout(()=>t.style.opacity=0,esPavlodar&&String(str).length>110?Math.min(10000,String(str).length*55):2310)
+ clearTimeout(timeout);let t=$('#toast');t.textContent=str;t.style.opacity=1;t.style.maxWidth=esPavlodar&&String(str).length>65?(innerWidth>730?'min(580px, 45vw)':'90vw'):'';timeout=setTimeout(()=>t.style.opacity=0,esPavlodar&&String(str).length>65?Math.min(10000,String(str).length*55):2310)
 }
 const puedeSonar=()=>sound&&!paused&&!viajando&&!document.hidden
 function sincronizarAudio(){
@@ -626,24 +627,38 @@ const ruidos=sonidos({mobile:tactil,piso,distanciaCalle:(x,z)=>calleCercana(x,z)
 // Nada suena antes del primer toque: se baja al entrar, no mientras se espera.
 let silenciado=probar
 try{silenciado||=localStorage.getItem('bogotown.sonido')==='off'}catch{}
-const jugadorSalud=salud({hud:$('#hud'),say,p,alMorir:()=>{mision.fallar(tr('Misión fallida'));camello.fallar();volver()}})
+const jugadorSalud=salud({hud:$('#hud'),say,p,alMorir:()=>{mision.fallar(tr('Misión fallida'));camello.fallar();escuela?.fallar(tr('Examen práctico fallido'));volver()}})
 const malos=enemigos({T,scene,p,altura,salud:jugadorSalud,despejado,objetivoY,
  alDisparar:(x,z,id)=>{ruidos.disparo(id,{x,z});alarma(x,z)},
  alGolpear:(e,muerto,primera)=>{if(e.policia)ley.crimen(muerto?'bajaPolicia':primera?'policia':'herida')}})
 p.movilidad.armados=malos.lista
 const ley=policia({T,scene,p,altura,say,hud:$('#hud'),salud:jugadorSalud,enemigos:malos,ruidos,
- despejado,accesible,alCapturar:()=>{mision.fallar(tr('Te capturaron'));camello.fallar();volver()},armado:()=>jugador.estado.arma>0})
+ despejado,accesible,alCapturar:()=>{mision.fallar(tr('Te capturaron'));camello.fallar();escuela?.fallar(tr('Te capturaron'));volver()},armado:()=>jugador.estado.arma>0})
 const inicioActivo=inicioHabilitado({pavlodar:esPavlodar,prueba:opciones.has('prueba'),modo:estadoCuentaInicial().modo})
 if(inicioActivo){
  const saldoInicial=arsenal.darSaldoInicial()
  if(saldoInicial.ok&&saldoInicial.cambiado)addEventListener('juego-listo',()=>say(tr('Saldo inicial: {plata}',{plata:pesos(saldoInicial.plata)})),{once:true})
 }
 const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id),inicio:inicioActivo})
-let centro=null
 const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
-const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa,buscado:()=>ley.estrellas,
- soloCentro:esPavlodar?SOLO_CENTRO:null,alTerminar:()=>centro?.liberarAuto()})
-centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parqueo,camello,ubicarAuto,puntoMini,activo:esPavlodar,soltarAuto:q=>{
+let centro=null,escuela=null
+const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa||!!escuela?.activa,buscado:()=>ley.estrellas,
+ soloCentro:esPavlodar?SOLO_CENTRO:null,tieneLicencia:()=>escuela?escuela.tieneLicencia():true,alTerminar:()=>centro?.liberarAuto()})
+escuela=autoescuela({T,scene,p,altura,say,hud:$('#hud'),gente,liberar:()=>raton?.soltar(),detenerControles:stop,parqueo,ubicarAuto,puntoMini,
+ ocupado:()=>mision.activa||camello.activo,buscado:()=>ley.estrellas,activo:esPavlodar,requerida:inicioActivo,
+ prepararLugar:(x,z)=>Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)]),
+ subirAuto:q=>{
+  Object.assign(p,{seat:q,x:q.x,z:q.z,a:q.a,pitch:0,steer:0,aim:0,v:0})
+  ubicarAuto(q,q.x,q.z,q.a);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
+ },
+ soltarAuto:(q,destino)=>{
+  if(ultimoAuto===q)ultimoAuto=null
+  if(p.seat===q){p.seat=null;piso.bajar(q)}
+  p.v=0;p.steer=0;p.aim=0;p.pitch=0
+  if(destino){p.x=destino.x;p.z=destino.z;p.a=1.5708}
+  jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
+ }})
+centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parqueo,camello,ubicarAuto,puntoMini,activo:esPavlodar,tieneLicencia:()=>escuela.tieneLicencia(),soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
  if(p.seat===q){
   p.v=0;p.steer=0;p.aim=0;p.seat=null
@@ -654,11 +669,11 @@ centro=centroTrabajo({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),parque
  }
 }})
 const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,
- ir:(x,z,a,nombre)=>paused||hogar.ocupado||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
+ ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
 const mecanica=taller({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),auto:()=>ultimoAuto,reparar:c=>desgasteAutos.reparar(c),ley,alPagar:()=>ruidos.compra()})
 let ultimoAuto=null
 // Con una misión o un turno en marcha el mapa solo muestra lo de ese encargo.
-const enEncargo=()=>mision.activa||camello.activo
+const enEncargo=()=>mision.activa||camello.activo||escuela.activa
 // Comida de los vendedores ambulantes: E junto al puesto.
 const elevador=()=>p.seat||!piso.enTerminal?null:piso.terminal.ascensor(p.x,p.z,altura(p.x,p.z)+piso.offset)
 const puestoCercano=()=>p.seat||piso.enBus?null:piso.enTerminal?piso.terminal.comida(p.x,p.z,altura(p.x,p.z)+piso.offset):ambulantes.cercano(p.x,p.z,3.2)
@@ -672,7 +687,7 @@ function comer(puesto){
 }
 const tienda=armeria({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),alComprar:()=>ruidos.compra()})
 const jugador=accion({T,scene,camera,p,contacto,altura,bloqueo:blocked,piso,say,sonido:(i,id)=>id?ruidos.disparo(id):i===-1?ruidos.vacio():ruidos.gesto(i),
- habilitado:()=>!paused&&!viajando&&!hogar.ocupado&&!clean&&!jugadorSalud.muerto&&cargaInicial.hidden&&!document.hidden,
+ habilitado:()=>!paused&&!viajando&&!hogar.ocupado&&!escuela.ocupado&&!clean&&!jugadorSalud.muerto&&cargaInicial.hidden&&!document.hidden,
  activar:soltarVista,invalidar:()=>suavizado.invalidar(),tercera:tercera&&!soloVista,estatica:soloVista,alDisparar:disparoJugador,persona:personaDe(ropero.puesta)})
 const vestuario=ropa({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),vestir:id=>jugador.vestir(id),alComprar:()=>ruidos.compra()})
 const hogar=casas({parqueo,hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),p,auto:()=>ultimoAuto,curar:n=>jugadorSalud.curar(n),alPagar:()=>ruidos.compra(),
@@ -686,7 +701,7 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
  try{
  await Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)])
  await traerAvioneta(x,z)
- if(reinicio){camello.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
+ if(reinicio){camello.fallar();escuela.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
  let encontrado=false
  const libreLlegada=(X,Z)=>{
   // Se llega a pie: el andén del tablero también sirve.
@@ -704,7 +719,7 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
   }
  }
  if(!encontrado)throw Error('No hay un paso libre')
- camello.fallar();ultimoAuto=null
+ camello.fallar();escuela.fallar();ultimoAuto=null
  ley.limpiar()
  if(p.seat?.ride){p.seat.tomado=false;p.seat.ocultaCapo=false}
  if(p.seat&&!p.seat.pool&&!traffic.includes(p.seat))p.seat.obj.visible=true
@@ -745,7 +760,7 @@ const prediosChico=[null,data[0]]
 const navegacion=mapa(p,estado=>{
  paused=estado;stop()
  sincronizarAudio()
-},(x,z,a,pitch,nombre,reinicio,tablero)=>{uso.viaje(x,z);return viajar(x,z,a,pitch,nombre,reinicio,tablero,true)},esPavlodar?PARADAS:paradasCiudad,()=>enEncargo()?[...(mision.activa?mision.puntos():[]),...camello.puntos(),...red.puntos()]:[...mision.puntos(),...tienda.puntos(),...mecanica.puntos(),...vestuario.puntos(),...hogar.puntos(),...centro.puntos(),...camello.puntos(),...red.puntos()],()=>[prediosChico,...ciudad.vecinas(p.x,p.z,600)],enEncargo)
+},(x,z,a,pitch,nombre,reinicio,tablero)=>{uso.viaje(x,z);return viajar(x,z,a,pitch,nombre,reinicio,tablero,true)},esPavlodar?PARADAS:paradasCiudad,()=>enEncargo()?[...(mision.activa?mision.puntos():[]),...camello.puntos(),...escuela.puntos(),...red.puntos()]:[...mision.puntos(),...tienda.puntos(),...mecanica.puntos(),...vestuario.puntos(),...hogar.puntos(),...centro.puntos(),...camello.puntos(),...escuela.puntos(),...red.puntos()],()=>[prediosChico,...ciudad.vecinas(p.x,p.z,600)],enEncargo)
 // De desarrollo: sólo con ?pruebas=1 salen en el menú y responden las teclas I, L y T.
 const pruebas=opciones.get('pruebas')==='1'
 const herramienta=()=>{const b=document.createElement('button');b.className='wide';if(pruebas)$('#graficos').append(b);return b}
@@ -1105,7 +1120,7 @@ function updateUI(){
 updateUI()
 function panorama(){soltarVista();say(cambiarAngular()?tr('Vista panorámica'):tr('Vista normal'))}
 addEventListener('keydown',e=>{
- if(!cargaInicial.hidden)return
+ if(!cargaInicial.hidden||escuela.ocupado)return
  if(e.code==='Escape'&&raton.escapeReciente)return
  if(e.code==='Escape'||e.code==='KeyP'){if(!e.repeat)pause();return}
  if(viajando||paused||e.metaKey||e.ctrlKey||e.altKey)return
@@ -1130,7 +1145,7 @@ addEventListener('keyup',e=>keys[e.code]=false)
 addEventListener('blur',stop)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();sincronizarAudio()})
 raton=mirada(view,{
- disponible:()=>!paused&&!viajando&&cargaInicial.hidden&&!document.hidden&&!gente.ocupado&&!hogar.ocupado,
+ disponible:()=>!paused&&!viajando&&cargaInicial.hidden&&!document.hidden&&!gente.ocupado&&!hogar.ocupado&&!escuela.ocupado,
  limpia:()=>clean,cambiar:updateUI,pausar:pause,
  mover(dx,dy,tactil){
   soltarVista()
@@ -1138,7 +1153,7 @@ raton=mirada(view,{
  }
 })
 mandoListo.then(m=>{joy=m.mando(document,{p,
- disponible:()=>cargaInicial.hidden&&!viajando,limpia:()=>clean,
+ disponible:()=>cargaInicial.hidden&&!viajando&&!escuela.ocupado,limpia:()=>clean,
  avisar:()=>{$('#sinMando').hidden=true;say(tr('Mando conectado · Los controles están en la pausa (Menu)'))},
  incompatible:()=>say(tr('Este navegador no reconoce los botones de tu mando')),
  desconectado:()=>{if(!paused){pause();$('#sinMando').hidden=false}},
@@ -1253,7 +1268,7 @@ function mini(){
  const versionRuta=navegacion.versionRuta
  const u=cos(rumboMini),v=sin(rumboMini)
  // Repintar también el primer cuadro tras salir de la sala para borrar las marcas.
- if(!p.seat&&!mision.sucio&&!camello.sucio&&!red.activo&&!conJugadores&&!ley.estrellas&&zoomMini===scale&&revisionMini===ciudad.revision&&
+ if(!p.seat&&!mision.sucio&&!camello.sucio&&!escuela.sucio&&!red.activo&&!conJugadores&&!ley.estrellas&&zoomMini===scale&&revisionMini===ciudad.revision&&
     p.x===miniX&&p.z===miniZ&&marca===ultimaMarca&&versionRuta===ultimaVersionRuta&&
     !etiquetasMini.some(q=>(q.ux*u+q.uz*v<0)!==q.inverso))return
  conJugadores=red.activo||ley.estrellas>0
@@ -1299,7 +1314,7 @@ function mini(){
  if(!encargo){navegacion.dibujarPoisMini(map,scale,rumboMini);tienda.mini(map,p,scale);mecanica.mini(map,p,scale);vestuario.mini(map,p,scale);hogar.mini(map,p,scale);centro.mini(map,p,scale)}
  if(!encargo||mision.activa)mision.mini(map,scale)
  else mision.sucio=false
- camello.mini(map,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
+ camello.mini(map,scale);escuela.mini(map,p,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
  if(marca)navegacion.indicar(map,scale)
 }
 // Nivel de los ojos a pie: sigue el piso con un retardo de 70 ms para que
@@ -1406,7 +1421,7 @@ function tick(now){
   if(gas||s||turn||fwd||right||joy.f||joy.side)soltarVista()
   if(!p.seat)p.a+=turn*dt*1.95
   let f=clamp(gas+(p.seat?0:fwd)+joy.f,-1,1),side=clamp(s+right+joy.side+(p.seat?turn:0),-1,1)
-  if(hogar.ocupado)f=side=0
+  if(hogar.ocupado||escuela.ocupado)f=side=0
   let it=Math.ceil(dt/.016)
   p.seat?.leer?.(keys,joy.vuelo)
   const freno=keys.Space||joy.freno
@@ -1428,7 +1443,7 @@ function tick(now){
    // Chispas contra un carro, polvo contra un muro: se ve dónde fue.
    const g=p.puntoGolpe
    if(g)restos.soltar(g,altura(g.x,g.z)+(p.seat?.nivel||0)+.55,p.impacto)
-   jugadorSalud.choque(p.impacto);mision.choque(p.impacto);camello.choque(p.impacto)
+   jugadorSalud.choque(p.impacto);mision.choque(p.impacto);camello.choque(p.impacto);escuela.choque(p.impacto,now)
   }
   if(p.golpeUrbano){
    const golpe=p.golpeUrbano
@@ -1496,7 +1511,7 @@ function tick(now){
    scene.userData.vidaZonaG?.(dt)
    gente.actualizar(dt,now)
   }
-  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
+  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);escuela.actualizar(dt,now);jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
   fachadas.actualizar({x:p.x,z:p.z,vx:p.v*sin(p.a),vz:-p.v*cos(p.a),dx:sin(p.a+p.aim),dz:-cos(p.a+p.aim)})
   if(now-uiTime>90){
    const volando=p.seat?.avion
