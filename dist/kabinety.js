@@ -140,11 +140,11 @@ function planoOficina(cfg){
   c(.01,0,dv0,.05,2.08,dv1,C.puerta,mad,'a')
   c(.05,.96,dv0+.08,.11,1.02,dv0+.2,0xc9a85a,met,'')
   // Табличка ВЫХОД и коврик
-  r('rotulo','u',.04,dv0+.1,2.2,dv1-.1,2.44,1,0xffffff,{...lum,uv:R.recorte(0,280,256,96)})
-  r('rotulo','y',.005,.18,dv0-.05,1.05,dv1+.05,1,0xffffff,{acabado:A.tela,uv:R.recorte(280,280,320,110)})
+  o.lamina('u',.04,dv0+.1,2.2,dv1-.1,2.44,1,R.recorte(0,280,256,96),{...lum})
+  o.lamina('y',.005,.18,dv0-.05,1.05,dv1+.05,1,R.recorte(280,280,320,110),{acabado:A.tela})
   // Большая вывеска кабинета на северной стене
   c(1.85,1.45,.01,4.65,2.35,.05,0x252d36,met,'a')
-  r('rotulo','v',.055,1.9,1.5,4.6,2.3,1,0xffffff,{...lum,uv:R.recorte(0,0,768,256)})
+  o.lamina('v',.055,1.9,1.5,4.6,2.3,1,R.recorte(0,0,768,256),{...lum})
   yield
   // Рабочий стол диспетчера (переиспользованная конструкция mesa/silla)
   c(desk.u0,.72,desk.v0,desk.u1,.76,desk.v1,C.madera,mad,'')
@@ -155,7 +155,7 @@ function planoOficina(cfg){
   c(2.75,.86,1.45,3.38,1.24,1.49,C.negro,met,'a')
   c(3.02,.76,1.45,3.11,.86,1.49,C.negro,met,'a')
   c(2.92,.76,1.4,3.21,.78,1.54,C.negro,met,'a')
-  r('rotulo','v',1.495,2.78,.89,3.35,1.21,1,0xffffff,{...lum,uv:R.recorte(0,400,320,180)})
+  o.lamina('v',1.495,2.78,.89,3.35,1.21,1,R.recorte(0,400,320,180),{...lum})
   c(2.25,.76,1.55,2.58,.78,1.88,C.papel,lam,'a')
   o.cilindro(3.52,1.82,.042,.76,.86,0xf2efe8,lam,10,.045)
   o.cilindro(3.68,1.48,.08,.76,.8,C.metal,met,10,.07)

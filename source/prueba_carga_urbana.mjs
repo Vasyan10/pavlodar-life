@@ -285,7 +285,7 @@ const dentro=h=>h>=64556*.85&&h<=64556*1.15
 import {NIVEL_CAMION,puntosParaNivel} from '../dist/cargaUrbana.js'
 {
  const [base,mejor,semi]=NIVEL_CAMION
- assert.deepEqual(NIVEL_CAMION.map(n=>[n.desde,n.multiplicador]),[[0,1],[10,1.15],[20,1.3]])
+ assert.deepEqual(NIVEL_CAMION.map(n=>[n.desde,n.multiplicador]),[[0,1],[10,1.1],[20,1.2]])
  assert.ok(64556*semi.multiplicador<84204)
  const inicial=elegirPedidoGruz(PUNTOS_GRUZ,PLATAFORMA_GRUZ.x,PLATAFORMA_GRUZ.z,[],base)
  for(const n of [mejor,semi]){
