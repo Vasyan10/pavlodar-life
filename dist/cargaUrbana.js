@@ -8,6 +8,7 @@ import {registrarLugar} from './lugaresJuego.js'
 import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {doble,glifo} from './leyendas.js'
+import {umbralTrabajoAbierto} from './umbralesTrabajo.js'
 
 export const PLATAFORMA_GRUZ={
  id:'gruzPloshadka',
@@ -193,7 +194,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  let pruebaSalto=false
 
  const pedidosTaxi=()=>camello?.totales?.taxi|0
- const puertaAbierta=()=>prueba&&pruebaSalto || pedidosTaxi()>=PEDIDOS_TAXI_GRUZ
+ const puertaAbierta=()=>prueba&&pruebaSalto || umbralTrabajoAbierto(pedidosTaxi(),PEDIDOS_TAXI_GRUZ,!!tieneLicencia())
 
  function ponerMarca(q){
   marca.visible=!!q
