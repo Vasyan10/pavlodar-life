@@ -740,7 +740,7 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
  ley.limpiar()
  if(p.seat?.ride){p.seat.tomado=false;p.seat.ocultaCapo=false}
  if(p.seat&&!p.seat.pool&&!traffic.includes(p.seat))p.seat.obj.visible=true
- limpiarTransito();patios.limpiar();parqueo.limpiar()
+ garajeJuego.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar()
  suavizado.invalidar()
  Object.assign(p,{x,z,a,pitch,seat:null,aim:0,steer:0,v:0,bob:0,height:1.955})
  piso.instalar(false,tablero);jugador.reiniciar()
@@ -769,7 +769,7 @@ async function aCabecera(){
  try{
   const [x,z]=avioneta.puesto
   await Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)])
-  limpiarTransito();parqueo.limpiar()
+  garajeJuego.limpiar();limpiarTransito();parqueo.limpiar()
  }catch(e){console.warn(e)}
  finally{avioneta.reponer();avioneta.c.subir();hood=false;uiTime=-1e4;updateUI();viajando=false;$('#loading').hidden=true;stop();sincronizarAudio()}
 }
