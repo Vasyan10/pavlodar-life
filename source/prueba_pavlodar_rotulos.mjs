@@ -444,6 +444,43 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  assert.equal(e.ctx.FACHADA[2010406190],'kvazar')
  assert.ok(e.ctx.centroPropio(2010406190))
  const ring=tile('161_158')[1].find(p=>p[0]===2010406190)[3]
+ const severA=ring.reduce((m,v)=>v[1]<m[1]?v:m,ring[0])
+ const severB=ring.filter(v=>Math.abs(v[0]-41225.71)<.1&&Math.abs(v[1]-40366.34)<.1)[0]
+ assert.ok(severB,'западный конец северной стены')
+ const dl=Math.hypot(severB[0]-severA[0],severB[1]-severA[1])
+ const us=[(severB[0]-severA[0])/dl,(severB[1]-severA[1])/dl]
+ const вдоль=v=>(v[0]-severA[0])*us[0]+(v[2]-severA[1])*us[1]
+ const центр=c=>c.p.reduce((m,v)=>m+вдоль(v),0)/c.p.length
+ const проверитьКрыло=(caras,где)=>{
+  const окна=caras.filter(c=>c.c===0xd9d2c4&&c.p.every(v=>v[1]>5&&v[1]<11.2))
+  assert.equal(окна.length,6,'шесть окон центральной башенки '+где)
+  const bs=окна.flatMap(c=>c.p.map(вдоль))
+  assert.ok(Math.abs((Math.min(...bs)+Math.max(...bs))/2-dl/2)<1.5,'башенка по центру '+где)
+  const стена=caras.filter(c=>c.c===0xc9b28f&&Math.abs(Math.min(...c.p.map(v=>v[1]))-4.25)<.01&&c.p.every(v=>вдоль(v)>dl/2-5&&вдоль(v)<dl/2+5))
+  const ws=стена.flatMap(c=>c.p.map(вдоль))
+  assert.ok(ws.length&&Math.abs(Math.max(...ws)-Math.min(...ws)-8)<.05,'ширина башенки 8 м '+где)
+  const козырьки=caras.filter(c=>c.c===0xd2a24c)
+  assert.ok(козырьки.some(c=>центр(c)<dl/2-8)&&козырьки.some(c=>центр(c)>dl/2+8),'два полосатых козырька '+где)
+  assert.ok(caras.some(c=>c.c===0x1d2223&&центр(c)<dl*.25),'арки слева '+где)
+  assert.ok(caras.some(c=>c.c===0x1d2223&&центр(c)>dl*.76&&c.p.some(v=>v[1]>4.9)),'арки правого крыла '+где)
+  assert.ok(Math.max(...ws)>dl/2,'центр башенки '+где)
+  const верх=caras.filter(c=>c.c===0xd2bd9c)
+  const высокий=верх.flatMap(c=>c.p).sort((u,v)=>v[1]-u[1])[0]
+  assert.ok(высокий&&Math.abs(вдоль(высокий)-dl/2)<.6,'вершина парапета над башенкой '+где)
+  const вывески=caras.filter(c=>c.m==='centrosLetreros')
+  assert.equal(вывески.length,1,'одна вывеска '+где)
+  for(const v of вывески[0].p){
+   assert.ok(вдоль(v)>dl/2+4.2&&вдоль(v)<dl*.765,'вывеска целиком на стекле '+где)
+   assert.ok(v[1]>4.65&&v[1]<11.4,'вывеска ниже парапета '+где)
+  }
+  // Сравнить верх вывески с высотой парапета в ближайших точках.
+  const правый=Math.max(...вывески[0].p.map(вдоль))
+  const верхВывески=Math.max(...вывески[0].p.map(v=>v[1]))
+  for(const c of верх)for(const v of c.p){
+   if(вдоль(v)>=dl/2+4&&вдоль(v)<=правый&&Math.abs(вдоль(v)-правый)<3)
+    assert.ok(верхВывески<12.4+1.7,'вывеска под волной '+где)
+  }
+ }
  let previas=Infinity
  const resumen=[]
  for(const nivel of [2,1,0]){
@@ -458,6 +495,7 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   const alturas=caras.flatMap(c=>c.p.map(p=>p[1]))
   assert.ok(Math.max(...alturas)>13.8&&Math.max(...alturas)<=14.11,'волнистый парапет выше крыши')
   assert.ok(caras.some(c=>c.c===0x1d2223&&c.p.some(p=>p[1]>4.9)),'высокие арки')
+  проверитьКрыло(caras,'уровень '+nivel)
   resumen.push(nivel+': '+caras.length)
  }
  for(const nivel of [1,0]){
@@ -467,6 +505,7 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   const vidrio=caras.filter(c=>c.c===0x6f8286)
   assert.ok(vidrio.some(c=>Math.min(...c.p.map(p=>p[1]))<4.5)&&vidrio.length>=8,'основная стеклянная полоса вдали')
   assert.ok(Math.max(...caras.flatMap(c=>c.p.map(p=>p[1])))>13.8,'волнистый парапет вдали')
+  проверитьКрыло(caras,'дальний вид '+nivel)
   resumen.push('lejos '+nivel+': '+caras.length)
  }
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2010406190,ring,2),false)

@@ -998,7 +998,8 @@ function fachadaArtur(b,F,H,nivel,daleko){
 // ---------- ТЦ «Квазар», улица Естая, 81 (2010406190, OSM relation 10406190) ----------
 // Северная стена смотрит на улицу Естая. s идёт с востока на запад, то есть
 // слева направо для зрителя с улицы: слева арки и панель между ними, затем полосатый
-// козырёк, белый навес, бежевая башенка с окнами и справа вывеска «Квазар».
+// козырёк, белый навес, центральная бежевая башенка с окнами, вывеска «Квазар»,
+// правый полосатый козырёк и правое крыло с арками.
 const ALTO_KVAZAR=12.4,VOLNA_KVAZAR=1.7
 const KV_BEZH=0xc9b28f,KV_BEZH_T=0xb59c7a,KV_STEKLO=0x6f8286,KV_NIZ=0x4b595c,KV_ARKA=0x1d2223
 const KV_RAMA=0xd9d2c4,KV_BELY=0xe9e7df,KV_POLOSA=0xd2a24c,KV_TEMNY=0x3b332b,KV_DVER=0x6f8f9c,KV_JELS=0x2b2d2e
@@ -1027,18 +1028,23 @@ function fachadaKvazar(b,F,H,nivel,daleko){
  const f=sever[0],q=pincel(b,f),L=f.L,P=f.p
  // Доли длины северной стены по кадрам 2021 года.
  const X=t=>t*L
- const arki=[0,X(.25)],polosa=[X(.25),X(.43)],bely=[X(.43),X(.66)],bashnya=[X(.66),X(.80)],znak=[X(.80),X(.985)]
+ // Башенка шириной 8 м по центру северной стены (по спутниковому снимку).
+ const centro=L/2,bashnya=[centro-4,centro+4]
+ const arki=[0,X(.24)],polosa=[X(.24),X(.355)],bely=[X(.355),bashnya[1]+5.2]
+ const pravoe=[X(.765),L],znak=[bashnya[1]+.2,pravoe[0]],polosa2=[bashnya[1]+6.2,pravoe[0]-.3]
  const verh0=4.35
- // Плавная волна парапета: подъём над башенкой и вывеской.
+ // Плавная волна парапета: вершина над центральной башенкой, спуск над вывеской.
  const coseno=t=>(1-Math.cos(Math.PI*Math.max(0,Math.min(1,t))))/2
  const top=s=>{
-  const t=s/L
-  const v=t<=.73?coseno((t-.23)/.50):1-.78*coseno((t-.73)/.27)
+  let v
+  if(s<=centro)v=coseno((s-X(.20))/(centro-X(.20)))
+  else if(s<=pravoe[0])v=1-.72*coseno((s-centro)/(pravoe[0]-centro))
+  else v=.28-.06*coseno((s-pravoe[0])/(L-pravoe[0]))
   return H+VOLNA_KVAZAR*v
  }
  const pasos=detalle?24:12
- const nodos=new Set([0,L,X(.01),X(.23),X(.99),...arki,...polosa,...bely,...bashnya,...znak,bashnya[0]-.2,bashnya[1]+.2])
- for(let k=0;k<=pasos;k++)nodos.add(X(.23+.77*k/pasos))
+ const nodos=new Set([0,L,X(.01),X(.20),X(.99),centro,...arki,...polosa,...bely,...bashnya,...znak,...polosa2,...pravoe,bashnya[0]-.2,bashnya[1]+.2])
+ for(let k=0;k<=pasos;k++)nodos.add(X(.20+.80*k/pasos))
  const cortes=[...nodos].sort((a,e)=>a-e)
  const polos=(a,e)=>cortes.filter(s=>s>a+.001&&s<e-.001)
  const tira=(a,e,y0,y1,d,c)=>{
@@ -1067,7 +1073,7 @@ function fachadaKvazar(b,F,H,nivel,daleko){
   }
  }
  steklo(polosa[0],bashnya[0]-.2)
- steklo(bashnya[1]+.2,X(.99))
+ steklo(bashnya[1]+.2,pravoe[0])
 
  // Левая часть: бежевая облицовка и небольшие окна над арками.
  tira(0,polosa[0],0,nizParapeta,.10,KV_BEZH)
@@ -1095,6 +1101,27 @@ function fachadaKvazar(b,F,H,nivel,daleko){
  for(const [a,e] of [[A(.005),A(.04)],[A(.29),A(.405)],[A(.575),A(.69)],[A(.94),A(.995)]]){
   if(daleko)q.lamina(a,e,0,5.25,.16,KV_BEZH_T,'solid')
   else q.pieza(a,e,0,5.25,.10,.38,KV_BEZH,'solid')
+ }
+
+ // Правое крыло: три арки под коричневым поясом и вертикальные тёмные переплёты.
+ {
+  const a=pravoe[0],e=X(.99), konec=e-2.2
+  const n=3,w=(konec-a)/n
+  steklo(a,konec)
+  tira(konec,L,0,nizParapeta,.10,KV_BEZH)
+  tira(a,konec,0,5.35,.13,0xb8956c)
+  for(let i=0;i<n;i++){
+   const c=a+w*(i+.5),rw=w*.68
+   arka(c-rw/2,c+rw/2)
+  }
+  for(let i=0;i<=n;i++){
+   const c=a+w*i
+   const c0=Math.max(a,c-.32),c1=Math.min(konec,c+.32)
+   if(daleko)q.lamina(c0,c1,0,5.35,.20,KV_BEZH_T,'solid')
+   else q.pieza(c0,c1,0,5.35,.13,.36,KV_BEZH_T,'solid')
+   const d=Math.min(konec-.15,Math.max(a+.15,c))
+   q.lamina(d-.11,d+.11,5.35,nizParapeta(d),.17,KV_TEMNY,'solid')
+  }
  }
 
  // Башенка: бежевая, два ряда по три узких окна.
@@ -1125,7 +1152,7 @@ function fachadaKvazar(b,F,H,nivel,daleko){
  const sv=Math.max(0,Math.min(L,f.s(KV_VHOD[0],KV_VHOD[1])))
  const d0=sv-1.7,d1=sv+1.7
  // Нижний ярус: витрины, разделённые входом.
- for(const [a,e] of [[polosa[0],d0-.18],[d1+.18,X(.99)]]){
+ for(const [a,e] of [[polosa[0],d0-.18],[d1+.18,pravoe[0]]]){
   q.lamina(a,e,.55,4.05,.08,KV_NIZ,'solid')
   if(detalle){
    const n=Math.max(1,Math.round((e-a)/3.0))
@@ -1136,9 +1163,8 @@ function fachadaKvazar(b,F,H,nivel,daleko){
  q.lamina(d0,d1,.05,3.35,.22,KV_DVER,'solid')
  q.lamina(sv-.06,sv+.06,.05,3.35,.27,KV_RAMA,'solid')
 
- // Полосатый козырёк над витриной: толстый цельный объём с полосами.
- {
-  const [a,e]=polosa,dep=3.0,y0=3.55,y1=5.15
+ // Два полосатых козырька: слева от центра и справа под вывеской.
+ const polosaty=([a,e],dep,y0,y1)=>{
   q.pieza(a,e,y0,y1,.05,dep,KV_POLOSA,'solid',true)
   const n=Math.max(2,Math.round((e-a)/1.9))
   for(let k=0;k<n;k+=2){
@@ -1148,6 +1174,8 @@ function fachadaKvazar(b,F,H,nivel,daleko){
   }
   if(!daleko)for(const s of [a+.3,e-.3])q.pieza(s-.19,s+.19,.0,y0+.05,dep-.48,dep-.10,0x6b4933,'solid')
  }
+ polosaty(polosa,3.0,3.55,5.15)
+ polosaty(polosa2,2.2,3.45,4.65)
  // Белый навес над входом.
  {
   const [a,e]=bely,dep=2.6
@@ -1155,15 +1183,12 @@ function fachadaKvazar(b,F,H,nivel,daleko){
   q.lamina(a,e,3.25,3.45,dep-.06,0xd5d3cb,'solid')
   if(detalle)for(const s of [a+.4,d0-.8,d1+.8,e-.4])q.pieza(s-.08,s+.08,.0,3.5,dep-.4,dep-.24,0x8d8a82,'solid')
  }
- // Небольшой козырёк справа от вывески.
- q.pieza(znak[1]-5.3,znak[1]-.3,3.6,4.55,.05,1.8,0x7a5236,'solid',true)
-
- // Вывеска «Квазар» со звёздами, на стекле справа.
+ // Вывеска «Квазар» со звёздами: на стекле сразу справа от башенки.
  {
   const [a,e]=znak
-  const w=e-a-1.0,h=w*ATLAS.kvazar[3]/ATLAS.kvazar[2]
-  const c=(a+e)/2
-  q.letrero(c-w/2,c+w/2,5.25,5.25+h,.23,ATLAS.kvazar)
+  const w=Math.min(16.5,e-a-2),h=w*ATLAS.kvazar[3]/ATLAS.kvazar[2]
+  const c=a+.8+w/2
+  q.letrero(c-w/2,c+w/2,5.35,5.35+h,.23,ATLAS.kvazar)
  }
 }
 
