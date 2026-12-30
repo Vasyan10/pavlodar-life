@@ -110,6 +110,8 @@ function construir(datos){
   for(let i=1;i<r.length;i++){
    const a=nodo(r[i-1]),b=nodo(r[i]),l=hypot(b.x-a.x,b.z-a.z)
    if(l<.05)continue
+   // Las celdas de Pavlodar se solapan: el mismo tramo llega dos veces y cuenta una.
+   if(a.salidas.some(t=>t.b===b&&t.nombre===nombre&&t.ancho===cm/100&&t.nivelRuta===nivelRuta&&t.subterraneo===subterraneo))continue
    // Una calle transversal puede cruzar la troncal. Solo se excluyen
    // los tramos que permanecen dentro del carril reservado.
    const dx=b.x-a.x,dz=b.z-a.z

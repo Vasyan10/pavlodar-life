@@ -211,6 +211,62 @@ def orientado(parte,origen):
         voto+=1 if delta>0 else -1 if delta<0 else 0
     return voto>=0
 
+def cortar_via(puntos,cajas):
+    """Reparte un trazado entre celdas que se solapan sin romper la red.
+
+    Todos los cortes se insertan como vértices del trazado completo, una sola vez y ya
+    redondeados: las celdas vecinas comparten así los mismos nodos en la zona de solape.
+    puntos: vértices en metros. cajas: [(clave,x0,z0,x1,z1)]. Devuelve [(clave,camino)].
+    """
+    def tramo_en_caja(a,b,caja):
+        t0,t1=0.,1.
+        for p,q,lo,hi in ((a[0],b[0],caja[1],caja[3]),(a[1],b[1],caja[2],caja[4])):
+            d=q-p
+            if abs(d)<1e-12:
+                if p<lo or p>hi:return None
+                continue
+            u,v=(lo-p)/d,(hi-p)/d
+            if u>v:u,v=v,u
+            t0=max(t0,u);t1=min(t1,v)
+        return (t0,t1) if t1-t0>1e-12 else None
+    nudos=[];intervalos={c[0]:[] for c in cajas}
+    for i,(a,b) in enumerate(zip(puntos,puntos[1:])):
+        l=math.dist(a,b)
+        if l<1e-9:continue
+        # Un corte pegado a un vértice usa ese vértice: transito.js une nodos cada 0,1 m.
+        margen=.3/l
+        def ajustar(t):return 0. if t<margen and t<=.5 else 1. if t>1-margen else t
+        cortes={0.,1.}
+        for caja in cajas:
+            r=tramo_en_caja(a,b,caja)
+            if not r:continue
+            r=(ajustar(r[0]),ajustar(r[1]))
+            if r[1]>r[0]:cortes.update(r);intervalos[caja[0]].append((i,)+r)
+        cortes=sorted(cortes);unidos=[cortes[0]]
+        for t in cortes[1:-1]:
+            if (t-unidos[-1])*l>=.3:unidos.append(t)
+        unidos.append(1.)
+        for t,u in zip(unidos,unidos[1:]):nudos.append((i,t,u))
+    def punto(i,t):
+        a,b=puntos[i],puntos[i+1]
+        return [round(a[0]+(b[0]-a[0])*t,2),round(a[1]+(b[1]-a[1])*t,2)] if 0<t<1 else [round(v,2) for v in (b if t else a)]
+    salida=[]
+    for clave,partes_ in intervalos.items():
+        dentro=defaultdict(list)
+        for i,t,u in partes_:dentro[i].append((t,u))
+        camino=[]
+        def cerrar():
+            if len(camino)>1 and sum(math.dist(p,q) for p,q in zip(camino,camino[1:]))>=.15:salida.append((clave,list(camino)))
+            camino.clear()
+        for i,t,u in nudos:
+            m=(t+u)/2
+            if any(p<=m<=q for p,q in dentro[i]):
+                if not camino:camino.append(punto(i,t))
+                camino.append(punto(i,u))
+            else:cerrar()
+        cerrar()
+    return salida
+
 def nombre_kazajo(t):
     if t.get('name:kk'):return t['name:kk'].strip()
     # El nombre principal de OSM también documenta el kazajo si la misma vía tiene name:ru distinto.
@@ -447,13 +503,10 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 entrada=[tipo,nombre_via,[[round(x,2),round(z,2)] for x,z in tramo.coords]]
                 if unica:entrada.append(1)
                 vias_atlas.append(entrada)
-                for i,j,caja in casillas(tramo,mitad+3):
-                    for pieza in partes(tramo.intersection(caja.buffer(mitad+3,join_style=2)),'LineString'):
-                        if pieza.length<.15:continue
-                        if unica and not orientado(pieza,tramo):
-                            pieza=LineString(list(pieza.coords)[::-1])
-                        camino=[[round(x,2),round(z,2)] for x,z in pieza.coords]
-                        celdas[f'{i}_{j}'][0].append([round(mitad*100),tipo,nombre_via,camino,int(unica),None,0,carriles])
+                margen=mitad+3
+                cajas=[(f'{i}_{j}',i*256-128-margen,j*256-243-margen,i*256+128+margen,j*256+13+margen) for i,j,_ in casillas(tramo,margen)]
+                for clave,camino in cortar_via(list(tramo.coords),cajas):
+                    celdas[clave][0].append([round(mitad*100),tipo,nombre_via,camino,int(unica),None,0,carriles])
         elif via in ('footway','pedestrian','path','cycleway'):
             zona(LineString(puntos).buffer(1.2,cap_style=2),5)
         if len(puntos)>=4 and puntos[0]==puntos[-1] and 'building' not in t:
