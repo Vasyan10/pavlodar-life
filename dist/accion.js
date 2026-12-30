@@ -240,7 +240,7 @@ export function accion({T,scene,camera,p,altura,bloqueo,piso,say,contacto,invali
   estado.pitch=camera.rotation.x
   acierto=max(0,acierto-dt)
   // En bicicleta o moto va la misma persona; el piloto simple queda sólo mientras ella carga.
-  const montura=p.seat?.ride&&!estatica?p.seat:null
+  const montura=p.seat?.ride&&!p.seat.pasajeroOnline&&!estatica?p.seat:null
   if(montado&&montado!==montura)sentar(montado,false)
   montado=montura
   if(montura&&avatar?.montar(dt,montura,p.v))sentar(montura,true)
