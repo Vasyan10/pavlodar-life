@@ -103,6 +103,9 @@ u=u1;w=w1
  // Почти остановившись, машина больше не скользит боком.
  const resto=hypot(u,w)
  if(resto<1.2&&!f)w*=max(0,(resto-.2))
+ // Предел скорости относится ко всей скорости, включая боковую.
+ const completa=hypot(u,w)
+ if(u>0&&completa>limite){u*=limite/completa;w*=limite/completa}
  p.v=u;p.vl=w
  const am=a0+giro*.5
  return {giro,dx:(u*sin(am)+w*cos(am))*dt,dz:(-u*cos(am)+w*sin(am))*dt}

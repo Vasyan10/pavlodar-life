@@ -141,4 +141,131 @@ assert.deepEqual(p,{vl:0,rueda:0,suelta:0,zanoso:0})
 assert.match(leer('dist/juego.js'),/tr\(esPavlodar\?'Freno de mano':'Frenar'\)/,'подсказка пробела не обновлена')
 for(const [f,t] of [['dist/ruso.js','Ручной тормоз'],['dist/kazajo.js','Қол тежегіші'],['dist/ingles.js','Handbrake']])assert.ok(leer(f).includes('"Freno de mano":')&&leer(f).includes(t),f+': нет перевода ручника')
 assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручника для сенсорного экрана')
+
+// 8. Grandeur: настоящий step из dist/control.js, с подшагами столкновений.
+{
+ const vm=(await import('node:vm')).default
+ const manejo=await import('../dist/manejo.js')
+ const {AUTO_DUENO}=await import('../dist/garajeConfig.js')
+ const inicio=control.indexOf('function dinamica(')
+ const fin=control.lastIndexOf(' return hit\n}')
+ assert.ok(inicio>=0&&fin>inicio,'не найден код управления')
+ const codigo=control.slice(inicio,fin)+' return hit\n}\nglobalThis.ejecutar=step\nglobalThis.jugador=actor\n'
+
+ function crear(v0=AUTO_DUENO.rendimiento[0],extra={}){
+  const llamadas=[]
+  const estado={modo:'libre'}
+  const ctx=vm.createContext({
+   ...manejo,Math,esPavlodar:true,inercia(){},poseRide(){},
+   ubicarAuto(c,x,z,a){c.x=x;c.z=z;c.a=a;c.obj.rotation.x=0;c.obj.rotation.z=0},
+   conducir(p,x,z,a,piso,h){
+    p.desvio=null
+    llamadas.push({desdeX:p.x,desdeZ:p.z,x,z,a,d:hypot(x-p.x,z-p.z),v:p.v,vl:p.vl||0})
+    if(estado.modo==='choque')return 1
+    if(estado.modo==='empuje')p.v*=.8
+    if(estado.modo==='roce'){p.desvio={x,z,a};p.v*=.9}
+    return 0
+   }
+  })
+  vm.runInContext('const {cos,sin,abs,hypot,min,max}=Math,clip=(x,a,b)=>min(b,max(a,x));const actor={x:0,z:0,a:0,v:0,steer:0,seat:null};'+codigo.replace('export function step','function step'),ctx)
+  const p=ctx.jugador
+  const c={rendimiento:[...AUTO_DUENO.rendimiento],salud:100,obj:{scale:{x:1,y:1,z:1},rotation:{x:0,z:0}},...extra}
+  Object.assign(p,{x:0,z:0,a:0,v:v0,steer:0,seat:c,vehiculoPrevio:c,balance:0,empuje:0,arrastre:0,vl:0})
+  return {p,c,llamadas,estado,step:ctx.ejecutar}
+ }
+
+ for(const h of [1/120,1/60,1/30]){
+  const resultados=[]
+  for(const gas of [0,1]){
+   const t=crear()
+   const inicioV=AUTO_DUENO.rendimiento[0]
+   let normal=0,pico=0,maxSub=0,subpasos=0
+   const run=(T,f,s,freno,cb)=>{
+    const n=Math.round(T/h)
+    for(let i=0;i<n;i++){
+     const antes={x:t.p.x,z:t.p.z,sp:hypot(t.p.v,t.p.vl||0)}
+     t.llamadas.length=0
+     t.step(h,f,s,freno,false,{})
+     for(const k of ['x','z','a','v','vl','steer'])assert.ok(Number.isFinite(t.p[k]??0),'Grandeur: не число в '+k)
+     const sp=hypot(t.p.v,t.p.vl||0)
+     assert.ok(sp<=AUTO_DUENO.rendimiento[0]+.1,'Grandeur превысила максимальную скорость: '+sp)
+     for(const l of t.llamadas)maxSub=max(maxSub,l.d)
+     if(t.llamadas.length>1)subpasos++
+     // Фактическое перемещение идёт туда же, куда указывает полная скорость.
+     const dx=t.p.x-antes.x,dz=t.p.z-antes.z,d=hypot(dx,dz)
+     if(d>1e-6&&sp>1){
+      const rumbo=Math.atan2(dx,-dz)
+      const esperado=t.p.a+Math.atan2(t.p.vl||0,abs(t.p.v))
+      const dif=Math.atan2(sin(rumbo-esperado),cos(rumbo-esperado))
+      // За один шаг с подшагами направление немного расходится; проверяем грубо ниже точным смещением.
+      assert.ok(abs(dif)<.08,'Grandeur: перемещение не совпадает со скоростью, разница '+(dif*GRAD).toFixed(1)+'°')
+      assert.ok(d<=(sp*h)+.05,'Grandeur: перемещение больше скорости')
+     }
+     cb?.(antes,sp)
+    }
+   }
+   run(1,1,.5,false,()=>{normal=max(normal,abs(anguloZanosa(t.p))*GRAD)})
+   assert.ok(normal<7,'Grandeur: обычный поворот на 350 км/ч нестабилен: '+normal.toFixed(1))
+   // Снова задаём максимальную скорость для заноса.
+   Object.assign(t.p,{v:inicioV,vl:0})
+   run(1.5,gas,1,true,(antes,sp)=>{
+    pico=max(pico,abs(anguloZanosa(t.p))*GRAD)
+    const perdida=(antes.sp-sp)/h
+    if(!gas)assert.ok(perdida>=3-1e-6&&perdida<=5+1e-6,'Grandeur: потеря скорости в заносе '+perdida.toFixed(2))
+   })
+   const tras=hypot(t.p.v,t.p.vl||0)
+   assert.ok(pico>12&&pico<40,'Grandeur: угол заноса '+pico.toFixed(1)+'°')
+   if(h>=1/60)assert.ok(subpasos>0,'Grandeur не использовала подшаги')
+   assert.ok(maxSub<=1.25,'Grandeur: слишком длинный подшаг '+maxSub.toFixed(2))
+   run(1.5,1,0,false)
+   const finAng=abs(anguloZanosa(t.p))*GRAD
+   assert.ok(finAng<3,'Grandeur не выровнялась: '+finAng.toFixed(1)+'°')
+   resultados.push({tras,pico,finAng,fin:hypot(t.p.v,t.p.vl||0),normal})
+  }
+  assert.ok(resultados[1].tras>resultados[0].tras+2,'Grandeur: газ не поддерживает занос')
+  const t=crear()
+  run()
+  function run(){
+   for(let i=0;i<Math.round(2/h);i++)t.step(h,0,0,true,false,{})
+   assert.ok(abs(t.p.a)<1e-9&&abs(t.p.vl||0)<1e-9,'Grandeur: ручник без руля уводит в сторону')
+   const espera=t.p.v
+   let base=AUTO_DUENO.rendimiento[0]
+   for(let i=0;i<Math.round(2/h);i++)base=max(0,base-(14+.95+AUTO_DUENO.rendimiento[3]*base*base)*h)
+   assert.ok(abs(espera-base)<.01,'Grandeur: ручник без руля тормозит иначе: '+espera+' вместо '+base)
+  }
+  const [a,b]=resultados
+  итог.push('Grandeur '+Math.round(1/h)+' Гц: обычный поворот до '+a.normal.toFixed(1)+'°, занос до '+a.pico.toFixed(1)+'°, 97.2 → '+a.tras.toFixed(1)+' м/с за 1.5 с (с газом '+b.tras.toFixed(1)+'), после отпускания '+a.finAng.toFixed(1)+'°')
+ }
+
+ // Одиночный шаг с подшагами: все части идут по направлению с боковой скоростью.
+ {
+  const t=crear(97.23)
+  Object.assign(t.p,{a:0,v:80,vl:-45,steer:1,rueda:1,zanoso:1})
+  t.step(1/30,0,1,true,false,{})
+  const p=t.p,d=hypot(p.x,p.z)
+  assert.ok(t.llamadas.length>1)
+  const esperado=hypot(p.v,p.vl)/30
+  assert.ok(abs(d-esperado)<.03,'боковое движение потеряно в подшагах: '+d.toFixed(3)+' вместо пути '+esperado.toFixed(3))
+  assert.ok(p.x<-.3,'боковое смещение Grandeur потеряно: x='+p.x.toFixed(3))
+
+  const e=crear(97.23)
+  Object.assign(e.p,{a:0,v:80,vl:-45,steer:1,rueda:1,zanoso:1})
+  e.estado.modo='empuje'
+  e.step(1/30,0,1,true,false,{})
+  assert.ok(abs(e.p.vl)<45*.8+.01,'толчок не уменьшил боковую скорость')
+
+  const r=crear(97.23)
+  Object.assign(r.p,{a:0,v:80,vl:-45,steer:1,rueda:1,zanoso:1})
+  r.estado.modo='roce'
+  r.step(1/30,0,1,true,false,{})
+  assert.equal(r.p.vl,0,'после касания стены осталась боковая скорость')
+
+  const c=crear(97.23)
+  Object.assign(c.p,{a:0,v:80,vl:-45,steer:1,rueda:1,zanoso:1})
+  c.estado.modo='choque'
+  assert.equal(c.step(1/30,0,1,true,false,{}),1)
+  assert.equal(c.p.v,0);assert.equal(c.p.vl,0)
+  assert.equal(c.p.x,0);assert.equal(c.p.z,0)
+ }
+}
 console.log('Управление машинами: '+итог.join('; '))
