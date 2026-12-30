@@ -816,6 +816,294 @@ def stroit_centralnyy_skver(proj: dict, map_source: Path) -> dict[str, dict]:
     return celdas
 
 
+def stroit_park_pobedy(proj: dict, map_source: Path) -> dict[str, dict]:
+    """Парк Победы (OSM way 57944027): Обелиск Славы, Вечный огонь и аллеи.
+    Пешеходные дорожки уже рисует игра. Размеры памятника и расстановка деревьев приблизительные.
+    """
+    def to_xz(c):
+        return (proj["offset_x"] + (c[0] - proj["origin_lon"]) * proj["meters_per_degree_lon"],
+                proj["offset_z"] - (c[1] - proj["origin_lat"]) * proj["meters_per_degree_lat"])
+
+    geo = json.loads((map_source / "osm-park-pobedy.geojson").read_text(encoding="utf-8"))
+    feats = {f["properties"]["osm_id"]: f for f in geo["features"]}
+
+    def coords(f):
+        gm = f["geometry"]
+        if gm["type"] == "Point":
+            return [to_xz(gm["coordinates"])]
+        return [to_xz(c) for c in (gm["coordinates"][0] if gm["type"] == "Polygon" else gm["coordinates"])]
+
+    park = coords(feats[57944027])
+    inner = coords(feats[1173875766])
+    ox, oz = coords(feats[3608775783])[0]
+
+    # Ось u направлена на восток вдоль главной аллеи, v — на юг.
+    nw, ne = park[0], park[1]
+    L = math.hypot(ne[0] - nw[0], ne[1] - nw[1])
+    ux, uz = (ne[0] - nw[0]) / L, (ne[1] - nw[1]) / L
+    vx, vz = -uz, ux
+    ang = math.atan2(-uz, ux)
+
+    def world(u, v):
+        return ox + ux * u + vx * v, oz + uz * u + vz * v
+
+    def local(x, z):
+        return (x - ox) * ux + (z - oz) * uz, (x - ox) * vx + (z - oz) * vz
+
+    paths, buildings, parking = [], [], []
+    for f in geo["features"]:
+        pr, gm = f["properties"], f["geometry"]
+        if pr.get("highway") and gm["type"] == "LineString":
+            w = 2.4 if pr["highway"] in ("footway", "path", "pedestrian", "steps", "cycleway") else 6.0
+            paths.append({"id": pr["osm_id"], "pts": coords(f), "w": w})
+        if gm["type"] == "Polygon":
+            if pr.get("building"):
+                buildings.append(coords(f))
+            if pr.get("amenity") == "parking":
+                parking.append(coords(f))
+    segs = []
+    for p in paths:
+        hw = p["w"] / 2
+        for a, b in zip(p["pts"], p["pts"][1:]):
+            segs.append((min(a[0], b[0]) - hw, min(a[1], b[1]) - hw,
+                         max(a[0], b[0]) + hw, max(a[1], b[1]) + hw, a, b, hw))
+
+    def na_dorozhke(x, z, m):
+        for ax, az, bx, bz, a, b, hw in segs:
+            if ax - m <= x <= bx + m and az - m <= z <= bz + m:
+                if dist_seg(x, z, a[0], a[1], b[0], b[1]) < hw + m:
+                    return True
+        return False
+
+    xs, zs = [p[0] for p in park], [p[1] for p in park]
+    roads, game_trees, game_paving = [], [], []
+    for ci in range(round(min(xs) / 256), round(max(xs) / 256) + 1):
+        for cj in range(round((min(zs) + 115) / 256), round((max(zs) + 115) / 256) + 1):
+            pth = RAIZ / "dist" / "pavlodar" / f"{ci}_{cj}.bin"
+            if not pth.exists():
+                continue
+            with gzip.open(pth, "rb") as fh:
+                dd = json.loads(fh.read())
+            for v in dd[0]:
+                q = v[3]
+                if q and max(p[0] for p in q) > min(xs) - 20 and min(p[0] for p in q) < max(xs) + 20 \
+                        and max(p[1] for p in q) > min(zs) - 20 and min(p[1] for p in q) < max(zs) + 20:
+                    roads.append(v)
+            for b in dd[1]:
+                q = b[3]
+                if q and max(p[0] for p in q) > min(xs) and min(p[0] for p in q) < max(xs) \
+                        and max(p[1] for p in q) > min(zs) and min(p[1] for p in q) < max(zs):
+                    buildings.append([tuple(p) for p in q])
+            game_trees.extend((t[0], t[1]) for t in dd[3])
+            # Тротуары — полосы шириной 2,57 м вдоль краёв проезжей части d[4].
+            for line in dd[4] if len(dd) > 4 else []:
+                for a, b in zip(line, line[1:]):
+                    dx, dz = b[0] - a[0], b[1] - a[1]
+                    le = math.hypot(dx, dz)
+                    if le < .02:
+                        continue
+                    nx, nz = -dz / le, dx / le
+                    q = [[a[0] - nx * .1, a[1] - nz * .1], [b[0] - nx * .1, b[1] - nz * .1],
+                         [b[0] + nx * 2.7, b[1] + nz * 2.7], [a[0] + nx * 2.7, a[1] + nz * 2.7]]
+                    game_paving.append((min(p[0] for p in q), min(p[1] for p in q),
+                                        max(p[0] for p in q), max(p[1] for p in q), q))
+
+    def zanyato_igroy(x, z, m):
+        for v in roads:
+            if dist_polilinea(x, z, v[3]) < v[0] / 100 + m:
+                return True
+        if any(en_poligono(x, z, b) for b in buildings):
+            return True
+        if any(en_poligono(x, z, b) for b in parking):
+            return True
+        return False
+
+    def pavimento(x, z):
+        return any(a <= x <= c and b <= z <= d and en_poligono(x, z, q) for a, b, c, d, q in game_paving)
+
+    # Мемориальная зона: западное кольцо OSM, восточная площадь до поперечной аллеи.
+    cc = coords(feats[355267636])[:-1]
+    circle = (sum(p[0] for p in cc) / len(cc), sum(p[1] for p in cc) / len(cc))
+    il = [local(x, z) for x, z in inner]
+    iu0, iu1 = min(p[0] for p in il), max(p[0] for p in il)
+    iv0, iv1 = min(p[1] for p in il), max(p[1] for p in il)
+
+    def ploshchad(x, z, m=0.0):
+        u, v = local(x, z)
+        # Тёмная красно-коричневая центральная часть мемориальной площади.
+        if en_poligono(x, z, inner):
+            if 5.0 <= u <= 30.0 and -10.5 <= v <= 10.5:
+                return 1
+            return 2
+        if m > 0 and dist_borde_poligono(x, z, inner) < m:
+            return 2
+        # Восточная площадь между внутренним контуром и поперечной аллеей.
+        if iu1 <= u <= 47.5 + m and iv0 - 4.0 - m <= v <= iv1 + 4.0 + m:
+            return 2
+        # Западный подход от круглого стыка аллей.
+        if -55.0 - m <= u < iu0 and abs(v - .6) <= 3.5 + m:
+            return 2
+        # Круглая площадка — коричневый круг на аэрофото.
+        if math.hypot(x - circle[0], z - circle[1]) < 8.5 + m:
+            return 1
+        return 0
+
+    celdas: dict[str, dict] = {}
+
+    def add(k, x, z, v):
+        # Клетка определяется по сохранённым, уже округлённым координатам.
+        if k != "pobedaPokrov":
+            x, z = (v["x"], v["z"]) if isinstance(v, dict) else (v[0], v[1])
+            cid = f"{math.floor(x / 256 + .5)}_{math.floor((z + 115) / 256 + .5)}"
+        else:
+            cid = celda_de(x, z)
+        cel = celdas.setdefault(cid, {})
+        cel.setdefault(k, []).append(v)
+
+    memorial = {
+        "osm": 3608775783, "x": r1(ox), "z": r1(oz), "ang": round(ang, 5),
+        "name": "Обелиск славы",
+    }
+    add("pobedaMemorial", ox, oz, memorial)
+
+    # Безымянные военные мемориалы OSM не повторяем: их вид неизвестен.
+    unknown = []
+    for f in geo["features"]:
+        pr = f["properties"]
+        if pr.get("historic") == "memorial" and pr["osm_id"] != 3608775783:
+            unknown.append(coords(f)[0])
+
+    stely = []
+
+    grid = {}
+    for iz in range(math.floor(min(zs)), math.ceil(max(zs))):
+        for ix in range(math.floor(min(xs)), math.ceil(max(xs))):
+            x, z = ix + .5, iz + .5
+            if not en_poligono(x, z, park):
+                continue
+            if any(en_poligono(x, z, b) for b in buildings) or any(en_poligono(x, z, b) for b in parking):
+                continue
+            grid[(ix, iz)] = ploshchad(x, z)
+
+    used = set()
+    for (ix, iz), kind in sorted(grid.items(), key=lambda q: (q[0][1], q[0][0])):
+        if (ix, iz) in used:
+            continue
+        cid = celda_de(ix + .5, iz + .5)
+
+        def same(a, b):
+            return (a, b) not in used and grid.get((a, b)) == kind and celda_de(a + .5, b + .5) == cid
+
+        limit = 8
+        w = 1
+        while w < limit and same(ix + w, iz):
+            w += 1
+        l = 1
+        while l < limit and all(same(ix + a, iz + l) for a in range(w)):
+            l += 1
+        for a in range(w):
+            for b in range(l):
+                used.add((ix + a, iz + b))
+        add("pobedaPokrov", ix + w / 2, iz + l / 2, [ix + w / 2, iz + l / 2, w, l, kind])
+
+    zanyato: list[tuple[float, float, float]] = []
+    for s in stely:
+        zanyato.append((s[0], s[1], 1.8))
+    for x, z in unknown:
+        zanyato.append((x, z, 4.0))
+
+    def svobodno(x, z, r):
+        return all(math.hypot(x-a, z-b) >= r+q for a, b, q in zanyato)
+
+    def gazon(x, z, r):
+        return (en_poligono(x, z, park) and dist_borde_poligono(x, z, park) >= r
+                and not na_dorozhke(x, z, r) and not ploshchad(x, z, r)
+                and not zanyato_igroy(x, z, r) and not pavimento(x, z))
+
+    # Цветники у мемориальной площади видны на фото; точные границы приблизительные.
+    for side, vv in ((-1, iv0 - 5.0), (1, iv1 + 5.0)):
+        for k in range(12):
+            u = -3.0 + k * 1.0
+            x, z = world(u, vv)
+            if gazon(x, z, .8) and svobodno(x, z, .5) and all(math.hypot(x-a, z-b) > 1.6 for a, b in game_trees):
+                add("pobedaKlumby", x, z, [r1(x), r1(z)])
+            x2, z2 = world(u + 17, vv)
+            if gazon(x2, z2, .8) and svobodno(x2, z2, .5) and all(math.hypot(x2-a, z2-b) > 1.6 for a, b in game_trees):
+                add("pobedaKlumby", x2, z2, [r1(x2), r1(z2)])
+    for cel in celdas.values():
+        for x, z in cel.get("pobedaKlumby", []):
+            zanyato.append((x, z, .8))
+
+    def blizhayshaya(x, z):
+        best = (1e9, x, z)
+        for _, _, _, _, a, b, _ in segs:
+            dx, dz = b[0]-a[0], b[1]-a[1]
+            l2 = dx*dx + dz*dz
+            if l2 < 1e-9:
+                continue
+            t = max(0, min(1, ((x-a[0])*dx + (z-a[1])*dz) / l2))
+            qx, qz = a[0]+dx*t, a[1]+dz*t
+            d = math.hypot(x-qx, z-qz)
+            if d < best[0]:
+                best = (d, qx, qz)
+        return best
+
+    def vyborka(line, shag, sdvig):
+        out, ostatok = [], sdvig
+        for a, b in zip(line, line[1:]):
+            le = math.hypot(b[0]-a[0], b[1]-a[1])
+            if le < 1e-6:
+                continue
+            t = ostatok
+            while t <= le:
+                f = t / le
+                out.append((a[0]+(b[0]-a[0])*f, a[1]+(b[1]-a[1])*f, (b[0]-a[0])/le, (b[1]-a[1])/le))
+                t += shag
+            ostatok = t-le
+        return out
+
+    foot = [p for p in paths if p["w"] <= 2.4]
+    for idx, p in enumerate(foot):
+        for j, (x, z, dx, dz) in enumerate(vyborka(p["pts"], 32.0, 7.0)):
+            for stor in ((1, -1) if (idx+j) % 2 else (-1, 1)):
+                bx, bz = x + dz*stor*2.5, z - dx*stor*2.5
+                if gazon(bx, bz, 1.1) and svobodno(bx, bz, 1.0) and all(math.hypot(bx-a, bz-b) >= 1.8 for a, b in game_trees):
+                    d, qx, qz = blizhayshaya(bx, bz)
+                    if d > .05:
+                        nx, nz = (bx-qx)/d, (bz-qz)/d
+                        add("pobedaSkameyki", bx, bz, [r1(bx), r1(bz), round(math.atan2(-nx, -nz), 4)])
+                        zanyato.append((bx, bz, 1.0))
+                        break
+        for j, (x, z, dx, dz) in enumerate(vyborka(p["pts"], 30.0, 21.0)):
+            for stor in ((-1, 1) if (idx+j) % 2 else (1, -1)):
+                fx, fz = x + dz*stor*2.1, z - dx*stor*2.1
+                if gazon(fx, fz, .7) and svobodno(fx, fz, .6) and all(math.hypot(fx-a, fz-b) >= 1.5 for a, b in game_trees):
+                    add("pobedaFonari", fx, fz, [r1(fx), r1(fz)])
+                    zanyato.append((fx, fz, .4))
+                    break
+
+    # Густой массив: лиственные, тополя, сосны и ели, редкие берёзы.
+    rng = random.Random(57944027)
+    trees: list[tuple[float, float]] = []
+    base = [(x, z) for x, z in game_trees if min(xs)-10 <= x <= max(xs)+10 and min(zs)-10 <= z <= max(zs)+10]
+    gx = min(xs)+3.0
+    while gx < max(xs)-2:
+        gz = min(zs)+3.0
+        while gz < max(zs)-2:
+            x, z = gx+rng.uniform(-1.5, 1.5), gz+rng.uniform(-1.5, 1.5)
+            v = rng.random()
+            tipo = 2 if v < .16 else 1 if v < .30 else 3 if v < .43 else 0
+            h = rng.uniform(12, 16) if tipo == 1 else rng.uniform(8.5, 13.5)
+            if (gazon(x, z, 2.4) and svobodno(x, z, 1.5)
+                    and all(math.hypot(x-a, z-b) >= 6.0 for a, b in base)
+                    and all(math.hypot(x-a, z-b) >= 7.0 for a, b in trees)):
+                trees.append((x, z))
+                add("pobedaDerevya", x, z, [r1(x), r1(z), r1(h), tipo])
+            gz += 9.0
+        gx += 9.0
+    return celdas
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--dist", type=Path, default=RAIZ / "dist")
@@ -835,6 +1123,10 @@ def main() -> None:
         for k, v in dannye.items():
             cel.setdefault(k, []).extend(v)
     for cid, dannye in stroit_centralnyy_skver(man["projection"], args.map_source).items():
+        cel = celdas.setdefault(cid, {})
+        for k, v in dannye.items():
+            cel.setdefault(k, []).extend(v)
+    for cid, dannye in stroit_park_pobedy(man["projection"], args.map_source).items():
         cel = celdas.setdefault(cid, {})
         for k, v in dannye.items():
             cel.setdefault(k, []).extend(v)
