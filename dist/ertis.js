@@ -198,7 +198,11 @@ export function aplicarErtis(q,id,{trafico=false}={}){
   }
   const sx=q.obj?.scale?.x||1,sy=q.obj?.scale?.y||1,sz=q.obj?.scale?.z||1
   inst.obj.scale.set(1/sx,1/sy,1/sz)
-  inst.obj.position.set(0,-0.187/sy,0)
+  // ubicarAuto поднимает корень машины на ground+.187: на этой высоте стоят
+  // колёса процедурных машин, и это видимая поверхность дороги. Модели GLB
+  // сделаны с началом координат на земле, поэтому смещение не нужно.
+  // Прежняя компенсация -0.187/sy опускала колёса примерно на 0.19 м под дорогу.
+  inst.obj.position.set(0,0,0)
   inst.obj.matrixAutoUpdate=inst.obj.matrixWorldAutoUpdate=true
   q.obj.add(inst.obj)
   q.ertis=inst
