@@ -6,6 +6,8 @@ import {configLicenciaTrabajo,enPuntoLicenciaTrabajo} from '../../dist/licencias
 import {precioCamion} from '../../dist/camionesPrecio.js'
 
 export const SALDO_INICIAL=50000
+export const MAX_REEMBOLSO=60_000_000
+export const MAX_REEMBOLSOS=20
 export const MAX_SALDO=1_000_000_000
 export const MAX_SALDO_MIGRACION=5_000_000
 export const MAX_INGRESO_EVENTO=250_000
@@ -202,7 +204,7 @@ export class Economia{
   if(!j?.cuentaAuth||!j.apodoNorm)return {t:'cuenta_mov',ok:false,opId,codigo:'no_autenticado'}
   const tipo=m?.tipo
   const monto=Math.floor(Number(m?.monto))
-  if((tipo!=='ingreso'&&tipo!=='gasto')||!Number.isSafeInteger(monto)||monto<=0){
+  if((tipo!=='ingreso'&&tipo!=='gasto'&&tipo!=='reembolso')||!Number.isSafeInteger(monto)||monto<=0){
    return {t:'cuenta_mov',ok:false,opId,codigo:'monto_invalido'}
   }
   const c=await this.leerCuenta(j.apodoNorm)
@@ -212,7 +214,16 @@ export class Economia{
   if(c.txRecientes[opId])return c.txRecientes[opId].r
 
   let resp
-  if(tipo==='ingreso'){
+  if(tipo==='reembolso'){
+   // Возврат за снятую с продажи машину автосалона: не доход от работы, лимиты дохода не применяются.
+   // Не больше самой дорогой машины каталога и не больше 20 возвратов на аккаунт.
+   if(monto>MAX_REEMBOLSO)return {t:'cuenta_mov',ok:false,opId,codigo:'limite_reembolso',estado:resumen(c)}
+   if((c.reembolsos||0)>=MAX_REEMBOLSOS)return {t:'cuenta_mov',ok:false,opId,codigo:'limite_reembolso',estado:resumen(c)}
+   c.reembolsos=(c.reembolsos||0)+1
+   c.saldo=Math.min(MAX_SALDO,c.saldo+monto)
+   c.actualizado=new Date(ahora).toISOString()
+   resp={t:'cuenta_mov',ok:true,opId,estado:resumen(c)}
+  }else if(tipo==='ingreso'){
    if(monto>MAX_INGRESO_EVENTO){
     return {t:'cuenta_mov',ok:false,opId,codigo:'limite_evento',estado:resumen(c)}
    }

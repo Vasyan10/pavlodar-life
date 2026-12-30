@@ -8,6 +8,7 @@ import {tr} from './idioma.js'
 import {marcarLugar} from './lugaresJuego.js'
 import {telefono,tactil} from './telefono.js'
 import {AUTO_DUENO,esApodoDueno,ordenarParkovki,elegirLugarParkovka,normalizarAutoGuardado,generarPlacaKz} from './garajeConfig.js'
+import {migrarAvtopark as migrarAvtoparkBase} from './avtoparkMigracion.js'
 import {PARKOVKI_PAVLODAR} from './parkovkiDatos.js'
 
 const CLAVE_GARAJE='garaje'
@@ -31,13 +32,19 @@ function leerEstadoGaraje(){
   return {
    v:Number.isInteger(obj?.v)?obj.v:1,
    autos,
-   tokenDueno:typeof obj?.tokenDueno==='string'?obj.tokenDueno:''
+   tokenDueno:typeof obj?.tokenDueno==='string'?obj.tokenDueno:'',
+   vozvrat:Number.isFinite(obj?.vozvrat)&&obj.vozvrat>0?Math.floor(obj.vozvrat):0,
+   zamenaAvtoparka:Array.isArray(obj?.zamenaAvtoparka)?obj.zamenaAvtoparka:[]
   }
  }catch{
-  return {v:2,autos:[],tokenDueno:''}
+  return {v:2,autos:[],tokenDueno:'',vozvrat:0,zamenaAvtoparka:[]}
  }
 }
 
+const migrarAvtopark=estado=>migrarAvtoparkBase(estado,{
+ leer:()=>leerPartida(CLAVE_GARAJE),
+ guardar:Object.assign(e=>guardarEstadoGaraje(e),{raw:t=>guardarPartida(CLAVE_GARAJE,t)}),
+})
 function guardarEstadoGaraje(estado){
  const prev=leerPartida(CLAVE_GARAJE)
  if(prev&&!leerPartida(CLAVE_GARAJE+'_respaldo')){
@@ -48,6 +55,10 @@ function guardarEstadoGaraje(estado){
   autos:(estado.autos||[]).filter(a=>a&&a.id!==AUTO_DUENO.id),
   tokenDueno:typeof estado.tokenDueno==='string'?estado.tokenDueno:''
  }
+ if(estado.vozvrat>0)limpio.vozvrat=Math.floor(estado.vozvrat)
+ if(Array.isArray(estado.zamenaAvtoparka)&&estado.zamenaAvtoparka.length)limpio.zamenaAvtoparka=estado.zamenaAvtoparka
+ try{const o=JSON.parse(prev);if(o&&typeof o.respaldoAvtopark==='string')limpio.respaldoAvtopark=o.respaldoAvtopark}catch{}
+ if(!limpio.respaldoAvtopark&&estado.respaldoAvtopark)limpio.respaldoAvtopark=estado.respaldoAvtopark
  // Пробег и бензин личных машин лежат в том же сохранении и не должны пропадать при записи гаража.
  try{const o=JSON.parse(prev);if(o&&o.pribory&&typeof o.pribory==='object')limpio.pribory=o.pribory}catch{}
  return guardarPartida(CLAVE_GARAJE,JSON.stringify(limpio))
@@ -65,6 +76,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
  }
 
  let estado=leerEstadoGaraje()
+ migrarAvtopark(estado)
  let verificadoDueno=false
  let autoActivo=null
  let autoElegidoId=''
@@ -399,6 +411,15 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
   return true
  }
 
+ // Забрать накопленный возврат за снятые с продажи машины (один раз: после выдачи обнуляется).
+ function zabratVozvrat(){
+  const v=Math.floor(estado.vozvrat||0)
+  if(!(v>0))return 0
+  estado.vozvrat=0
+  guardarEstadoGaraje(estado)
+  return v
+ }
+
  function pintar(){
   const disponibles=autosDisponibles()
   if(!disponibles.some(a=>a.id===autoElegidoId))autoElegidoId=disponibles[0]?.id||''
@@ -606,6 +627,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
 
  function revalidarEnConexion(){
   estado=leerEstadoGaraje()
+  migrarAvtopark(estado)
   publicarTrasVerificar=false
   let verificando=false
   if(estado.tokenDueno&&esApodoDueno(apodoActual())){
@@ -633,7 +655,7 @@ export function garaje({p,hud,say,parqueo,red,ubicarAuto,liberar,soltarAuto,acti
 
  const api={
   abrir,cerrar,abrirCodigo,cerrarCodigo,retirar,retirarTodos,invocarEn,tieneAuto,agregarAuto,
-  alternarCandado,expulsarPasajeros,buscarEnMapa,obtenerAuto,
+  alternarCandado,expulsarPasajeros,buscarEnMapa,obtenerAuto,zabratVozvrat,
   limpiar(){retirarTodos();cerrar();cerrarCodigo()},
   estado:()=>({abierto,dialogoAbierto,verificadoDueno,autoActivo,autosActivos:[...autosActivos.values()],autos:autosDisponibles()})
  }

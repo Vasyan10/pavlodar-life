@@ -4,7 +4,17 @@ import fs from 'node:fs'
 import {AUTOS_SALON,AUTO_DUENO,buscarAutoCatalogo,rendimientoPersonal,generarPlacaKz,esPlacaKz,normalizarAutoGuardado} from '../dist/garajeConfig.js'
 
 // 1. Каталог: ровно 6 машин, Grandeur нет, цены совпадают с ceny.json, подержанная ровно 250 000 ₸ и <= 150 км/ч.
-assert.equal(AUTOS_SALON.length,10,'6 базовых + 4 ERTIS (часть 1)')
+// До первой партии автопарка: 6 базовых + 4 ERTIS. После — ERTIS сняты, старые 6 снимаются по мере замены класса.
+{
+ const {hayPrimeraPartiya,antiguoSnyat}=await import('../dist/avtoparkVenta.js')
+ if(!hayPrimeraPartiya())assert.equal(AUTOS_SALON.length,10,'6 базовых + 4 ERTIS (часть 1)')
+ else{
+  assert.ok(!AUTOS_SALON.some(a=>a.id.startsWith('dealer_ertis')),'ERTIS сняты с продажи после первой партии автопарка')
+  for(const a of AUTOS_SALON)assert.ok(!antiguoSnyat(a.id),'снятая машина не продаётся: '+a.id)
+  assert.ok(AUTOS_SALON.filter(a=>a.puesto).length<=10,'не больше 10 выставочных мест (6 старых + 4 ERTIS)')
+  assert.ok(!AUTOS_SALON.some(a=>a.id.startsWith('dealer_')),'все старые и ERTIS сняты с продажи')
+ }
+}
 assert.ok(!AUTOS_SALON.some(a=>a.id===AUTO_DUENO.id||/grandeur/i.test(a.nombre)),'Grandeur не продаётся')
 
 const esperados={
@@ -24,7 +34,7 @@ for(const [id,[precio,kmh]] of Object.entries(esperados)){
  assert.ok(Array.isArray(a.rendimiento)&&a.rendimiento[0]>0,'rendimiento у '+id)
  assert.deepEqual(rendimientoPersonal(id,'c/'+a.base+'/ffffff/'+a.placaSalon+'/0'),a.rendimiento)
 }
-const usada=AUTOS_SALON.find(a=>a.usado)
+const usada=buscarAutoCatalogo('dealer_used_nexia_15')
 assert.ok(usada&&usada.precio===250000&&usada.velocidadMaxKmh<=150,'подержанная за 250 000 ₸ и <= 150 км/ч')
 assert.ok(esPlacaKz(generarPlacaKz('tester:dealer_used_nexia_15')),'генератор номеров KZ')
 
@@ -55,8 +65,8 @@ assert.ok(juegoSrc.includes('q.deGaraje=false;q.personalId=null'),'чужая м
 {
  const {readFileSync,existsSync}=await import('node:fs')
  const {resolve}=await import('node:path')
- const ertis=AUTOS_SALON.filter(a=>a.base.startsWith('ertis-'))
- assert.equal(ertis.length,4,'4 ERTIS cars in part 1')
+ const ertis=['dealer_ertis_16_aqsu','dealer_ertis_02_saryarqa','dealer_ertis_03_alatau','dealer_ertis_17_sunkar'].map(buscarAutoCatalogo)
+ assert.ok(ertis.every(Boolean),'4 ERTIS остаются в каталоге для сохранений')
  const esperados=[
   ['dealer_ertis_16_aqsu','ertis-16',450000,130,'ertis-16-aqsu.glb','traffic/ertis-16-aqsu-traffic.glb'],
   ['dealer_ertis_02_saryarqa','ertis-02',2200000,160,'ertis-02-saryarqa.glb','traffic/ertis-02-saryarqa-traffic.glb'],
