@@ -1,6 +1,6 @@
-// Собственная 3D-модель Hyundai Grandeur IG (2017, дорестайлинг, 6-е поколение).
-// Геометрия построена параметрически по размерам 4930×1865×1470 мм (база 2845 мм) и фото.
-// Формат буфера совместим с geometria() из autosReales.js.
+// Модель Hyundai Grandeur IG (2017, дорестайлинг, 6-е поколение), 4930×1865×1470 мм (база 2845 мм).
+// Адаптация открытого седана Mazda 3 BM (David_Holiday, CC BY 4.0, https://sketchfab.com/3d-models/0811f0d3785243a5ad05bd1b84457273)
+// с доработкой кузова и деталями Grandeur IG (MIT). Формат буфера совместим с geometria() из autosReales.js.
 import * as T from './three.module.min.js'
 
 const lineal=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4)

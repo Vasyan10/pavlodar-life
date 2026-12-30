@@ -1,5 +1,6 @@
-// Собственная 3D-модель Hyundai Grandeur IG 2017 загружается через autosReales.js (dist/autos/grandeur2017.bin).
-// Этот модуль сохранён для совместимости вызовов decorarGrandeur(q, activar) без накладных брусков.
+// Модель Hyundai Grandeur IG 2017 загружается через autosReales.js (dist/autos/grandeur2017.bin).
+// Применяет масштаб и глянцевое лаковое покрытие (clearcoat-блик) для чёрного кузова Grandeur,
+// корректно восстанавливая параметры при возврате машины в пул.
 import {AUTO_DUENO} from './garajeConfig.js'
 
 const NOMBRE_GRUPO='detallesGrandeur'
@@ -17,6 +18,13 @@ export function quitarDetallesGrandeur(q){
    }
   })
  }
+ if(q.pintura&&q.pinturaOriginal){
+  q.pintura.reflectivity=q.pinturaOriginal.reflectivity
+  q.pintura.specular?.setHex?.(q.pinturaOriginal.specular)
+  q.pintura.shininess=q.pinturaOriginal.shininess
+  q.pintura.needsUpdate=true
+  q.pinturaOriginal=null
+ }
  if(q.escalaOriginal){
   q.obj.scale.set(...q.escalaOriginal)
   q.escalaOriginal=null
@@ -30,5 +38,16 @@ export function aplicarDetallesGrandeur(T,q){
  quitarDetallesGrandeur(q)
  q.escalaOriginal=[q.obj.scale.x,q.obj.scale.y,q.obj.scale.z]
  q.obj.scale.set(...AUTO_DUENO.escala)
+ if(q.pintura){
+  q.pinturaOriginal={
+   reflectivity:q.pintura.reflectivity,
+   specular:q.pintura.specular?.getHex?.()??0x303134,
+   shininess:q.pintura.shininess,
+  }
+  q.pintura.reflectivity=.11
+  q.pintura.specular?.setHex?.(0x8894a6)
+  q.pintura.shininess=210
+  q.pintura.needsUpdate=true
+ }
  q.obj.matrixWorldNeedsUpdate=true
 }
