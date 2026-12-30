@@ -1,3 +1,5 @@
+import * as licenciasPrueba from './licencias_trabajo_prueba.mjs'
+licenciasPrueba.concederLicenciasPrueba()
 // Курьер на велосипеде: стоянки, реестр мест, заказ без прав, оплата и отмена.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -52,6 +54,7 @@ class Base{constructor(...a){this.args=a}}
 const T={Group:Obj,Mesh:Obj,CylinderGeometry:Base,MeshBasicMaterial:Base,TorusGeometry:Base,DoubleSide:2}
 const pagos=[]
 const deps={
+ ...licenciasPrueba,
  cierre:{dentro:null},puntoMini(){},leerPartida(){return null},guardarPartida(){},
  arsenal:{sumar(n){pagos.push(n)}},pesos:n=>n+' ₸',
  calleCercana:()=>[-3,'',0],bloqueo:()=>false,SIN_CALLE:'—',interiorMapa:()=>true,

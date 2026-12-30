@@ -88,6 +88,7 @@ import {multijugador} from './multijugador.js'
 import {garaje} from './garaje.js'
 import {AUTO_DUENO} from './garajeConfig.js'
 import {iniciarCuentaServidor} from './cuentaServidor.js'
+import {conectarLicenciasTrabajo} from './licenciasTrabajo.js'
 import {enemigos} from './enemigos.js'
 import {sonidos} from './sonidos.js'
 import {tableroTM} from './tableroBus.js'
@@ -727,6 +728,7 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
  alPasajero:(subio,q)=>{ruidos.puerta(q,subio);jugador.reiniciar();suavizado.invalidar();hood=false;if(!subio)vistaPasajeroOnline();uiTime=-1e4;updateUI()},
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
 const cuentaRemota=esPavlodar?iniciarCuentaServidor({red}):null
+if(cuentaRemota)conectarLicenciasTrabajo(cuentaRemota)
 const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:stop,activo:esPavlodar,soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
  if(p.seat===q){
