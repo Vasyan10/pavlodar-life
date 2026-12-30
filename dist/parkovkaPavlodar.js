@@ -1,8 +1,9 @@
 // Отдельный слой наземных парковок Павлодара: асфальт и разметка мест.
 // При загрузке клетки площадка обрезается по текущим дорогам (d[0]) и зданиям (d[1]),
-// чтобы не закрывать проезд. Высота берётся из altura().
+// и тротуарам (d[4]). Внутренние проезды остаются под общим асфальтом. Высота берётся из altura().
 import {T} from './render.js'
 import {altura} from './relieve.js'
+import {postroitParkovku} from './parkovkaGeometriya.js'
 
 const cache=new Map(),peticiones=new Map()
 let indice=null,promesaIndice=null
@@ -30,138 +31,53 @@ export function prepararParkovku(id){
  peticiones.set(id,p)
 }
 
-function distSeg(px,pz,ax,az,bx,bz){
- const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz
- if(l2<1e-9)return Math.hypot(px-ax,pz-az)
- const t=Math.max(0,Math.min(1,((px-ax)*dx+(pz-az)*dz)/l2))
- return Math.hypot(px-(ax+t*dx),pz-(az+t*dz))
-}
-
-function enPoligono(x,z,poly){
- let si=false
- for(let i=0,j=poly.length-1;i<poly.length;j=i++){
-  const a=poly[i],b=poly[j]
-  if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])si=!si
- }
- return si
-}
-
-function naDoroge(x,z,dorogi,zapas){
- for(const v of dorogi||[]){
-  const pts=v[3]
-  if(!pts||pts.length<2)continue
-  const r=v[0]/100+zapas
-  for(let i=1;i<pts.length;i++){
-   if(distSeg(x,z,pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1])<r)return true
-  }
- }
- return false
-}
-
-function vZdanii(x,z,zdaniya,zapas){
- for(const b of zdaniya||[]){
-  const ring=b[3]
-  if(!ring||ring.length<3)continue
-  if(enPoligono(x,z,ring))return true
-  if(zapas>0){
-   for(let i=0;i<ring.length;i++){
-    const a=ring[i],c=ring[(i+1)%ring.length]
-    if(distSeg(x,z,a[0],a[1],c[0],c[1])<zapas)return true
-   }
-  }
- }
- return false
-}
-
-function svobodno(x,z,lot,dorogi,zdaniya){
- if(!enPoligono(x,z,lot.poly))return false
- if(naDoroge(x,z,dorogi,0.2))return false
- if(vZdanii(x,z,zdaniya,0.25))return false
- return true
-}
-
-const SHAG=0.45
-const Y_ASFALT=0.045
-const Y_RAZMETKA=0.062
+// Дороги игры лежат на 0.185 м, их разметка — на 0.201 м, тротуары — около 0.287 м.
+const Y_ASFALT=0.212
+const Y_RAZMETKA=0.228
+const matA=new T.MeshLambertMaterial({color:0x484b4f,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
+const matR=new T.MeshLambertMaterial({color:0xf4f0e4,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})
 
 function sobrat(datos,d,g){
- const dorogi=d?.[0]||[], zdaniya=d?.[1]||[]
- const asfalt=[], razmetka=[]
+ const asfalt=[],razmetka=[]
  for(const lot of datos.lots||[]){
-  const xs=lot.poly.map(p=>p[0]), zs=lot.poly.map(p=>p[1])
-  const x0=Math.min(...xs), x1=Math.max(...xs), z0=Math.min(...zs), z1=Math.max(...zs)
-  const nx=Math.ceil((x1-x0)/SHAG), nz=Math.ceil((z1-z0)/SHAG)
-  const setka=[]
-  for(let i=0;i<nx;i++){
-   const col=[]
-   for(let j=0;j<nz;j++){
-    const x=x0+(i+0.5)*SHAG, z=z0+(j+0.5)*SHAG
-    col.push(svobodno(x,z,lot,dorogi,zdaniya))
-   }
-   setka.push(col)
-  }
-  // Склеиваем свободные клетки в полосы вдоль z, чтобы было меньше экземпляров.
-  for(let i=0;i<nx;i++){
-   let j=0
-   while(j<nz){
-    if(!setka[i][j]){j++;continue}
-    let k=j+1
-    while(k<nz&&setka[i][k])k++
-    const x=x0+(i+0.5)*SHAG
-    const za=z0+j*SHAG, zb=z0+k*SHAG
-    const z=(za+zb)/2
-    asfalt.push([x,z,SHAG+0.02,zb-za])
-    j=k
-   }
-  }
-  for(const L of lot.lines||[]){
-   const [ax,az,bx,bz]=L
-   let ok=true
-   for(let t=0;t<=4;t++){
-    const x=ax+(bx-ax)*t/4, z=az+(bz-az)*t/4
-    if(!svobodno(x,z,lot,dorogi,zdaniya)){ok=false;break}
-   }
-   if(!ok)continue
-   const len=Math.hypot(bx-ax,bz-az)
-   if(len<0.6)continue
-   razmetka.push([(ax+bx)/2,(az+bz)/2,len,Math.atan2(bx-ax,bz-az)])
-  }
+  const r=postroitParkovku(lot,d)
+  asfalt.push(...r.asfalt);razmetka.push(...r.razmetka)
  }
- if(!asfalt.length&&!razmetka.length)return
- const geo=new T.BoxGeometry(1,1,1)
- const matA=new T.MeshLambertMaterial({color:0x4e5156,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})
- const matR=new T.MeshLambertMaterial({color:0xe6e2d6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3})
- const m=new T.Matrix4(), p=new T.Vector3(), q=new T.Quaternion(), s=new T.Vector3(), e=new T.Euler()
- if(asfalt.length){
-  const im=new T.InstancedMesh(geo,matA,asfalt.length)
-  asfalt.forEach((a,i)=>{
-   p.set(a[0],altura(a[0],a[1])+Y_ASFALT,a[1])
-   q.identity()
-   s.set(a[2],0.03,a[3])
-   im.setMatrixAt(i,m.compose(p,q,s))
-  })
-  im.instanceMatrix.needsUpdate=true
-  im.computeBoundingSphere()
-  im.receiveShadow=true
-  im.userData.geometriaCompartida=true
-  im.userData.esParkovka=true
-  g.add(im)
+ function mesh(polygons,y,mat,sloy){
+  if(!polygons.length)return
+  const ox=polygons[0][0][0],oz=polygons[0][0][1]
+  const pos=[],norm=[]
+  function tri(a,b,c){
+   const ab=Math.hypot(b[0]-a[0],b[1]-a[1]),bc=Math.hypot(c[0]-b[0],c[1]-b[1]),ca=Math.hypot(a[0]-c[0],a[1]-c[1])
+   const m=Math.max(ab,bc,ca)
+   if(m>8){
+    if(m===bc){const t=a;a=b;b=c;c=t}
+    else if(m===ca){const t=a;a=c;c=b;b=t}
+    const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2]
+    tri(a,mid,c);tri(mid,b,c)
+    return
+   }
+   const cr=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+   if(Math.abs(cr)<1e-8)return
+   const pts=cr<0?[a,b,c]:[a,c,b]
+   for(const p of pts){pos.push(p[0]-ox,altura(p[0],p[1])+y,p[1]-oz);norm.push(0,1,0)}
+  }
+  for(const p of polygons)for(let i=1;i<p.length-1;i++)tri(p[0],p[i],p[i+1])
+  if(!pos.length)return
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
+  geo.computeBoundingBox();geo.computeBoundingSphere()
+  const m=new T.Mesh(geo,mat)
+  m.position.set(ox,0,oz)
+  m.receiveShadow=true
+  m.name='Парковка · '+sloy
+  m.userData.esParkovka=true
+  m.userData.parkovkaSloy=sloy
+  g.add(m)
  }
- if(razmetka.length){
-  const im=new T.InstancedMesh(geo,matR,razmetka.length)
-  razmetka.forEach((a,i)=>{
-   p.set(a[0],altura(a[0],a[1])+Y_RAZMETKA,a[1])
-   e.set(0,a[3],0)
-   q.setFromEuler(e)
-   s.set(0.12,0.02,a[2])
-   im.setMatrixAt(i,m.compose(p,q,s))
-  })
-  im.instanceMatrix.needsUpdate=true
-  im.computeBoundingSphere()
-  im.userData.geometriaCompartida=true
-  im.userData.esParkovka=true
-  g.add(im)
- }
+ mesh(asfalt,Y_ASFALT,matA,'asfalt')
+ mesh(razmetka,Y_RAZMETKA,matR,'razmetka')
 }
 
 export function montirovatParkovku(t,d,n,g){
