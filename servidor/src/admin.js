@@ -1,4 +1,6 @@
 // Админ-панель: каждое действие разрешает сервер только подтверждённому владельцу (/owner).
+import {manejarLideres,OPS_LIDERES,restaurarNombrado} from './adminLideres.js'
+import {manejarBloqueos,OPS_BLOQUEOS,bloqueoActivo} from './adminBloqueos.js'
 const norm=s=>String(s??'').trim().normalize('NFC').toLowerCase()
 const valido=s=>typeof s==='string'&&/^[A-Za-z0-9_.:-]{1,64}$/.test(s)
 
@@ -33,6 +35,7 @@ export class Admin{
    try{
     if(!esAdmin(mesa,j)){this.enviar(j,{t:'admin',ok:false,opId,codigo:'sin_permiso'});return}
     const r=await this.ejecutar(j,m,todos)
+    if(r&&!r.pendiente&&(OPS_LIDERES.has(m.op)||OPS_BLOQUEOS.has(m.op)))await this.anotar(j,m,r)
     if(r?.pendiente)return
     await this.responder(j,m,todos,r)
    }catch(e){
@@ -41,6 +44,13 @@ export class Admin{
    }
   })
   return true
+ }
+ async anotar(j,m,r){
+  const almacen=this.mesa.economia.almacen
+  const prev=await almacen.get('admin:registro')
+  const arr=Array.isArray(prev)?prev:[]
+  arr.push({t:this.mesa.ahora(),admin:j.nombre,accion:String(m.op||''),objetivo:String(m.jugador||m.apodo||m.empresa||'').slice(0,64),ok:r.ok!==false,codigo:r.ok===false?String(r.codigo||''):'',monto:null})
+  await almacen.put('admin:registro',arr.slice(-300))
  }
  async responder(j,m,todos,r){
   if(!esAdmin(this.mesa,j))return
@@ -61,8 +71,8 @@ export class Admin{
  alEntrar(j,todos){
   this.mesa.encolarAsync(async()=>{
    if(j.expulsado||!j.nombre)return
-   const bans=await this.leerBans()
-   if(bans[norm(j.nombre)]&&norm(j.nombre)!==this.mesa.apodoDueno)this.expulsar(j,todos,'ban')
+   if(norm(j.nombre)!==this.mesa.apodoDueno&&await bloqueoActivo(this,j))this.expulsar(j,todos,'ban')
+   if(!j.expulsado)await restaurarNombrado(this.mesa,j,todos)
   })
  }
  expulsar(o,todos,motivo){
@@ -92,6 +102,8 @@ export class Admin{
   const mesa=this.mesa,eco=mesa.economia
   const fallo=codigo=>({ok:false,codigo})
   if(m.op==='estado')return {ok:true}
+  if(OPS_LIDERES.has(m.op))return manejarLideres(this,j,m,todos)
+  if(OPS_BLOQUEOS.has(m.op))return manejarBloqueos(this,j,m,todos)
   const emp=mesa.empresas,mandar=(d,txt)=>mesa.mandar(d,txt),buscar=w=>mesa.recordar(w)
   if(m.op==='quitar_jefe'){
    const fuera=await emp.quitarJefe('autoczon',todos,mandar,buscar)

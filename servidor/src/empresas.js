@@ -99,6 +99,7 @@ export class Empresas{
  verificarAusencia(empresaId,todos,mandar,buscarJugador){
   const sala=this.salas.get(empresaId)
   if(!sala?.jefe)return null
+  if(sala.jefe.porAdmin)return null
   const ahora=this.ahora()
   const wsJefe=todos.find(w=>buscarJugador(w)?.id===sala.jefe.id)
   if(!wsJefe){
@@ -127,6 +128,7 @@ export class Empresas{
   const ahora=this.ahora()
   for(const sala of this.salas.values()){
    if(sala.jefe&&sala.jefe.id===j.id){
+    if(sala.jefe.porAdmin)continue
     if(enZona(sala.def,j.d)){
      sala.jefe.ultimaEnZona=ahora
     }else if(ahora-sala.jefe.ultimaEnZona>=sala.def.ausenciaMs){
@@ -160,7 +162,10 @@ export class Empresas{
   this.cancelarTratosDe(j.id,'desconectado',todos,mandar,buscarJugador)
   for(const sala of this.salas.values()){
    let cambio=false
-   if(sala.jefe?.id===j.id){sala.jefe=null;cambio=true}
+   if(sala.jefe?.id===j.id){
+    // Назначенный админом остаётся в сохранённом назначении и возвращается при входе.
+    sala.jefe=null;cambio=true
+   }
    if(sala.empleados.delete(j.id))cambio=true
    if(cambio)this.difundirEstadoSync(sala.def.id,todos,mandar,buscarJugador)
   }
@@ -292,6 +297,12 @@ export class Empresas{
      mandar(j,JSON.stringify({t:'empresa_unirse',ok:false,empresa:empresaId,codigo:'requiere_aprobacion'}))
      return
     }
+    const nombrado=await this.almacen?.get('admin:dirigentes')
+    const reserva=nombrado&&typeof nombrado==='object'?nombrado[empresaId]:null
+    if(reserva?.apodo&&reserva.apodo!==j.apodoNorm){
+     mandar(j,JSON.stringify({t:'empresa_unirse',ok:false,empresa:empresaId,codigo:'jefe_ocupado'}))
+     return
+    }
     if(sala.jefe&&sala.jefe.id!==j.id){
      mandar(j,JSON.stringify({t:'empresa_unirse',ok:false,empresa:empresaId,codigo:'jefe_ocupado'}))
      return
@@ -304,6 +315,7 @@ export class Empresas{
      desde:ahora,
      ultimaEnZona:ahora,
      precioLicencia:sala.jefe?.id===j.id?sala.jefe.precioLicencia:PRECIO_JEFE_DEFECTO,
+     porAdmin:reserva?.apodo===j.apodoNorm||!!sala.jefe?.porAdmin,
     }
    }else{
     if(sala.jefe?.id===j.id){
