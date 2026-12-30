@@ -974,4 +974,7 @@ export default {
 "Ropa para pasear y trabajar en Pavlodar.":"Одежда для работы и прогулок по Павлодару.",
 "Vivienda en Pavlodar":"Жильё в Павлодаре",
 "Vivienda con garaje junto a una calle de Pavlodar.":"Жильё с гаражом у городской улицы Павлодара.",
+"{calle}, {numero}":"{calle}, д. {numero}",
+"{nombre} · {calle}, {numero}":"{nombre} · {calle}, д. {numero}",
+"{nombre} · {calle}":"{nombre} · {calle}"
 };
