@@ -5,7 +5,7 @@ import {rides,pose as poseRide,devolverPiloto} from './rides.js'
 import {conducir,inercia,detenerGolpe} from './choques.js'
 import {cierre,chocaCuerpo} from './calzadaCerrada.js'
 import {esPavlodar} from './pavlodarMundo.js'
-import {esAuto,ritmoVolante,agarreNormal,pasoLateral,soltarManejo,frenoDeMano,perdidaZanosa} from './manejo.js'
+import {esAuto,frenoServicio,ritmoVolante,agarreNormal,pasoLateral,soltarManejo,frenoDeMano,perdidaZanosa} from './manejo.js'
 import {apoyoMonumento,apoyoRosa,apoyoAndino,apoyoUnilago,apoyoNoroccidente,apoyoSantaAna,pisoMuelle} from './sedes.js'
 import {PAGO_GRUZCHIK} from './datosGruzchik.js'
 export {blocked}
@@ -192,7 +192,13 @@ function dinamica(p,c,dt,f,s,freno,manejo=false){
  const gravedad=clip(9.81*sin(c.inclinacionVial??c.obj.rotation.x),-4.25,4.25)
  const opuesto=f*p.v<0,detener=freno||opuesto
  const fuerza=detener?0:f*(f<0?(bici?1.9:4.6):potencia)*(1-.28*velocidad/maxSpeed)
- const retencion=freno?(bici?6:c.ride?9:van?10:14):opuesto?abs(f)*(bici?4.8:van?7:10):0
+ let retencion=freno?(bici?6:c.ride?9:van?10:14):opuesto?abs(f)*(bici?4.8:van?7:10):0
+ // Легковые машины игрока в Павлодаре: S и ручник по прямой тормозят сильнее, и тем сильнее, чем выше скорость.
+ if(manejo&&detener&&velocidad>.55){
+  const servicio=frenoServicio(Math.hypot(p.v,p.vl||0))
+  if(opuesto)retencion=Math.max(retencion,servicio*abs(f))
+  else if(!frenoDeMano(freno,s,{v:p.v,steer:p.steer})||c.deTrabajo==='examen')retencion=Math.max(retencion,servicio)
+ }
  const siguiente=p.v+(fuerza-((f||velocidad>.55)&&!freno?gravedad:0))*dt
  p.v=clip(Math.sign(siguiente)*max(0,abs(siguiente)-(retencion+friccion)*dt),-(bici?1.7:c.ride||bus?3:7),maxSpeed)
  if(detener&&anterior*p.v<=0)p.v=0
