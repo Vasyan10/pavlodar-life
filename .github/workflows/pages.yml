@@ -24,6 +24,7 @@ jobs:
           node source/prueba_pavlodar.mjs
           node source/prueba_pavlodar_jugable.mjs
           node source/prueba_pavlodar_trafico.mjs
+          node source/prueba_npc_mitad.mjs
           node source/prueba_pavlodar_conexion.mjs
           node source/prueba_pavlodar_accesibilidad.mjs
           node source/prueba_hora_kazajstan.mjs
@@ -50,6 +51,7 @@ jobs:
           node source/prueba_courier_bici.mjs
           node source/prueba_autoescuela_lugar.mjs
           node source/prueba_garaje_dueno.mjs
+          node source/prueba_manejo.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:
     needs: verify
