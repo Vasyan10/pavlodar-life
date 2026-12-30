@@ -16,7 +16,7 @@ import {Economia} from './economia.js'
 import {Empresas} from './empresas.js'
 import {Admin} from './admin.js'
 import {capacidadVehiculo} from './asientos.js'
-import {crearAutosPropios,limpiarAp,limpiarAs} from './autosPropios.js'
+import {crearAutosPropios,limpiarAps,limpiarAs} from './autosPropios.js'
 export {capacidadVehiculo}
 export const CUPO=50,LARGO=1024,MAX_NOMBRE=20,SALA_PAVLODAR='pavlodar'
 export const APODO_DUENO='Vasyan',AUTO_DUENO_ID='grandeur2017'
@@ -152,9 +152,9 @@ export class Mesa{
   let j=this.gente.get(ws)
   if(!j){
    const att=ws.deserializeAttachment()||{}
-   const {id,nombre='',f=null,secreto=null,expulsado=false,dueno=false,vj=null,ap=null,as=null,cuentaAuth=false,apodoNorm=''}=att
+   const {id,nombre='',f=null,secreto=null,expulsado=false,dueno=false,vj=null,ap=null,aps=null,as=null,cuentaAuth=false,apodoNorm=''}=att
    const vjLimpio=Array.isArray(vj)&&typeof vj[0]==='string'&&Number.isInteger(vj[1])&&vj[1]>=1?[vj[0],vj[1]]:null
-   this.gente.set(ws,j={ws,id,nombre,d:Array.isArray(att.pos)&&att.pos.length===5&&att.pos.every(Number.isFinite)?[att.pos[0],att.pos[1],att.pos[2],0,att.pos[4]]:null,f,secreto,expulsado,dueno:!!dueno,vj:vjLimpio,ap:limpiarAp(ap),as:limpiarAs(as),cuentaAuth:!!cuentaAuth,apodoNorm,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!att.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
+   this.gente.set(ws,j={ws,id,nombre,d:Array.isArray(att.pos)&&att.pos.length===5&&att.pos.every(Number.isFinite)?[att.pos[0],att.pos[1],att.pos[2],0,att.pos[4]]:null,f,secreto,expulsado,dueno:!!dueno,vj:vjLimpio,aps:limpiarAps(aps,ap),as:limpiarAs(as),cuentaAuth:!!cuentaAuth,apodoNorm,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!att.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
   }
   return j
  }
@@ -177,7 +177,7 @@ export class Mesa{
  }
  mandar(j,texto){if(j.expulsado)return;try{j.ws.send(texto)}catch{}}
  guardar(j){
-  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,...(j.d?{pos:[j.d[0],j.d[1],j.d[2],0,j.d[4]]}:{}),f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.dueno?{dueno:true}:{}),...(j.vj?{vj:j.vj}:{}),...(j.ap?{ap:j.ap}:{}),...(j.as?{as:j.as}:{}),...(j.cuentaAuth?{cuentaAuth:true,apodoNorm:j.apodoNorm}:{}),...(j.expulsado?{expulsado:true}:{})})
+  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,...(j.d?{pos:[j.d[0],j.d[1],j.d[2],0,j.d[4]]}:{}),f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.dueno?{dueno:true}:{}),...(j.vj?{vj:j.vj}:{}),...(j.aps?.length?{aps:j.aps}:{}),...(j.as?{as:j.as}:{}),...(j.cuentaAuth?{cuentaAuth:true,apodoNorm:j.apodoNorm}:{}),...(j.expulsado?{expulsado:true}:{})})
  }
  pasajerosDe(driverId,todos){
   const lista=[]
@@ -344,7 +344,7 @@ export class Mesa{
      this.sacarPasajeros(o.id,'conductor_salio',restoEv)
      this.autos.alSalir(o,restoEv)
      this.empresas.alSalir(o,restoEv,(d,txt)=>this.mandar(d,txt),w2=>this.recordar(w2))
-     o.vj=null;o.ap=null;o.as=null;o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
+     o.vj=null;o.aps=[];o.as=null;o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
      this.guardar(o);this.gente.delete(w)
      if(o.nombre)this.avisar(o,JSON.stringify({t:'sale',de:o.id}),todos.filter(x=>x!==w&&x!==ws))
      try{w.close(1000,'Reconectado')}catch{}
@@ -463,7 +463,7 @@ export class Mesa{
   const j=this.gente.get(ws)??this.recordar(ws)
   const resto=todos.filter(w=>w!==ws)
   if(j.nombre){this.sacarPasajeros(j.id,'conductor_salio',resto);this.autos.alSalir(j,resto)}
-  j.vj=null;j.ap=null;j.as=null
+  j.vj=null;j.aps=[];j.as=null
   this.gente.delete(ws)
   this.empresas.alSalir(j,resto,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
   if(j.nombre)this.avisar(j,JSON.stringify({t:'sale',de:j.id}),resto)

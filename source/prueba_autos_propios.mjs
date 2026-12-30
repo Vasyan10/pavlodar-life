@@ -95,7 +95,7 @@ const veGr=claveVehiculoDueno()
  assert.equal(parq?.x,120)
  assert.equal(parq?.z,-40)
  assert.ok(!inv2.enviados.some(m=>m.t==='ap'&&m.op==='sale'&&m.id===inv2.id),'pasajero permanece sentado al bajar conductor')
- assert.deepEqual(inv2.deserializeAttachment().as,[dueno.id,1])
+ assert.deepEqual(inv2.deserializeAttachment().as,[dueno.id,1,'grandeur2017'])
 
  // Tras bajarse, Invitado1 ya NO puede enviar grandeur2017 en f
  mesa.msg(inv1,{t:'f',ve:veGr,b:0,v:100})
@@ -129,7 +129,7 @@ const veGr=claveVehiculoDueno()
  mesa.cerrar(drv)
  // Coche parqueado en (77, 88), pasajero sigue sentado
  assert.equal(pas.enviados.find(m=>m.t==='ap'&&m.op==='parquea')?.x,77)
- assert.deepEqual(pas.deserializeAttachment().as,[dueno.id,1])
+ assert.deepEqual(pas.deserializeAttachment().as,[dueno.id,1,'default'])
  // Al desconectarse el dueño, el pasajero sí baja y el coche desaparece
  pas.limpiar()
  mesa.cerrar(dueno)
@@ -152,7 +152,7 @@ const veGr=claveVehiculoDueno()
  m2.sumar(nuevo,e2.getWebSockets())
  const hola=nuevo.enviados.find(m=>m.t==='hola')
  assert.equal(hola.autos?.length,1,'coche personal sobrevive hibernación DO')
- assert.deepEqual(hola.jugadores.find(j=>j.id===pas.id)?.as,[dueno.id,1],'asiento sobrevive hibernación DO')
+ assert.deepEqual(hola.jugadores.find(j=>j.id===pas.id)?.as,[dueno.id,1,'default'],'asiento sobrevive hibernación DO')
  // Retirar el coche tras hibernación expulsa al pasajero restaurado
  pas.limpiar()
  m2.msg(dueno,{t:'ap',op:'quitar'})
@@ -212,7 +212,7 @@ const veGr=claveVehiculoDueno()
  licencia=true
  assert.equal(ap.puedePasarAlVolante,true)
  assert.equal(ap.pasarAlVolante(),true)
- assert.deepEqual(enviados.at(-1),{t:'ap',op:'subir',dueno:'owner1',asiento:0})
+ assert.deepEqual(enviados.at(-1),{t:'ap',op:'subir',dueno:'owner1',asiento:0,cid:'default'})
 
  // Como dueño: su autoLocal sigue al invitado que lo conduce y NO se duplica en autosDejados
  ap.alDesconectar()
@@ -228,6 +228,94 @@ const veGr=claveVehiculoDueno()
  ap.actualizar()
  assert.equal(autoLocal.x,55)
  assert.equal(autoLocal.z,-22)
+}
+
+
+// 5. Múltiples coches simultáneos (límite 5 normal, sin límite práctico dueño), candado L, expulsar y hibernación
+{
+ const {mesa,sockets,estado}=hacerMesa({codigoDueno:'test-secret-2026'})
+ const normal=unir(mesa,estado,'Normal5',0,0)
+ const vasyan=unir(mesa,estado,'Vasyan',0,0)
+ const guest=unir(mesa,estado,'GuestLock',2,0)
+ const guest2=unir(mesa,estado,'GuestPas2',3,0)
+
+ // Verificar Vasyan como dueño
+ mesa.msg(vasyan,{t:'dueno',codigo:'test-secret-2026'})
+ await mesa.esperar()
+ assert.equal(vasyan.deserializeAttachment().dueno,true)
+
+ // Jugador normal puede invocar hasta 5 coches distintos; el 6º se rechaza con motivo 'limite'
+ for(let i=1;i<=5;i++){
+  mesa.msg(normal,{t:'ap',op:'poner',cid:'car_'+i,pid:'car_'+i,ve:'c/logan2/ffffff',x:i*5,z:0,n:0,a:0})
+ }
+ assert.equal(normal.deserializeAttachment().aps?.length,5)
+ // Re-invocar car_1 reemplaza la misma copia (sigue en 5)
+ mesa.msg(normal,{t:'ap',op:'poner',cid:'car_1',pid:'car_1',ve:'c/logan2/ffffff',x:99,z:0,n:0,a:0})
+ assert.equal(normal.deserializeAttachment().aps?.length,5)
+ normal.limpiar()
+ mesa.msg(normal,{t:'ap',op:'poner',cid:'car_6',pid:'car_6',ve:'c/logan2/ffffff',x:30,z:0,n:0,a:0})
+ assert.equal(normal.enviados.find(m=>m.t==='ap'&&m.op==='no')?.motivo,'limite')
+
+ // Dueño verificado puede invocar más de 5 coches (6+)
+ for(let i=1;i<=6;i++){
+  mesa.recordar(vasyan).pocas=20;mesa.recordar(normal).pocas=20
+  mesa.msg(vasyan,{t:'ap',op:'poner',cid:'own_'+i,pid:'own_'+i,ve:'c/mazda3/111111',x:i*4,z:10,n:0,a:0})
+ }
+ assert.equal(vasyan.deserializeAttachment().aps?.length,6)
+
+ // Retirar un coche concreto deja los otros 4
+ mesa.msg(normal,{t:'ap',op:'quitar',cid:'car_2'})
+ assert.equal(normal.deserializeAttachment().aps?.length,4)
+
+ // Candado: dueño cierra car_1 -> servidor bloquea al invitado como conductor Y como pasajero
+ normal.limpiar();guest.limpiar()
+ mesa.msg(normal,{t:'ap',op:'cerrar',cid:'car_1',cerrado:true})
+ assert.equal(guest.enviados.find(m=>m.t==='ap'&&m.op==='candado'&&m.cid==='car_1')?.cerrado,true)
+
+ // Invitado intenta subir a car_1 (conductor y pasajero) -> rechazado con 'cerrado'
+ mesa.msg(guest,{t:'p',d:[99,0,0,0,0,0,0,0,0,0,0]})
+ guest.limpiar()
+ mesa.msg(guest,{t:'ap',op:'subir',dueno:normal.id,cid:'car_1',asiento:0})
+ assert.equal(guest.enviados.find(m=>m.t==='ap'&&m.op==='no')?.motivo,'cerrado')
+ guest.limpiar()
+ mesa.msg(guest,{t:'ap',op:'subir',dueno:normal.id,cid:'car_1',asiento:1})
+ assert.equal(guest.enviados.find(m=>m.t==='ap'&&m.op==='no')?.motivo,'cerrado')
+
+ mesa.recordar(normal).pocas=20;mesa.recordar(guest).pocas=20;mesa.recordar(guest2).pocas=20
+ // El dueño SIEMPRE puede subir a su coche cerrado
+ normal.limpiar()
+ mesa.msg(normal,{t:'p',d:[99,0,0,0,0,0,0,0,0,0,0]})
+ mesa.msg(normal,{t:'ap',op:'subir',dueno:normal.id,cid:'car_1',asiento:0})
+ assert.equal(normal.enviados.find(m=>m.t==='ap'&&m.op==='entra'&&m.cid==='car_1')?.a,0)
+ mesa.msg(normal,{t:'ap',op:'bajar',x:99,z:0,n:0,a:0})
+
+ // El invitado NO puede desbloquear el coche del dueño
+ guest.limpiar()
+ mesa.msg(guest,{t:'ap',op:'cerrar',cid:'car_1',cerrado:false})
+ assert.equal(normal.deserializeAttachment().aps.find(c=>c.cid==='car_1')?.cerrado,true)
+
+ // Dueño abre car_1 -> invitados suben (driver + pasajero) -> dueño los expulsa con op:'expulsar'
+ mesa.msg(normal,{t:'ap',op:'cerrar',cid:'car_1',cerrado:false})
+ mesa.msg(guest2,{t:'p',d:[99,1,0,0,0,0,0,0,0,0,0]})
+ mesa.msg(guest,{t:'ap',op:'subir',dueno:normal.id,cid:'car_1',asiento:0})
+ mesa.msg(guest2,{t:'ap',op:'subir',dueno:normal.id,cid:'car_1',asiento:1})
+ guest.limpiar();guest2.limpiar()
+ mesa.msg(normal,{t:'ap',op:'expulsar',cid:'car_1'})
+ assert.equal(guest.enviados.find(m=>m.t==='ap'&&m.op==='sale'&&m.id===guest.id)?.motivo,'expulsado')
+ assert.equal(guest2.enviados.find(m=>m.t==='ap'&&m.op==='sale'&&m.id===guest2.id)?.motivo,'expulsado')
+ assert.equal(guest.deserializeAttachment().as,undefined)
+ assert.equal(guest2.deserializeAttachment().as,undefined)
+
+ // Hibernación DO conserva múltiples coches y su estado cerrado
+ mesa.msg(normal,{t:'ap',op:'cerrar',cid:'car_1',cerrado:true})
+ const {mesa:m2,estado:e2}=hacerMesa({},sockets)
+ const nuevo=hacerWs()
+ e2.acceptWebSocket(nuevo)
+ m2.sumar(nuevo,e2.getWebSockets())
+ const hola=nuevo.enviados.find(m=>m.t==='hola')
+ const normAutos=hola.autos.filter(a=>a.dueno===normal.id)
+ assert.equal(normAutos.length,4,'4 coches sobreviven hibernación')
+ assert.equal(normAutos.find(a=>a.cid==='car_1')?.cerrado,true,'candado sobrevive hibernación')
 }
 
 console.log('OK prueba_autos_propios (entidad servidor, Grandeur invitado, puerta/U, carreras, hibernación DO y autosDejados)')

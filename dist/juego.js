@@ -709,7 +709,7 @@ const gruzPerevozka=cargaUrbana({T,scene,p,altura,say,hud:$('#hud'),gente,parque
   }
  }})
 const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,blocked,
- obtenerAutoLocal:()=>garajeJuego?.estado?.().autoActivo||null,
+ obtenerAutoLocal:cid=>garajeJuego?.obtenerAuto?.(cid)||null,
  tieneLicencia:()=>escuela.tieneLicencia(),
  alConducirAjeno:(auto,loc,esDueno)=>{
   if(esDueno&&loc){
@@ -1201,8 +1201,8 @@ function use(){
  const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=2.8||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+1.2||!escuela.tieneLicencia())
  const usarPas=!usarAp&&!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
  if(puesto&&(jugadorSalud.vida<100||(!cerca&&!usarAp&&!usarPas))&&comer(puesto))return
- if(usarAp&&cercaAp.esDueno&&!escuela.tieneLicencia()){const rechazo=restriccionVehiculo(garajeJuego?.estado?.().autoActivo);if(rechazo){soltarVista();say(tr(rechazo));uiTime=-1e4;return}}
- if(usarAp){soltarVista();red.pedirAutoPropio(cercaAp.dueno,cercaAp.asiento);uiTime=-1e4;return}
+ if(usarAp&&cercaAp.esDueno&&!escuela.tieneLicencia()){const rechazo=restriccionVehiculo(garajeJuego?.obtenerAuto?.(cercaAp.cid));if(rechazo){soltarVista();say(tr(rechazo));uiTime=-1e4;return}}
+ if(usarAp){soltarVista();red.pedirAutoPropio(cercaAp.dueno,cercaAp.asiento,cercaAp.cid);uiTime=-1e4;return}
  if(usarPas){soltarVista();red.pedirPasajero(cercaPas.id);uiTime=-1e4;return}
  const robo=!camionGruz&&ocupado(cerca)
  soltarVista();const anterior=p.seat,msg=enter(piso,bajarConductor,camionGruz)
@@ -1321,6 +1321,11 @@ addEventListener('keydown',e=>{
   if(!campo)use()
  }
  if(e.code==='KeyU'&&!e.repeat&&red.puedePasarAlVolante){red.pasarAlVolante();uiTime=-1e4;return}
+ if(e.code==='KeyL'&&!e.repeat&&!e.isComposing){
+  const t=e.composedPath?.()[0]||e.target
+  const campo=t?.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(t?.tagName)||t?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]')
+  if(!campo&&garajeJuego.alternarCandado()){uiTime=-1e4;return}
+ }
  if(e.code==='KeyC')switchCam()
  if(e.code==='KeyV')panorama()
  if(e.code==='KeyR'&&!esPavlodar){volver()}
