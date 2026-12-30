@@ -13,9 +13,13 @@ import {pintarBus} from './rotulosBus.js'
 import {esPlacaKz} from './garajeConfig.js'
 import {aplicarDetallesGrandeur,quitarDetallesGrandeur} from './grandeurDetalles.js'
 import {esModeloErtis,aplicarErtis,quitarErtis} from './ertis.js'
+import {создатьФлот} from './avtoparkTrafico.js'
 import {plan} from './planificador.js'
 import {T,scene,camera,Batch,V,pick,mats,PI,clamp,hour,mobile} from './render.js'
 export const cars=[],traffic=[]
+let флот=null
+try{флот=создатьФлот({T,scene,mobile})}catch(e){console.warn(e)}
+if(typeof location!=='undefined'&&new URLSearchParams(location.search).has('prueba'))globalThis.__avtoparkTrafico=()=>флот&&флот.состояние()
 const negro=0x101316,goma=0x202126,acero=0xb5babd,blanco=0xffffff
 const {cos,sin,abs,pow,hypot}=Math
 const punto=(x,y,r,g)=>{g.beginPath();g.arc(x,y,r,0,PI*2);g.fill()}
@@ -1243,7 +1247,7 @@ function anticiparAutos(lista,p,moviles){
  const avance=p.seat?(p.v||0)*2:0,alcance=radio+abs(avance)
  const dx=velX*2,dz=velZ*2
  for(const q of lista){
-  if(!q.real||q.detalles||!q.obj.visible)continue
+  if(!q.real||q.detalles||!q.obj.visible||q.flota)continue
   const d2=(q.x-p.x)**2+(q.z-p.z)**2
   if(d2>=alcance**2&&q!==p.seat)continue
   const previsto=avance&&(q.x-p.x-dx)**2+(q.z-p.z-dz)**2<Math.min(d2,radio**2)
@@ -1278,6 +1282,11 @@ function montarAuto(p){
 // evita alternar en el límite y conserva los detalles ya montados.
 function mostrar(q,p,dt,conductor){
  if(!q.obj.visible)return
+ if(флот&&флот.скрытьЕслиФлот(q)){
+  const d2=(q.x-p.x)**2+(q.z-p.z)**2
+  if(d2>=(mobile?340:530)**2){if(q.sombra)q.sombra.visible=false;return}
+  return
+ }
  const d2=(q.x-p.x)**2+(q.z-p.z)**2
  if(q.sport)return mostrarDeportivo(q,detalle(q,p,d2))
  if(q.ertis){
@@ -1597,6 +1606,7 @@ export function mostrarAutos(p,dt){
  }
  const v=p.seat?p.v||0:0
  velX=v?sin(p.a)*v:0;velZ=v?-cos(p.a)*v:0
+ if(флот)флот.обновить([traffic,cars],p,presion>=24)
  const montados=montarAuto(p)
  loteReal.cuadro++;manchasUsadas=0
  for(const q of traffic)mostrar(q,p,dt,!q.tomado||q===p.seat)
