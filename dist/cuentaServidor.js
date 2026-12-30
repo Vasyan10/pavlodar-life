@@ -45,7 +45,7 @@ export function iniciarCuentaServidor({red,alEstado}={}){
  let horaServidor=null
  function horaDe(m){horaServidor=Number.isFinite(m.ahoraServidor)?m.ahoraServidor:null}
 
- async function comprarLicenciaTrabajo(trabajo,dias,opId){
+ async function comprarLicenciaTrabajo(trabajo,dias,opId,camion=null){
   const disponible=()=>autenticado&&!!red?.activo
   if(!disponible())return {ok:false,codigo:'sin_conexion'}
   const cuenta=estadoAlmacen().cuentaId
@@ -60,7 +60,7 @@ export function iniciarCuentaServidor({red,alEstado}={}){
    const terminar=r=>{clearTimeout(timer);comprasTrabajo.delete(opId);resolve(r)}
    const timer=setTimeout(()=>terminar({ok:false,codigo:'tiempo'}),10000)
    comprasTrabajo.set(opId,terminar)
-   if(!red.enviarExtra?.({t:'cuenta_licencia_trabajo',opId,trabajo,dias}))terminar({ok:false,codigo:'sin_conexion'})
+   if(!red.enviarExtra?.(camion?{t:'cuenta_camion',opId,camion,trabajo}:{t:'cuenta_licencia_trabajo',opId,trabajo,dias}))terminar({ok:false,codigo:'sin_conexion'})
   })
  }
 
@@ -187,8 +187,8 @@ export function iniciarCuentaServidor({red,alEstado}={}){
 
  function manejarMensaje(m){
   if(!m||typeof m.t!=='string')return false
-  if(m.t==='cuenta'||m.t==='cuenta_mov'||m.t==='cuenta_licencia_trabajo')horaDe(m)
-  if(m.t==='cuenta_licencia_trabajo'){
+  if(m.t==='cuenta'||m.t==='cuenta_mov'||m.t==='cuenta_licencia_trabajo'||m.t==='cuenta_camion')horaDe(m)
+  if(m.t==='cuenta_licencia_trabajo'||m.t==='cuenta_camion'){
    if(m.estado){
     estadoRemoto=m.estado
     servidorSaldo=Math.max(0,Math.floor(Number(m.estado.saldo)||0))
@@ -290,6 +290,7 @@ export function iniciarCuentaServidor({red,alEstado}={}){
   notificarExamen,
   autenticar,
   comprarLicenciaTrabajo,
+  comprarCamion:(camion,trabajo,opId)=>comprarLicenciaTrabajo(trabajo,0,opId,camion),
   horaServidor:()=>horaServidor,
   actualizarEstado(){if(autenticado&&red?.activo)return !!red.enviarExtra?.({t:'cuenta_estado'});return false},
   vaciarCola:()=>vaciarCola(true),

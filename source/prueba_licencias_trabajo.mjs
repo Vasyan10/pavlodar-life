@@ -248,5 +248,110 @@ assert.equal(gruz.estado().turno,false,'после доставки смена �
  assert.equal(await saldo(),5000)
  assert.equal((await almacen.get('cta:damir')).licenciasTrabajo.carga,rc.hasta)
 }
+
+cli.vaciarCola();for(let i=0;i<10;i++)await flush()
+// Свои грузовики: сервер одновременно списывает деньги и записывает владение.
+{
+ const comprarCamion=(opId,camion='semi',trabajo='carga',extra={})=>enviar(j,{t:'cuenta_camion',opId,camion,trabajo,...extra})
+ let c=await almacen.get('cta:damir')
+ c.saldo=100000;c.licenciasTrabajo={carga:t+30*DIA,dalnoboi:t+30*DIA};await almacen.put('cta:damir',c)
+ j.d=[C.puntoLicenciaTrabajo('carga').x,C.puntoLicenciaTrabajo('carga').z]
+ assert.equal((await comprarCamion('tr-poor')).codigo,'sin_saldo')
+ assert.equal(await saldo(),100000)
+ assert.equal((await comprarCamion('tr-bad','toString')).codigo,'camion_invalido')
+ assert.equal((await comprarCamion('tr-bad2','kamaz','dalnoboi')).codigo,'trabajo_invalido')
+ c=await almacen.get('cta:damir');c.saldo=100000000;await almacen.put('cta:damir',c)
+ await sync()
+ j.d=[0,0];assert.equal((await comprarCamion('tr-far')).codigo,'lejos')
+ j.d=[C.puntoLicenciaTrabajo('carga').x,C.puntoLicenciaTrabajo('carga').z]
+
+ // Покупка закрыта порогами клиента.
+ p.seat=null
+ camello.totales.taxi=20
+ let entregas=JSON.parse(A.leerPartida('carga')).entregas
+ assert.ok(entregas<20)
+ const panelG=hudG.children[0]
+ genteG.lista[0].alHablar()
+ globalThis.__kabinety=null;delete globalThis.__kabinety
+ await panelG.querySelector('[data-comprar-camion]').onclick()
+ assert.equal(await saldo(),100000000,'первое нажатие только запрашивает подтверждение')
+ assert.match(panelG.innerHTML,/Confirmar compra del camión/)
+
+ c=await almacen.get('cta:damir')
+ const guardarC=c.licenciasTrabajo
+ c.licenciasTrabajo={};await almacen.put('cta:damir',c)
+ assert.equal((await comprarCamion('tr-nolic')).codigo,'sin_licencia_trabajo')
+ c.licenciasTrabajo=guardarC;await almacen.put('cta:damir',c)
+
+ await panelG.querySelector('[data-comprar-camion]').onclick()
+ assert.equal(await saldo(),100000000-14950000)
+ assert.equal(arsenal.plata,100000000-14950000)
+ assert.deepEqual(gruz.estado().camiones,['kamaz'])
+ assert.deepEqual(JSON.parse(A.leerPartida('carga')).camiones,['kamaz'])
+
+ // Новый контроллер с сохранёнными 30 доставками.
+ const g2=A.leerPartida('carga')
+ A.guardarPartida('carga',JSON.stringify({...JSON.parse(g2),entregas:30}))
+ const elementos=el(),gente2={lista:[],crear(d){this.lista.push(d);return d},abrir(){},soltar(){}}
+ const g=cargaUrbana({T,scene:new Obj(),p,altura:()=>0,say:m=>mensajes.push(m),hud:elementos,gente:gente2,parqueo,camello,soltarAuto(){}})
+ const panel2=elementos.children[0]
+ const modos=[]
+ panel2.querySelectorAll=sel=>sel==='[data-modo]'?modos:[]
+ modos.push({dataset:{modo:'carga'}},{dataset:{modo:'dalnoboi'}})
+ gente2.lista[0].alHablar()
+ modos[1].onclick()
+ await panel2.querySelector('[data-comprar-camion]').onclick()
+ await panel2.querySelector('[data-comprar-camion]').onclick()
+ assert.equal(await saldo(),100000000-14950000-24850000)
+ assert.deepEqual((await almacen.get('cta:damir')).carga.camiones,['kamaz','semi'])
+
+ const pareja=await Promise.all([comprarCamion('tr-a','semi'),comprarCamion('tr-b','semi')])
+ assert.deepEqual(pareja.map(r=>r.codigo),['ya_tiene','ya_tiene'])
+ assert.equal(await saldo(),100000000-14950000-24850000)
+
+ async function entregar(ctrl){
+  p.seat=ultimo;ctrl.actualizar(.1,0)
+  assert.equal(ctrl.estado().fase,'recoger')
+  const bruta=ctrl.estado().bruta,antes=arsenal.plata
+  ir(ctrl.estado().origen);assert.equal(ctrl.usar(),true)
+  ir(ctrl.estado().destino);assert.equal(ctrl.usar(),true)
+  return {bruta,recibido:arsenal.plata-antes}
+ }
+ panel2.querySelector('[data-propio]').onclick()
+ assert.equal(g.estado().turno,true)
+ assert.equal(g.estado().modo,'dalnoboi')
+ assert.equal(g.estado().propio,true)
+ let e=await entregar(g)
+ assert.equal(e.recibido,e.bruta)
+ g.terminar();p.seat=null
+
+ gente2.lista[0].alHablar()
+ modos[0].onclick()
+ panel2.querySelector('[data-propio]').onclick()
+ assert.equal(g.estado().propio,true)
+ e=await entregar(g);assert.equal(e.recibido,e.bruta)
+ g.terminar();p.seat=null
+
+ // Аренда остаётся доступна и по-прежнему удерживает 10%.
+ gente2.lista[0].alHablar()
+ panel2.querySelector('[data-rent]').onclick()
+ assert.equal(g.estado().turno,true)
+ assert.equal(g.estado().propio,false)
+ e=await entregar(g);assert.equal(e.recibido,e.bruta-Math.round(e.bruta*.1))
+ g.terminar();p.seat=null
+
+ // Без лицензии на работу свой грузовик не выдаётся.
+ c=await almacen.get('cta:damir');c.licenciasTrabajo={};await almacen.put('cta:damir',c);await sync()
+ gente2.lista[0].alHablar();panel2.querySelector('[data-propio]').onclick()
+ assert.equal(g.estado().turno,false)
+ assert.equal((await comprarCamion('tr-owner','kamaz_mejor')).codigo,'sin_licencia_trabajo')
+ j.dueno=true
+ assert.equal((await comprarCamion('tr-owner2','kamaz_mejor')).codigo,undefined)
+ delete j.dueno
+ await sync()
+ assert.deepEqual((await enviar(j,{t:'cuenta_estado'})).estado.carga.camiones,['kamaz','semi','kamaz_mejor'])
+ assert.deepEqual(JSON.parse(A.leerPartida('carga')).camiones,['kamaz','semi','kamaz_mejor'])
+}
+
 console.log('Лицензии на работу: серверная оплата, продление, смены, истечение и чужие машины проверены')
 process.exit(0)

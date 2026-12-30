@@ -1,6 +1,16 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "Este camión no está comprado":"You don't own this truck",
+ "Camión propio listo, sin alquiler. Sube al camión.":"Your truck is ready, with no rental fee. Get in the truck.",
+ "Este camión aún no está disponible":"This truck is not available yet",
+ "Comprado: {camion}":"Purchased: {camion}",
+ "Trabajar en mi camión: {camion} (sin alquiler)":"Work with my truck: {camion} (no rental)",
+ "Confirmar compra del camión: {precio}":"Confirm truck purchase: {precio}",
+ "Comprar {camion} por {precio}":"Buy {camion} for {precio}",
+ "Entregado: {lugar}. +{plata}":"Delivered: {lugar}. +{plata}",
+ "Sube a tu camión":"Get in your truck",
+ "Pedido: {km} km por carretera · {plata}, sin alquiler":"Order: {km} km by road · {plata}, no rental",
  "El propietario te quitó el puesto de jefe del АвтоЦОН.":"The owner removed you from the АвтоЦОН boss position.",
  "Larga distancia":"Long-haul",
  "Alquilar tractocamión":"Rent semi-truck",

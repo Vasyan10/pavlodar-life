@@ -1,7 +1,7 @@
 // Городские грузоперевозки, часть 1: аренда грузовика на площадке, заказ NPC, погрузка и доставка.
 // Площадка и точки погрузки: /workspace/shared/obekty.json, loadingPoint и accessPath.
 // Ставки: /workspace/shared/ceny.json, designSuggestion.city_freight.
-// КамАЗ, улучшенный КамАЗ после 10 доставок и фура после 20. Дальнобой после 30 доставок. Позже: свой грузовик, заказы игроков.
+// КамАЗ, улучшенный КамАЗ после 10 доставок и фура после 20. Дальнобой после 30 доставок. Свои грузовики работают без аренды. Позже: заказы игроков.
 // Модель грузовика nhr и форма прицепа взяты из существующих моделей игры.
 import {tr} from './idioma.js'
 import {registrarLugar} from './lugaresJuego.js'
@@ -9,6 +9,8 @@ import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {doble,glifo} from './leyendas.js'
 import {umbralTrabajoAbierto,UMBRALES_TRABAJO} from './umbralesTrabajo.js'
+import {precioCamion} from './camionesPrecio.js'
+import {camionesServidor,alCambiarCamiones,comprarCamionPropio,textoErrorCamion} from './licenciasTrabajo.js'
 import {MIN_DALNOBOI,HORARIO_DALNOBOI,RUTAS_DALNOBOI} from './dalnoboi.js'
 import {puedeTrabajarConLicencia,avisoLicenciaTrabajo,estadoLicenciaTrabajoTexto,finLicenciaTrabajo,textoLicenciaTrabajo,pintarBloqueLicenciaTrabajo,posicionDespachadorTrabajo,salirOficinaTrabajo} from './licenciasTrabajo.js'
 
@@ -274,8 +276,16 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
 
  let registro={}
  try{registro=JSON.parse(leerPartida('carga'))||{}}catch{}
- const totales={entregas:registro.entregas|0,ganado:registro.ganado||0,dalnoboi:registro.dalnoboi|0,ganadoDalnoboi:registro.ganadoDalnoboi||0}
+ const totales={entregas:registro.entregas|0,ganado:registro.ganado||0,dalnoboi:registro.dalnoboi|0,ganadoDalnoboi:registro.ganadoDalnoboi||0,
+  camiones:camionesServidor()??(Array.isArray(registro.camiones)?registro.camiones.filter(id=>precioCamion(id)):[])}
  const guardar=()=>guardarPartida('carga',JSON.stringify(totales))
+ let propioTurno=false,emitirPropio=false,comprandoCamion=false,confirmarCamion=null
+ const tieneCamion=id=>(camionesServidor()??[]).includes(id)
+ const tarifaArriendo=()=>propioTurno?0:arriendo
+ alCambiarCamiones(camiones=>{
+  if(JSON.stringify(totales.camiones)!==JSON.stringify(camiones)){totales.camiones=camiones;guardar()}
+  if(abierto&&!turno)pintarПанель()
+ })
 
  const estilo=document.createElement('style')
  estilo.textContent='#cargaPanel{max-height:82vh;overflow:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:min(460px,92vw);pointer-events:auto;background:#0c171cf2;border:1px solid #e0a03080;border-radius:18px;padding:15px 17px;box-shadow:0 12px 38px #000a;font-size:14px;line-height:1.4;z-index:12;color:#fff}'
@@ -388,6 +398,8 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   if(!nivelCamionAbierto(nivel,totales.entregas,tieneLicencia())){
    say(tr('Este camión se abre después de {n} entregas',{n:nivel.desde}));return
   }
+  const propio=typeof emitirPropio!=='undefined'&&emitirPropio
+  if(propio&&!tieneCamion(nivel.id)){say(tr('Este camión no está comprado'));return}
   if(!salirOficinaTrabajo()){say(textoLicenciaTrabajo('salida'));return}
   const q=parqueo.prestar({modelo:nivel.modelo,color:nivel.color??0xd97706,placa:'KZ 153 GR'})
   if(!q){
@@ -396,6 +408,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   }
   const L=PLATAFORMA_GRUZ.camion
   nivelTurno=nivel
+  if(typeof propioTurno!=='undefined')propioTurno=propio
   restaurarCamion=prepararCamion(T,q,nivel)
   q.deTrabajo='carga'
   q.salud=100;q.desplazado=false;q.tomado=false
@@ -404,9 +417,36 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   camion=q
   turno=true;turnoViajes=0;turnoPago=0;fase='abordar';historial=[]
   ponerMarca(camion)
-  say(tr('Camión alquilado. El alquiler del 10% se descuenta de cada pago. Sube al camión.'))
+  say(tr(propio?'Camión propio listo, sin alquiler. Sube al camión.':'Camión alquilado. El alquiler del 10% se descuenta de cada pago. Sube al camión.'))
   cerrar()
   pintarHud()
+ }
+
+ async function comprarCamion(){
+  if(turno||comprandoCamion)return
+  const nivel=largo?NIVEL_DALNOBOI:nivelElegido
+  if(!tieneLicencia()){say(tr('Para carga urbana se requiere licencia de conducir'));return}
+  if(!puedeTrabajarConLicencia(tipoLicencia())){say(avisoLicenciaTrabajo(tipoLicencia()));return}
+  if(!puertaAbierta()||!nivelCamionAbierto(nivel,totales.entregas,tieneLicencia())){
+   say(tr('Este camión aún no está disponible'));return
+  }
+  if(tieneCamion(nivel.id))return
+  const precio=precioCamion(nivel.id)
+  if(arsenal.plata<precio){say(tr('Te faltan {plata}',{plata:pesos(precio-(arsenal.plata||0))}));return}
+  if(confirmarCamion!==nivel.id){confirmarCamion=nivel.id;pintarПанель();return}
+  confirmarCamion=null
+  comprandoCamion=true
+  const trabajo=tipoLicencia()
+  try{
+   const r=await comprarCamionPropio(nivel.id,trabajo,{confirmado:true})
+   if(r.ok)say(tr('Comprado: {camion}',{camion:tr(nivel.nombre)}))
+   else if(r.codigo==='sin_saldo')say(tr('Te faltan {plata}',{plata:pesos(Math.max(0,precio-(arsenal.plata||0)))}))
+   else if(r.codigo==='sin_licencia_trabajo')say(avisoLicenciaTrabajo(trabajo))
+   else if(r.codigo!=='ya_tiene')say(textoErrorCamion(r.codigo))
+  }finally{
+   comprandoCamion=false
+   if(abierto)pintarПанель()
+  }
  }
 
  function abrir(){
@@ -440,6 +480,12 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   const accion=turno
    ?'<button data-fin="1">'+tr('Terminar turno')+'</button>'
    :'<button data-rent="1"'+(лицензия&&abiertoДоступ?'':' disabled')+'>'+tr(largo?'Alquilar tractocamión':'Alquilar camión')+'</button>'
+  const nivelPanel=largo?NIVEL_DALNOBOI:nivelElegido
+  const licenciaTrabajo=puedeTrabajarConLicencia(tipoLicencia())
+  const puedePanel=лицензия&&abiertoДоступ&&nivelCamionAbierto(nivelPanel,totales.entregas,лицензия)&&licenciaTrabajo
+  const propioPanel=turno?'':'<div>'+(tieneCamion(nivelPanel.id)
+   ?'<button data-propio="1"'+(puedePanel?'':' disabled')+'>'+tr('Trabajar en mi camión: {camion} (sin alquiler)',{camion:tr(nivelPanel.nombre)})+'</button>'
+   :'<button data-comprar-camion="'+nivelPanel.id+'"'+(puedePanel&&!comprandoCamion?'':' disabled')+'>'+tr(confirmarCamion===nivelPanel.id?'Confirmar compra del camión: {precio}':'Comprar {camion} por {precio}',{camion:tr(nivelPanel.nombre),precio:pesos(precioCamion(nivelPanel.id))})+'</button>')+'</div>'
   const modos=turno?'':'<div>'+[['carga',tr('Carga urbana'),!largo],['dalnoboi',tr('Larga distancia'),largo]].map(([id,nombre,activo])=>
    '<button data-modo="'+id+'" aria-pressed="'+activo+'"'+(activo?' style="outline:2px solid #fff"':'')+'>'+nombre+'</button>').join('')+'</div>'
   caja.innerHTML='<header><h3>'+tr(largo?'Larga distancia':'Carga urbana')+'</h3><button class="salir">'+doble(tr('Salir (F)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
@@ -449,11 +495,13 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    +'<p>'+tr('Viajes completados: {n}',{n:largo?totales.dalnoboi:totales.entregas})+'</p>'
    +eleccion
    +accion
+   +propioPanel
   pintarBloqueLicenciaTrabajo(caja,tipoLicencia(),{jugador:p,say})
   for(const boton of caja.querySelectorAll?.('[data-modo]')??[]){
    boton.onclick=()=>{
     if(turno)return
     largo=boton.dataset?.modo==='dalnoboi'
+    confirmarCamion=null
     pintarПанель()
    }
   }
@@ -464,11 +512,19 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
     if(!n||turno)return
     if(!nivelCamionAbierto(n,totales.entregas,tieneLicencia()))return
     nivelElegido=n
+    confirmarCamion=null
     pintarПанель()
    }
   }
   const rent=caja.querySelector('[data-rent]')
   if(rent)rent.onclick=арендовать
+  const comprar=caja.querySelector('[data-comprar-camion]')
+  if(comprar)comprar.onclick=comprarCamion
+  const propio=caja.querySelector('[data-propio]')
+  if(propio)propio.onclick=()=>{
+   emitirPropio=true
+   try{арендовать()}finally{emitirPropio=false}
+  }
   const fin=caja.querySelector('[data-fin]')
   if(fin)fin.onclick=()=>{terminar();cerrar()}
  }
@@ -491,7 +547,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   }
   if(fase==='llevar'&&cargado&&cerca(destino)){
    const bruto=pedidoFijo.bruta
-   const alquiler=Math.round(bruto*arriendo)
+   const alquiler=Math.round(bruto*tarifaArriendo())
    const pago=bruto-alquiler
    arsenal.sumar(pago)
    turnoViajes++;turnoPago+=pago
@@ -499,7 +555,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    else{totales.entregas++;totales.ganado+=pago}
    guardar()
    cargado=false
-   say(tr('Entregado: {lugar}. +{plata} · alquiler 10%: −{renta}',{lugar:etiquetaPunto(destino),plata:pesos(pago),renta:pesos(alquiler)}))
+   say(propioTurno?tr('Entregado: {lugar}. +{plata}',{lugar:etiquetaPunto(destino),plata:pesos(pago)}):tr('Entregado: {lugar}. +{plata} · alquiler 10%: −{renta}',{lugar:etiquetaPunto(destino),plata:pesos(pago),renta:pesos(alquiler)}))
    elegirPedido()
    pintarHud()
    return true
@@ -511,13 +567,13 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   if(!turno){hudTurno.hidden=true;return}
   hudTurno.hidden=false
   let obj=''
-  if(fase==='abordar')obj=tr('Sube al camión alquilado')
+  if(fase==='abordar')obj=tr(propioTurno?'Sube a tu camión':'Sube al camión alquilado')
   else if(fase==='recoger')obj=tr('Carga: {lugar}. Detente y pulsa F',{lugar:etiquetaPunto(origen)})
   else if(fase==='llevar')obj=tr('Entrega: {lugar}. Detente y pulsa F',{lugar:etiquetaPunto(destino)})
   const meta=fase==='llevar'?destino:fase==='recoger'?origen:camion
   const dist=meta?Math.round(Math.hypot(meta.x-p.x,meta.z-p.z))+' м':''
   hudTurno.innerHTML='<b>'+tr(largo?'Larga distancia':'Carga urbana')+'</b><div>'+obj+'</div><div>'+dist+' · '+pesos(turnoPago)+' · '+tr('viajes: {n}',{n:largo?totales.dalnoboi:totales.entregas})+'</div>'
-   +(pedidoFijo?'<div>'+tr('Pedido: {km} km por carretera · {plata} después del alquiler',{km:(pedidoFijo.ruta/1000).toFixed(1),plata:pesos(pedidoFijo.bruta-Math.round(pedidoFijo.bruta*arriendo))})+'</div>':'')
+   +(pedidoFijo?'<div>'+tr(propioTurno?'Pedido: {km} km por carretera · {plata}, sin alquiler':'Pedido: {km} km por carretera · {plata} después del alquiler',{km:(pedidoFijo.ruta/1000).toFixed(1),plata:pesos(pedidoFijo.bruta-Math.round(pedidoFijo.bruta*tarifaArriendo()))})+'</div>':'')
    +'<div>'+estadoLicenciaTrabajoTexto(tipoLicencia())+'</div>'
    +(puedeTrabajarConLicencia(tipoLicencia())?'':'<div>'+textoLicenciaTrabajo('terminar')+'</div>')
    +'<button data-fin="1">'+tr('Terminar turno')+'</button>'
@@ -558,7 +614,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    return lista
   },
   terminar,
-  estado:()=>({modo:largo?'dalnoboi':'carga',dalnoboi:totales.dalnoboi,nivel:nivelTurno.id,turno,fase,origen,destino,ruta:pedidoFijo?.ruta??null,previo:pedidoFijo?.previo??null,bruta:pedidoFijo?.bruta??null,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo,modelo:camion.real,largo:(camion.semilargo||0)*2,remolque:!!camion.obj?.getObjectByName?.('semirremolqueGruz')}:null,pruebaSalto,plata:arsenal.plata,jugador:{x:p.x,z:p.z,a:p.a,v:p.v,seat:p.seat===camion}}),
+  estado:()=>({propio:propioTurno,camiones:[...totales.camiones],modo:largo?'dalnoboi':'carga',dalnoboi:totales.dalnoboi,nivel:nivelTurno.id,turno,fase,origen,destino,ruta:pedidoFijo?.ruta??null,previo:pedidoFijo?.previo??null,bruta:pedidoFijo?.bruta??null,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo,modelo:camion.real,largo:(camion.semilargo||0)*2,remolque:!!camion.obj?.getObjectByName?.('semirremolqueGruz')}:null,pruebaSalto,plata:arsenal.plata,jugador:{x:p.x,z:p.z,a:p.a,v:p.v,seat:p.seat===camion}}),
   abrirPrueba(){if(prueba){pruebaSalto=true;abrir();return true}return false},
   pruebaIr(x,z){
    if(!prueba)return false

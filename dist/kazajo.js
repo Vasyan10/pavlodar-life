@@ -1,5 +1,15 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "Este camión no está comprado":"Бұл жүк көлігі сатып алынбаған",
+ "Camión propio listo, sin alquiler. Sube al camión.":"Өз жүк көлігіңіз дайын, жалдау ақысы алынбайды. Жүк көлігіне отырыңыз.",
+ "Este camión aún no está disponible":"Бұл жүк көлігі әзірге қолжетімсіз",
+ "Comprado: {camion}":"Сатып алынды: {camion}",
+ "Trabajar en mi camión: {camion} (sin alquiler)":"Өз көлігіммен жұмыс: {camion} (жалдаусыз)",
+ "Confirmar compra del camión: {precio}":"Жүк көлігін сатып алуды растау: {precio}",
+ "Comprar {camion} por {precio}":"{camion} сатып алу: {precio}",
+ "Entregado: {lugar}. +{plata}":"Жеткізілді: {lugar}. +{plata}",
+ "Sube a tu camión":"Өз жүк көлігіңізге отырыңыз",
+ "Pedido: {km} km por carretera · {plata}, sin alquiler":"Тапсырыс: жолмен {km} км · {plata}, жалдаусыз",
  "El propietario te quitó el puesto de jefe del АвтоЦОН.":"Иесі сізді АвтоЦОН бастығы қызметінен алды.",
  "Larga distancia":"Алыс қашықтыққа тасымал",
  "Alquilar tractocamión":"Жүк тартқышты жалдау",
