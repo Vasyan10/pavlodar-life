@@ -1,7 +1,10 @@
 // Админ-панель: каждое действие разрешает сервер только подтверждённому владельцу (/owner).
+import {accionAdmin,escribirRegistro,leerRegistro} from './adminRegistro.js'
+import './adminSecciones.js'
 import {manejarLideres,OPS_LIDERES,restaurarNombrado} from './adminLideres.js'
 import {manejarBloqueos,OPS_BLOQUEOS,bloqueoActivo} from './adminBloqueos.js'
 const norm=s=>String(s??'').trim().normalize('NFC').toLowerCase()
+const LECTURAS=new Set(['estado','registro','lideres_estado','bloqueos_estado','bloqueos_comprobar'])
 const valido=s=>typeof s==='string'&&/^[A-Za-z0-9_.:-]{1,64}$/.test(s)
 
 export function esAdmin(mesa,j){
@@ -34,9 +37,10 @@ export class Admin{
   mesa.encolarAsync(async()=>{
    try{
     if(!esAdmin(mesa,j)){this.enviar(j,{t:'admin',ok:false,opId,codigo:'sin_permiso'});return}
-    const r=await this.ejecutar(j,m,todos)
-    if(r&&!r.pendiente&&(OPS_LIDERES.has(m.op)||OPS_BLOQUEOS.has(m.op)))await this.anotar(j,m,r)
+    const extra=accionAdmin(m.op)
+    const r=extra?await extra({admin:this,mesa,j,m,todos}):await this.ejecutar(j,m,todos)
     if(r?.pendiente)return
+    if(!LECTURAS.has(m.op)&&!r?.sinRegistro)await this.anotar(j,m,r)
     await this.responder(j,m,todos,r)
    }catch(e){
     console.warn('admin',e?.message||'error')
@@ -44,13 +48,6 @@ export class Admin{
    }
   })
   return true
- }
- async anotar(j,m,r){
-  const almacen=this.mesa.economia.almacen
-  const prev=await almacen.get('admin:registro')
-  const arr=Array.isArray(prev)?prev:[]
-  arr.push({t:this.mesa.ahora(),admin:j.nombre,accion:String(m.op||''),objetivo:String(m.jugador||m.apodo||m.empresa||'').slice(0,64),ok:r.ok!==false,codigo:r.ok===false?String(r.codigo||''):'',monto:null})
-  await almacen.put('admin:registro',arr.slice(-300))
  }
  async responder(j,m,todos,r){
   if(!esAdmin(this.mesa,j))return
@@ -98,10 +95,20 @@ export class Admin{
   }
   return null
  }
+ async anotar(j,m,r){
+  try{
+   const objetivo=typeof m.a==='string'?m.a:(typeof m.jugador==='string'?m.jugador:(typeof m.apodo==='string'?m.apodo:(typeof m.empresa==='string'?m.empresa:(m.op==='anuncio'?'все':''))))
+   await escribirRegistro(this.mesa,{admin:j.nombre,accion:String(m.op||''),objetivo,ok:r?.ok!==false,codigo:r?.codigo||'',monto:Number.isSafeInteger(m.monto)?m.monto:null})
+  }catch(e){console.warn('admin registro',e?.message||'error')}
+ }
  async ejecutar(j,m,todos){
   const mesa=this.mesa,eco=mesa.economia
   const fallo=codigo=>({ok:false,codigo})
   if(m.op==='estado')return {ok:true}
+  if(m.op==='registro'){
+   const pagina=Number.isSafeInteger(m.pagina)?m.pagina:1
+   return {ok:true,...await leerRegistro(mesa,pagina,8)}
+  }
   if(OPS_LIDERES.has(m.op))return manejarLideres(this,j,m,todos)
   if(OPS_BLOQUEOS.has(m.op))return manejarBloqueos(this,j,m,todos)
   const emp=mesa.empresas,mandar=(d,txt)=>mesa.mandar(d,txt),buscar=w=>mesa.recordar(w)
