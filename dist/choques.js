@@ -292,7 +292,7 @@ function buscarNormal(p,c,x,z,a,piso){
 // velocidad según el ángulo. Sólo el golpe casi de frente lo detiene.
 const desvio={x:0,z:0,a:0}
 function rozar(p,x,z,a,piso,dt){
- const c=p.seat,v=abs(p.v),signo=Math.sign(p.v)
+ const c=p.seat,v=hypot(p.v,p.vl||0),signo=Math.sign(p.v)||(p.vl?1:0)
  if(!dt)return false
  // Acelerando de frente contra lo mismo no hay nada nuevo que buscar: cada búsqueda son decenas de consultas.
  const f=c.frontal
@@ -326,9 +326,10 @@ export function conducir(p,x,z,a,piso,dt){
  const c=p.seat
  p.desvio=null
  if(c.tm)return conducirArticulado(p,c,x,z,a,dt,piso)
- if(p.v===0)return 0
+ // Машина в заносе может ехать боком и при нулевой продольной скорости.
+ if(p.v===0&&!p.vl)return 0
  plan.clear()
- const v=abs(p.v),hit=probar(c,x,z,a,piso,v,c,null)
+ const v=hypot(p.v,p.vl||0),hit=probar(c,x,z,a,piso,v,c,null)
  if(hit){
   if(hit!==1||!rozar(p,x,z,a,piso,dt)){
    if(hit===1)p.impacto=max(p.impacto||0,v)

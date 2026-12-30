@@ -1,3 +1,4 @@
+import {instalarTransicionesNpc} from './transicionNpc.js'
 import {esPavlodar} from './pavlodarMundo.js'
 import {horaKazajstan} from './horaKazajstan.js'
 import {cine,LENTE} from './lente.js'
@@ -89,6 +90,7 @@ brillo.activo&&=!mobile&&!software
 if(brillo.activo)orientarCielo(T.ShaderChunk)
 // Lo opaco sale con alfa 1 y una hoja con menos. La gente y los vehículos salen
 // con 4: así los reconoce el suavizado (film.js). Nadie más lee ese canal.
+if(esPavlodar)instalarTransicionesNpc(T,renderer)
 T.ShaderChunk.opaque_fragment=T.ShaderChunk.opaque_fragment.replace('diffuseColor.a = 1.0;','diffuseColor.a = 1.0;\n#ifdef ACTOR\ndiffuseColor.a = 4.;\n#endif')
 // Con la vista reducida las texturas escogerían un nivel más borroso. Leerlas
 // como si hubiera un texel por píxel de pantalla: la reconstrucción lo recupera.

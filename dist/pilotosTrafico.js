@@ -1,3 +1,4 @@
+import {marcarMatrizNpc} from './transicionNpc.js'
 // Los ciclistas y motociclistas del tráfico son gente de verdad: adultos con su ropa, casco cerrado en moto y casco en parte de las
 // bicicletas. Todos salen de una sola tabla de puntos y una lámina (calle/trafico.bin, source/personas/ciclovia.mjs trafico), como la
 // gente de la ciclovía, con las poses de cicloviaPoses.js: un material y a lo sumo dos llamadas, la de cerca y la de lejos.
@@ -124,7 +125,7 @@ export async function pilotosTrafico({T,scene,ligeros,telefono=false,traer=desca
    if(l.vuelco){d.rider.updateMatrix();matriz.multiply(d.rider.matrix)}
    const e=matriz.elements;e[12]-=c.x;e[13]-=oy;e[14]-=c.z
    const o=mallas[s.cerca?0:1],h=o.count++,{gestoC,tinteC}=o.geometry.attributes
-   o.setMatrixAt(h,matriz);gestoC.setXYZW(h,A,B,mezcla,s.f.base[s.cerca?0:1]);tinteC.setXYZW(h,s.arriba,s.abajo,s.casco,0)
+   o.setMatrixAt(h,marcarMatrizNpc(matriz,l));gestoC.setXYZW(h,A,B,mezcla,s.f.base[s.cerca?0:1]);tinteC.setXYZW(h,s.arriba,s.abajo,s.casco,0)
   }
   // Va con la cámara: la sombra del sol, que se dibuja antes, necesita ya su lugar de este cuadro.
   raiz.updateMatrixWorld(true)
