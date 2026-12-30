@@ -5,17 +5,14 @@ import {estadoAlmacen,guardarCompraLicenciaLocal} from './almacenCuenta.js'
 import {leerEstadoLicencia} from './licencia.js'
 
 export const PRECIO_LICENCIA=100000
-let proveedorRemoto=null
-export function establecerProveedorRemoto(remoto){proveedorRemoto=remoto||null}
 
 const local={
  consultar(){
-  const remoto=proveedorRemoto?.activo?.()?proveedorRemoto:null
   return {
    disponible:estadoAlmacen().modo==='cuenta',
-   precio:remoto?remoto.precio():PRECIO_LICENCIA,
+   precio:PRECIO_LICENCIA,
    saldo:arsenal.plata,
-   licenciada:leerEstadoLicencia().aprobada,
+   licenciada:leerEstadoLicencia().aprobada
   }
  },
  ejecutar(cuentaId){
@@ -38,7 +35,6 @@ export function crearCompraLicencia(proveedor=local){
  let enCurso=false
  return {
   consultar:()=>proveedor.consultar(),
-  notificarExamen:()=>proveedorRemoto?.notificarExamen?.()??false,
   async comprar({confirmado=false}={}){
    if(confirmado!==true)return {ok:false,codigo:'sin_confirmar'}
    if(enCurso)return {ok:false,codigo:'en_curso'}
@@ -47,7 +43,6 @@ export function crearCompraLicencia(proveedor=local){
     const estado=proveedor.consultar()
     if(!estado.disponible)return {ok:false,codigo:'cuenta'}
     if(estado.licenciada)return {ok:false,codigo:'ya_tiene'}
-    if(proveedor===local&&proveedorRemoto?.activo?.())return await proveedorRemoto.comprarLicenciaNpc()
     const cuentaId=estadoAlmacen().cuentaId
     const hacer=()=>proveedor.ejecutar(cuentaId)
     let locks=null

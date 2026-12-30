@@ -3,7 +3,7 @@
 import {tr} from './idioma.js'
 
 const lugares=new Map()
-let fijarRuta=null
+let fijarRuta=null,quitarRuta=null
 
 export function registrarLugar(lugar){
  if(!lugar?.id)throw new Error('lugar sin id')
@@ -60,4 +60,9 @@ export function marcarLugar(id){
  const l=typeof id==='string'?lugarJuego(id):id
  if(!l||!fijarRuta)return false
  return !!fijarRuta(l)
+}
+export function conectarLimpiezaRuta(fn){quitarRuta=fn}
+export function desmarcarLugar(l){
+ if(!l||!quitarRuta)return false
+ return !!quitarRuta(l)
 }

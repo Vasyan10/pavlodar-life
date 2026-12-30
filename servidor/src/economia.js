@@ -7,7 +7,6 @@
 // y la migración única del progreso local tiene un tope máximo.
 
 export const SALDO_INICIAL=50000
-export const PRECIO_LICENCIA_NPC=100000
 export const MAX_SALDO_MIGRACION=500000
 export const MAX_SALDO=50_000_000
 export const MAX_INGRESO_EVENTO=25000
@@ -26,7 +25,6 @@ export const TIPOS_MENSAJE=new Set([
  'cuenta_estado',
  'cuenta_mov',
  'cuenta_licencia_examen',
- 'comprar_licencia_npc',
 ])
 
 export function normalizarApodo(apodo){
@@ -98,7 +96,6 @@ function resumen(c){
   licencia:!!c.licencia,
   licenciaFecha:c.licenciaFecha||null,
   migrado:!!c.migrado,
-  precioLicencia:PRECIO_LICENCIA_NPC,
  }
 }
 
@@ -262,45 +259,26 @@ export class Economia{
   return resp
  }
 
- async comprarLicenciaNpc(j,m){
-  const opId=opIdValido(m?.opId)?m.opId:''
-  if(!opId)return {t:'compra_licencia',ok:false,codigo:'op_invalida'}
-  if(!j?.cuentaAuth||!j.apodoNorm)return {t:'compra_licencia',ok:false,opId,codigo:'no_autenticado'}
-  const c=await this.leerCuenta(j.apodoNorm)
-  if(!c)return {t:'compra_licencia',ok:false,opId,codigo:'no_encontrada'}
-  const ahora=this.ahora()
-  c.txRecientes=limpiarTx(c.txRecientes,ahora)
-  if(c.txRecientes[opId])return c.txRecientes[opId].r
-  if(c.licencia){
-   return {t:'compra_licencia',ok:false,opId,codigo:'ya_tiene',estado:resumen(c)}
-  }
-  if(c.saldo<PRECIO_LICENCIA_NPC){
-   return {t:'compra_licencia',ok:false,opId,codigo:'sin_saldo',estado:resumen(c)}
-  }
-  c.saldo-=PRECIO_LICENCIA_NPC
-  c.licencia=true
-  c.licenciaFecha=new Date(ahora).toISOString()
-  c.actualizado=c.licenciaFecha
-  const resp={t:'compra_licencia',ok:true,opId,precio:PRECIO_LICENCIA_NPC,saldo:c.saldo,estado:resumen(c)}
-  c.txRecientes[opId]={r:resp,t:ahora}
-  await this.guardarCuenta(c)
-  return resp
- }
-
- async transferirLicenciaJugador({vendedorApodoNorm,compradorApodoNorm,precio,comisionPct=0.10,opId}){
+ async transferirLicenciaJugador({vendedorApodoNorm,compradorApodoNorm,jefeApodoNorm='',precio,comisionVendedorPct=0.10,comisionJefePct=0,opId}){
   return this.encolar(async()=>{
    if(!opIdValido(opId))return {ok:false,codigo:'op_invalida'}
    if(!vendedorApodoNorm||!compradorApodoNorm||vendedorApodoNorm===compradorApodoNorm)return {ok:false,codigo:'auto_venta'}
    const monto=Math.floor(Number(precio))
    if(!Number.isSafeInteger(monto)||monto<=0)return {ok:false,codigo:'precio_invalido'}
-   const [comprador,vendedor]=await Promise.all([this.leerCuenta(compradorApodoNorm),this.leerCuenta(vendedorApodoNorm)])
+   const hayJefeExtra=!!(jefeApodoNorm&&jefeApodoNorm!==vendedorApodoNorm&&jefeApodoNorm!==compradorApodoNorm&&comisionJefePct>0)
+   const [comprador,vendedor,jefe]=await Promise.all([
+    this.leerCuenta(compradorApodoNorm),
+    this.leerCuenta(vendedorApodoNorm),
+    hayJefeExtra?this.leerCuenta(jefeApodoNorm):Promise.resolve(null),
+   ])
    if(!comprador||!vendedor)return {ok:false,codigo:'no_encontrada'}
    const ahora=this.ahora()
    comprador.txRecientes=limpiarTx(comprador.txRecientes,ahora)
    if(comprador.txRecientes[opId])return comprador.txRecientes[opId].r
    if(comprador.licencia)return {ok:false,codigo:'ya_tiene'}
    if(comprador.saldo<monto)return {ok:false,codigo:'sin_saldo'}
-   const comision=Math.round(monto*comisionPct)
+   const comision=Math.round(monto*comisionVendedorPct)
+   const comisionJefe=jefe?Math.round(monto*comisionJefePct):0
    const ahoraIso=new Date(ahora).toISOString()
    comprador.saldo-=monto
    comprador.licencia=true
@@ -308,13 +286,22 @@ export class Economia{
    comprador.actualizado=ahoraIso
    vendedor.saldo=Math.min(MAX_SALDO,vendedor.saldo+comision)
    vendedor.actualizado=ahoraIso
-   const resp={ok:true,precio:monto,comision,comprador:resumen(comprador),vendedor:resumen(vendedor)}
+   if(jefe){
+    jefe.saldo=Math.min(MAX_SALDO,jefe.saldo+comisionJefe)
+    jefe.actualizado=ahoraIso
+   }
+   const resp={
+    ok:true,precio:monto,comision,comisionJefe,
+    comprador:resumen(comprador),vendedor:resumen(vendedor),
+    ...(jefe?{jefe:resumen(jefe)}:{}),
+   }
    comprador.txRecientes[opId]={r:resp,t:ahora}
-   // Escritura atómica conjunta de comprador y vendedor en una sola operación de DO storage.
-   await this.almacen.put({
+   const lote={
     [this.claveCuenta(comprador.apodoNorm)]:comprador,
     [this.claveCuenta(vendedor.apodoNorm)]:vendedor,
-   })
+   }
+   if(jefe)lote[this.claveCuenta(jefe.apodoNorm)]=jefe
+   await this.almacen.put(lote)
    return resp
   })
  }
@@ -327,7 +314,6 @@ export class Economia{
    else if(m.t==='cuenta_estado')resp=await this.estadoCuenta(j)
    else if(m.t==='cuenta_mov')resp=await this.movimiento(j,m)
    else if(m.t==='cuenta_licencia_examen')resp=await this.otorgarLicenciaExamen(j,m)
-   else if(m.t==='comprar_licencia_npc')resp=await this.comprarLicenciaNpc(j,m)
    if(resp&&!j.expulsado)mandar(j,JSON.stringify(resp))
   })
  }

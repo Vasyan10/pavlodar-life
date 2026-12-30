@@ -4,9 +4,12 @@
 import {normalizarApodo} from './economia.js'
 
 export const PRECIO_JEFE_MIN=75000
-export const PRECIO_JEFE_MAX=100000
-export const PRECIO_JEFE_DEFECTO=90000
+export const PRECIO_JEFE_MAX=150000
+export const PRECIO_JEFE_DEFECTO=100000
+export const PRECIO_SIN_JEFE=100000
 export const COMISION_JEFE_PCT=0.10
+export const COMISION_EMPLEADO_PCT=0.05
+export const COMISION_JEFE_POR_EMPLEADO_PCT=0.05
 export const AUSENCIA_JEFE_MS=5*60_000
 export const DISTANCIA_TRATO=15
 export const EXPIRACION_TRATO_MS=60_000
@@ -307,8 +310,10 @@ export class Empresas{
 
   if(m.t==='avtoczon_ofrecer'){
    const sAuto=this.salas.get('autoczon')
-   if(!j.cuentaAuth||!sAuto.jefe||sAuto.jefe.id!==j.id){
-    mandar(j,JSON.stringify({t:'avtoczon_oferta_enviada',ok:false,codigo:'no_es_jefe'}))
+   const esJefe=!!(sAuto.jefe&&sAuto.jefe.id===j.id)
+   const esEmpleado=sAuto.empleados.has(j.id)
+   if(!j.cuentaAuth||(!esJefe&&!esEmpleado)){
+    mandar(j,JSON.stringify({t:'avtoczon_oferta_enviada',ok:false,codigo:'no_es_personal'}))
     return
    }
    const targetId=typeof m.targetId==='string'?m.targetId:''
@@ -330,7 +335,10 @@ export class Empresas{
     mandar(j,JSON.stringify({t:'avtoczon_oferta_enviada',ok:false,codigo:'lejos'}))
     return
    }
-   const precio=m.precio!=null?Math.floor(Number(m.precio)):sAuto.jefe.precioLicencia
+   // El jefe fija precio (75 000–150 000 ₸, por defecto 100 000 ₸); el empleado vende al precio del jefe o 100 000 ₸ sin jefe.
+   const precio=esJefe
+    ?(m.precio!=null?Math.floor(Number(m.precio)):sAuto.jefe.precioLicencia)
+    :(sAuto.jefe?sAuto.jefe.precioLicencia:PRECIO_SIN_JEFE)
    if(!Number.isSafeInteger(precio)||precio<PRECIO_JEFE_MIN||precio>PRECIO_JEFE_MAX){
     mandar(j,JSON.stringify({t:'avtoczon_oferta_enviada',ok:false,codigo:'precio_invalido'}))
     return
@@ -340,11 +348,12 @@ export class Empresas{
     mandar(j,JSON.stringify({t:'avtoczon_oferta_enviada',ok:false,codigo:'ya_tiene'}))
     return
    }
-   sAuto.jefe.precioLicencia=precio
+   if(esJefe)sAuto.jefe.precioLicencia=precio
    const tratoId='tr-'+ahora.toString(36)+'-'+Math.random().toString(36).slice(2,8)
    const trato={
     id:tratoId,
     empresa:'autoczon',
+    rolVendedor:esJefe?'jefe':'empleado',
     vendedorId:j.id,
     vendedorNombre:j.nombre,
     vendedorApodoNorm:j.apodoNorm,
@@ -355,7 +364,7 @@ export class Empresas{
     expira:ahora+EXPIRACION_TRATO_MS,
    }
    this.tratos.set(tratoId,trato)
-   const resumenTrato={id:tratoId,vendedorId:j.id,vendedorNombre:j.nombre,compradorId:objetivo.id,compradorNombre:objetivo.nombre,precio}
+   const resumenTrato={id:tratoId,rolVendedor:trato.rolVendedor,vendedorId:j.id,vendedorNombre:j.nombre,compradorId:objetivo.id,compradorNombre:objetivo.nombre,precio}
    mandar(objetivo,JSON.stringify({t:'avtoczon_oferta',trato:resumenTrato}))
    mandar(j,JSON.stringify({t:'avtoczon_oferta_enviada',ok:true,trato:resumenTrato}))
    return
@@ -378,8 +387,10 @@ export class Empresas{
     return
    }
    const sAuto=this.salas.get('autoczon')
-   if(!j.cuentaAuth||!vendedor||vendedor.expulsado||!sAuto.jefe||sAuto.jefe.id!==vendedor.id){
-    const msg=JSON.stringify({t:'avtoczon_trato_fin',ok:false,tratoId,codigo:'jefe_fuera'})
+   const sigueJefe=trato.rolVendedor==='jefe'&&sAuto.jefe?.id===vendedor?.id
+   const sigueEmpleado=trato.rolVendedor==='empleado'&&vendedor&&sAuto.empleados.has(vendedor.id)
+   if(!j.cuentaAuth||!vendedor||vendedor.expulsado||(!sigueJefe&&!sigueEmpleado)){
+    const msg=JSON.stringify({t:'avtoczon_trato_fin',ok:false,tratoId,codigo:'vendedor_fuera'})
     mandar(j,msg)
     if(vendedor&&!vendedor.expulsado)mandar(vendedor,msg)
     return
@@ -390,12 +401,16 @@ export class Empresas{
     mandar(vendedor,msg)
     return
    }
+   const wsJefeActual=sigueEmpleado&&sAuto.jefe?todos.find(w=>buscarJugador(w)?.id===sAuto.jefe.id):null
+   const jefeActual=wsJefeActual?buscarJugador(wsJefeActual):null
    const opId=typeof m.opId==='string'&&m.opId?m.opId:'trato:'+tratoId
    const r=await this.economia.transferirLicenciaJugador({
     vendedorApodoNorm:trato.vendedorApodoNorm,
     compradorApodoNorm:trato.compradorApodoNorm,
+    jefeApodoNorm:sigueEmpleado&&sAuto.jefe?sAuto.jefe.apodoNorm:'',
     precio:trato.precio,
-    comisionPct:COMISION_JEFE_PCT,
+    comisionVendedorPct:sigueJefe?COMISION_JEFE_PCT:COMISION_EMPLEADO_PCT,
+    comisionJefePct:sigueEmpleado&&sAuto.jefe?COMISION_JEFE_POR_EMPLEADO_PCT:0,
     opId,
    })
    if(!r.ok){
@@ -406,12 +421,15 @@ export class Empresas{
    }
    mandar(j,JSON.stringify({t:'cuenta',ok:true,estado:r.comprador}))
    mandar(vendedor,JSON.stringify({t:'cuenta',ok:true,estado:r.vendedor}))
+   if(r.jefe&&jefeActual&&!jefeActual.expulsado)mandar(jefeActual,JSON.stringify({t:'cuenta',ok:true,estado:r.jefe}))
    const fin=JSON.stringify({
     t:'avtoczon_trato_fin',
     ok:true,
     tratoId,
+    rolVendedor:trato.rolVendedor,
     precio:r.precio,
     comision:r.comision,
+    comisionJefe:r.comisionJefe||0,
     compradorId:j.id,
     compradorNombre:j.nombre,
     vendedorId:vendedor.id,
@@ -419,6 +437,7 @@ export class Empresas{
    })
    mandar(j,fin)
    mandar(vendedor,fin)
+   if(r.jefe&&jefeActual&&!jefeActual.expulsado)mandar(jefeActual,fin)
   }
  }
 }
