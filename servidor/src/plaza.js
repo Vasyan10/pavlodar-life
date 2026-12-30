@@ -12,6 +12,7 @@
 //   hola {v,id,cupo,jugadores} · l {j:[[id,...d],...]} · forwarded messages with de:<senderId> · sale {de}
 //   voz {de,on} · vs {de,d} (sólo al destinatario) · dueno {ok,token?,revalidado?,motivo?} (sólo al remitente)
 import {Economia} from './economia.js'
+import {Empresas} from './empresas.js'
 export const CUPO=50,LARGO=1024,MAX_NOMBRE=20,SALA_PAVLODAR='pavlodar'
 export const APODO_DUENO='Vasyan',AUTO_DUENO_ID='grandeur2017'
 export const MAX_INTENTOS_DUENO=5,BLOQUEO_DUENO_MS=15*60*1000,TOKEN_DUENO_MS=30*24*3600*1000
@@ -129,6 +130,7 @@ export class Mesa{
   this.apodoDueno=normalizarApodo(opciones?.apodoDueno||APODO_DUENO)
   this.intentosDueno={fallos:0,hasta:0}
   this.economia=new Economia({almacen:opciones?.almacen,ahora:this.ahora})
+  this.empresas=new Empresas({economia:this.economia,almacen:opciones?.almacen,ahora:this.ahora})
   this._pendiente=Promise.resolve()
  }
  encolarAsync(fn){
@@ -238,6 +240,7 @@ export class Mesa{
    // La primera posición y la de parada llegan a todos: quien está lejos y quieto no vuelve a enviar.
    if(!j.d)j.aTodos=true
    j.d=m.d;j.nuevo=true
+   this.empresas.actualizarPosicion(j,todos,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
    const t=this.ahora()
    // Flush on the 5 Hz cadence, or immediately on a stop confirmation (q:1) rate-limited per player
    // so the final resting position is never stranded when everyone stops moving.
@@ -282,6 +285,7 @@ export class Mesa{
   if(!j.nombre)return true
   if(m.t==='dueno'){this.encolarDueno(j,m);return true}
   if(this.economia.esMensaje(m.t)){this.encolarAsync(async()=>{await this.economia.manejar(j,m,(d,txt)=>this.mandar(d,txt));if(!j.expulsado)this.guardar(j)});return true}
+  if(this.empresas.esMensaje(m.t)){this.encolarAsync(()=>this.empresas.manejar(j,m,todos,(d,txt)=>this.mandar(d,txt),w=>this.recordar(w)));return true}
   if(m.t==='voz')return this.voz(j,m,todos)
   if(m.t==='vs')return this.senal(j,m,todos)
   if(m.t==='f'){
@@ -373,6 +377,7 @@ export class Mesa{
   if(ws.deserializeAttachment()?.expulsado){this.gente.delete(ws);return}
   const j=this.gente.get(ws)??this.recordar(ws)
   this.gente.delete(ws)
+  this.empresas.alSalir(j,todos.filter(w=>w!==ws),(d,txt)=>this.mandar(d,txt),w=>this.recordar(w))
   if(j.nombre)this.avisar(j,JSON.stringify({t:'sale',de:j.id}),todos.filter(w=>w!==ws))
   j.voz=false
  }
