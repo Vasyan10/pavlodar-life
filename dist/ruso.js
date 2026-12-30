@@ -6,7 +6,7 @@ export default {
  "Comprado: {camion}":"Куплено: {camion}",
  "Trabajar en mi camión: {camion} (sin alquiler)":"Работать на своём: {camion} (без аренды)",
  "Confirmar compra del camión: {precio}":"Подтвердить покупку грузовика: {precio}",
- "Comprar {camion} por {precio}":"Купить {camion} за {precio}",
+ "Comprar {camion} por {precio}":"Купить: {camion} — {precio}",
  "Entregado: {lugar}. +{plata}":"Доставлено: {lugar}. +{plata}",
  "Sube a tu camión":"Садитесь в свой грузовик",
  "Pedido: {km} km por carretera · {plata}, sin alquiler":"Заказ: {km} км по дороге · {plata}, без аренды",
