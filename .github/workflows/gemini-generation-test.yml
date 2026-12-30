@@ -1,0 +1,31 @@
+name: Gemini generation test
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Test code generation
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error
+          key = os.environ.get('GEMINI_API_KEY')
+          if not key:
+              raise SystemExit('Missing API key')
+          payload = {'contents':[{'parts':[{'text':'Write a tiny JavaScript function add(a,b). Return only code.'}]}], 'generationConfig':{'maxOutputTokens':512,'thinkingConfig':{'thinkingBudget':0}}}
+          req = urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', data=json.dumps(payload).encode(), headers={'x-goog-api-key':key,'Content-Type':'application/json'})
+          try:
+              with urllib.request.urlopen(req, timeout=60) as response:
+                  result = json.load(response)
+          except urllib.error.HTTPError as exc:
+              raise SystemExit(f'Gemini HTTP status: {exc.code}')
+          parts = result.get('candidates',[{}])[0].get('content',{}).get('parts',[])
+          if not any(p.get('text') for p in parts):
+              raise SystemExit('No generated text returned')
+          print('Gemini code generation successful')
+          print('Token usage:', json.dumps(result.get('usageMetadata',{})))
+          PY
