@@ -188,28 +188,39 @@ export function centroTrabajo({hud,say,gente,liberar,parqueo,camello,ubicarAuto,
   cerrar()
  }
 
+ // «Работать на своей машине»: без аренды и без служебной машины.
+ function trabajarPropio(){
+  if(!tieneLicencia()){avisarSinLicencia();cerrar();return}
+  if(camello.empezarPropioDesdeCentro?.())cerrar()
+ }
+
  function abrir(q){actual=q;pintar();caja.hidden=false;gente.abrir(panel);liberar?.()}
  function cerrar(){gente.soltar(panel);panel.cerrar()}
 
  function pintar(){
   const est=camello.estado()
   const filas=OFICIOS.map(o=>{
-   const enCurso=est.asignado&&est.tipo===o.id
+   const enCurso=est.asignado&&!est.propio&&est.tipo===o.id
    const accion=!o.disponible
     ?'<span class="pronto">'+tr('Próximamente')+'</span>'
     :enCurso
      ?'<button class="renunciar" data-renunciar="'+o.id+'">'+tr('Renunciar')+'</button>'
      :'<button data-contratar="'+o.id+'">'+tr('Trabajar')+'</button>'
-   return '<div class="fila'+(o.disponible?'':' inactivo')+'"><div><b>'+tr(o.nombre)+'</b>'+(enCurso?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr(o.descripcion)+'</small></div>'+accion+'</div>'
+   return '<div class="fila'+(o.disponible?'':' inactivo')+'"><div><b>'+tr(o.nombre)+'</b>'+(enCurso?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr(o.descripcion)+'</small>'+(o.id==='taxi'&&camello.infoPago?camello.infoPago('taxi'):'')+'</div>'+accion+'</div>'
   }).join('')
+  const filaPropio='<div class="fila"><div><b>'+tr('Taxi en tu propio auto')+'</b>'+(est.propio?'<span class="estado">'+tr('En turno')+'</span>':'')+'<small>'+tr('Trabaja de taxista en tu propio auto, sin auto de servicio ni alquiler.')+'</small>'+(camello.tarifaTexto?'<small>'+camello.tarifaTexto('taxi')+'</small>':'')+'</div>'+(est.propio?'<button class="renunciar" data-renunciar-propio="1">'+tr('Renunciar')+'</button>':'<button data-propio="1">'+tr('Trabajar en tu auto')+'</button>')+'</div>'
   const sinLic=!tieneLicencia()
   const avisoLic=sinLic?'<div class="avisoLic"><span>'+tr('Se requiere licencia de conducir: {lugar}',{lugar:etiquetaLugar('autoczon')})+'</span><button class="salir" data-ruta-autoczon="1">'+tr('Ruta')+'</button></div>':''
   caja.innerHTML='<header><h3>'+nombreLugar(lugarJuego('centroTrabajo'))+'</h3><button class="salir">'+doble(tr('Salir (F)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
-   +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+avisoLic+(sinLic?'<p class="sub">'+tr('Sin licencia puedes repartir en bicicleta. Busca «курьер» en el mapa; hay bicicletas cerca del inicio y del АвтоЦОН.')+'</p><p class="sub">'+tr('Sin licencia también puedes trabajar de cargador en un centro comercial. Busca «грузчик» en el mapa.')+'</p>':'')+filas
+   +'<p class="sub">'+direccionLugar(lugarJuego('centroTrabajo'))+' · '+tr('El vehículo de trabajo se entrega aquí mismo.')+'</p>'+avisoLic+(sinLic?'<p class="sub">'+tr('Sin licencia puedes repartir en bicicleta. Busca «курьер» en el mapa; hay bicicletas cerca del inicio y del АвтоЦОН.')+'</p><p class="sub">'+tr('Sin licencia también puedes trabajar de cargador en un centro comercial. Busca «грузчик» en el mapa.')+'</p>':'')+filas+filaPropio
   caja.querySelector('.salir').onclick=cerrar
   const bAuto=caja.querySelector('[data-ruta-autoczon]')
   if(bAuto)bAuto.onclick=()=>{avisarSinLicencia();cerrar()}
   for(const b of caja.querySelectorAll('[data-contratar]'))b.onclick=()=>contratar(oficioDe(b.dataset.contratar))
+  const bPropio=caja.querySelector('[data-propio]')
+  if(bPropio)bPropio.onclick=trabajarPropio
+  const bRenPropio=caja.querySelector('[data-renunciar-propio]')
+  if(bRenPropio)bRenPropio.onclick=()=>{camello.terminar(tr('Renunciaste al turno'));cerrar()}
   for(const b of caja.querySelectorAll('[data-renunciar]'))b.onclick=()=>{camello.terminar(tr('Renunciaste al turno'));cerrar()}
  }
 
