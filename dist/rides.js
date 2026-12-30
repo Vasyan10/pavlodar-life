@@ -5,6 +5,8 @@ import {T,scene} from './render.js'
 import {ubicarAuto} from './cars.js'
 import {autoReal,autoListo,placasReales,datosAuto} from './autosReales.js'
 import {PEDALEO,mostrarPiloto} from './jinete.js'
+import {esPavlodar} from './pavlodarMundo.js'
+import {MONTURAS} from './monturasPavlodar.js'
 const pi=Math.PI
 export const rides=[]
 const modelos=[
@@ -571,8 +573,9 @@ export function createRides(){
   const paint=spec.color,obj=build(spec,paint,i)
   const {real}=obj.userData
   const semibatalla=real?datosAuto(real).ejes[3]:spec.tipo==='bike'?.54:.655
-  // Andén oriental de la carrera 16, con la salida hacia la calzada.
-  const origen={x:4.7,z:[-127,-129.6,-132.2,-144,-146.8,-149.6,-152.4,-155.2,-158,-160.8][i],a:-1.26}
+  // Andén oriental de la carrera 16, con la salida hacia la calzada; en Pavlodar, sobre las aceras de monturasPavlodar.js.
+  const lugar=esPavlodar&&MONTURAS[i]
+  const origen=lugar?{x:lugar[0],z:lugar[1],a:lugar[2]}:{x:4.7,z:[-127,-129.6,-132.2,-144,-146.8,-149.6,-152.4,-155.2,-158,-160.8][i],a:-1.26}
   const q={ride:true,id:i,spec:i,modelo:real&&spec.real||spec.nombre,pendiente:real,tipo:spec.tipo,carga:spec.carga,dimensiones:{x:.05,z:-semibatalla,w:semibatalla},origen,...origen,obj,color:paint,tomado:false}
   obj.userData.auto=true;pose(q)
   scene.add(obj);rides.push(q)
