@@ -173,7 +173,8 @@ export function nombreViaKz(b,C,fx,fz,texto,placaVia){
  const lineas=lineasPlaca(texto)
  const medir=s=>{let a=0;for(const c of s)a+=letras.get(c)?.[1]??.3;return a}
  const ancho=Math.max(...lineas.map(medir),.1)
- const H=Math.min(lineas.length>1?.1:.19,.84/ancho)
+ // Боковой отступ: текст не шире 0,72 м при табличке 0,92 м, до белой каймы остаётся поле.
+ const H=Math.min(lineas.length>1?.1:.19,.72/ancho)
  for(const s of [1,-1]){
   const ux=fx*s,uz=fz*s,rx=uz,rz=-ux
   placaVia(b,[C[0]+ux*.006,C[1],C[2]+uz*.006],ux,uz,.92,.25,fondoPlaca)

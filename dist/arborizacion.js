@@ -17,6 +17,7 @@ import {haySemaforo,sobraSemaforo} from './semaforosDatos.js'
 import {control63} from './glorieta63.js'
 import {esPavlodar} from './pavlodarMundo.js'
 import {pintarAtlasKz,tableroKz,dorsosKz,nombreViaKz} from './senalesKz.js'
+import {rasstanovkaKz} from './rasstanovkaKz.js'
 
 // One shared atlas. Reuse the existing branch images at different scales so
 // even the two intersecting distant planes retain individual leaf silhouettes.
@@ -1114,7 +1115,7 @@ function* jardines(b,zonas,arboles,limites,calles,puestos){
   }
  }
 }
-function* equipar(b,[vias,predios,zonas,arboles,bordes,nodos,,pasos=[]],nivel,edificios=frentes(predios)){
+function* equipar(b,[vias,predios,zonas,arboles,bordes,nodos,,pasos=[]],nivel,edificios=frentes(predios),id){
  const calles=segmentos(vias),limites=segmentos(bordes.map(p=>[0,0,'',p])),puestos=b.postes=[]
  const metalicos=[],redes=[]
  const pavimento=b.chunks?.paving
@@ -1414,7 +1415,7 @@ function* equipar(b,[vias,predios,zonas,arboles,bordes,nodos,,pasos=[]],nivel,ed
   // y, entre iguales, la calle frente a la carrera.
   const sigue=a=>brazos.some(c=>c!==a&&c.nombre===a.nombre&&a.u*c.u+a.v*c.v<-.8)
   const menor=Math.min(...brazos.map(a=>a.clase)),te=brazos.some(sigue)&&brazos.some(a=>!sigue(a))
-  if(!regulado&&brazos.length>2)for(const a of brazos){
+  if(!esPavlodar&&!regulado&&brazos.length>2)for(const a of brazos){
    const cede=a.clase<mayor||a.clase===menor&&(te?!sigue(a):calle.test(a.nombre)&&brazos.some(c=>carrera.test(c.nombre)))
    if(a.l<9||!cede)continue
    const ancho=Math.max(...brazos.filter(c=>c.nombre!==a.nombre).map(c=>c.r))
@@ -1438,8 +1439,9 @@ function* equipar(b,[vias,predios,zonas,arboles,bordes,nodos,,pasos=[]],nivel,ed
   }
  }
  // Velocidad máxima y prohibido parquear al comienzo de los tramos largos,
- // a la derecha de cada sentido.
- for(const s of calles){
+ // a la derecha de cada sentido. В Павлодаре этих знаков нет: в данных нет
+ // ни ограничения скорости, ни запрета стоянки.
+ if(!esPavlodar)for(const s of calles){
   if(s.l<48||!s.nombre)continue
   yield
   const semilla=Math.abs(Math.round(s.x*5.3+s.z*2.9))
@@ -1454,6 +1456,23 @@ function* equipar(b,[vias,predios,zonas,arboles,bordes,nodos,,pasos=[]],nivel,ed
     if(!y)continue
     senalVial(b,X,y,Z,-k*s.u,-k*s.v,ficha,dorsoCirculo,nivel)
     puestos.push([X,Z]);break tramo
+   }
+  }
+ }
+ // Павлодар: 2.4 на уступающих подъездах и 5.5 в начале односторонних участков.
+ // Место считается от края проезжей части, справа от подъезжающего водителя.
+ if(esPavlodar){
+  b.senalesKz=[]
+  for(const q of rasstanovkaKz(vias,predios,zonas,id)){
+   yield
+   for(const [X,Z] of q.mesta){
+    const y=yield* sobreAnden(X,Z,q.ux,q.uz,.22)
+    if(!y)continue
+    const ceder=q.tip==='ceder'
+    senalVial(b,X,y,Z,q.fx,q.fz,ceder?tableroVia.ceder:tableroVia.unaVia,ceder?dorsosKz.triangulo:dorsosKz.cuadrado,nivel)
+    puestos.push([X,Z])
+    b.senalesKz.push({tip:q.tip,x:X,z:Z,fx:q.fx,fz:q.fz,ux:q.ux,uz:q.uz,nudo:q.nudo})
+    break
    }
   }
  }
@@ -1655,7 +1674,7 @@ function* plantar(b,dato,nivel,id){
  if(nivel>0){
   if(!arboles.length||carga)yield
   if(id==='5_6'){muroRosales(b,nivel);yield}
-  yield* equipar(b,dato,nivel,lotes)
+  yield* equipar(b,dato,nivel,lotes,id)
  }
 }
 
