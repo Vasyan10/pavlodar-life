@@ -7,6 +7,7 @@ import {cierre,chocaCuerpo} from './calzadaCerrada.js'
 import {esPavlodar} from './pavlodarMundo.js'
 import {esAuto,ritmoVolante,agarreNormal,pasoLateral,soltarManejo,frenoDeMano,perdidaZanosa} from './manejo.js'
 import {apoyoMonumento,apoyoRosa,apoyoAndino,apoyoUnilago,apoyoNoroccidente,apoyoSantaAna,pisoMuelle} from './sedes.js'
+import {PAGO_GRUZCHIK} from './datosGruzchik.js'
 export {blocked}
 const {cos,sin,abs,hypot,min,max}=Math,clip=(x,a,b)=>min(b,max(a,x))
 export const actor={x:5.45,z:-140.90,a:-1.45,pitch:.13,v:0,steer:0,seat:null,bob:0,height:1.955,aim:0}
@@ -269,6 +270,7 @@ function rendimiento(c){
  // La reserva de parqueados reutiliza un mismo objeto para distintos modelos.
  return c.sport?DEPORTIVO:c.ride?POR_MOTO[c.modelo]||null:c.taxi?TAXI:POR_MODELO[c.real]||null
 }
+export const carga={lenta:false}
 export function step(dt,f,s,brake,run,piso,marcha){
  let p=actor,c=p.seat,hit=0
  if(c?.avion)return c.paso(dt)
@@ -344,6 +346,7 @@ export function step(dt,f,s,brake,run,piso,marcha){
  }else{
   // A pie: caminata a 1,7 m/s y, con Shift (o la palanca a fondo), carrera a 5,25 m/s.
   let speed=(run?5.25:1.7)*dt/max(1,hypot(f,s))
+  if(carga.lenta)speed*=PAGO_GRUZCHIK.factorVelocidad
   let x=p.x+speed*(sin(p.a)*f+cos(p.a)*s),z=p.z+speed*(-cos(p.a)*f+sin(p.a)*s)
   const cruce=marcha?.iniciar(dt,x-p.x,z-p.z)
   if(cruce){x=p.x+cruce.u*cruce.paso;z=p.z+cruce.w*cruce.paso}
