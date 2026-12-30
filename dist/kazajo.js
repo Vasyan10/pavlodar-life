@@ -365,5 +365,9 @@ export default {
  "Edificio":"Ғимарат",
   "{calle}, {numero}": "{calle}, {numero}",
   "{nombre} · {calle}, {numero}": "{nombre} · {calle}, {numero}",
-  "{nombre} · {calle}": "{nombre} · {calle}"
+  "{nombre} · {calle}": "{nombre} · {calle}",
+ "{n} plantas":"{n} қабат",
+ "~{n} plantas (estimado)":"~{n} қабат (бағалау)",
+ "Calle aproximada":"Көше шамамен",
+ "Buscando dirección…":"Мекенжай ізделуде…"
 };

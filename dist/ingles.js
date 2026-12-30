@@ -826,5 +826,9 @@ export default {
  "Edificio":"Building",
 "{calle}, {numero}":"{calle}, {numero}",
 "{nombre} · {calle}, {numero}":"{nombre} · {calle}, {numero}",
-"{nombre} · {calle}":"{nombre} · {calle}"
+"{nombre} · {calle}":"{nombre} · {calle}",
+ "{n} plantas":"{n} floors",
+ "~{n} plantas (estimado)":"~{n} floors (est.)",
+ "Calle aproximada":"Approximate street",
+ "Buscando dirección…":"Searching address…"
 }

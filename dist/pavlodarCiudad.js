@@ -93,7 +93,7 @@ export function sectoresPavlodar(preparar){
   for(const d of vecinos){
    for(const [tipo,r] of d[2]){linea(r);ctx.fillStyle=tipo===3?'#9bd2f2':tipo===5?'#ebe7dc':'#cfe6bc';ctx.fill()}
    ctx.fillStyle='#e4dfd2';ctx.strokeStyle='#c9c2b2';ctx.lineWidth=.65
-   for(const [,,,r] of d[1]){linea(r);ctx.closePath();ctx.fill();ctx.stroke()}
+   for(const ed of d[1]){const r=ed[3];linea(r);ctx.closePath();ctx.fill();ctx.stroke()}
    for(const [w,,nombre,r] of d[0])vias.push([nombre,r,w])
   }
   ctx.lineCap=ctx.lineJoin='round'
@@ -102,6 +102,27 @@ export function sectoresPavlodar(preparar){
   ctx.strokeStyle='#d69d2e';ctx.lineWidth=2;ctx.setLineDash([10,6])
   for(const pol of PAVLODAR.boundary){linea(pol.outer);ctx.closePath();ctx.stroke()}
   ctx.setLineDash([])
+  const escalaReal=ctx.getTransform().a
+  if(escalaReal>=2.4){
+   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round'
+   ctx.font='650 '+(11/escalaReal)+'px system-ui';ctx.lineWidth=2.4/escalaReal
+   ctx.strokeStyle='#ffffffe6';ctx.fillStyle='#475569'
+   const puestos=[]
+   for(const d of vecinos)for(const ed of d[1]){
+    const num=ed[5]?.[1];if(!num)continue
+    const r=ed[3];if(!r||r.length<3)continue
+    let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
+    for(const [rx,rz] of r){if(rx<x0)x0=rx;if(rx>x1)x1=rx;if(rz<z0)z0=rz;if(rz>z1)z1=rz}
+    if(x1-x0<9||z1-z0<9)continue
+    const bx=(x0+x1)/2,bz=(z0+z1)/2
+    if(Math.abs(bx-x)>l-10||Math.abs(bz-z)>l-10)continue
+    if(puestos.some(([px,pz])=>Math.hypot(bx-px,bz-pz)<18))continue
+    ctx.strokeText(num,bx,bz);ctx.fillText(num,bx,bz)
+    puestos.push([bx,bz])
+    if(puestos.length>=28)break
+   }
+   ctx.restore()
+  }
   return vias
  }
  return {actualizar,centrar,listo,vecinas,vecinasHasta:vecinas,pintar,activos,get revision(){return revision},get armando(){return !!tarea},

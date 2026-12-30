@@ -990,5 +990,9 @@ export default {
  "Edificio":"Здание",
 "{calle}, {numero}":"{calle}, д. {numero}",
 "{nombre} · {calle}, {numero}":"{nombre} · {calle}, д. {numero}",
-"{nombre} · {calle}":"{nombre} · {calle}"
+"{nombre} · {calle}":"{nombre} · {calle}",
+ "{n} plantas":"{n} эт.",
+ "~{n} plantas (estimado)":"~{n} эт. (оценка)",
+ "Calle aproximada":"Улица ориентировочно",
+ "Buscando dirección…":"Поиск адреса…"
 };
