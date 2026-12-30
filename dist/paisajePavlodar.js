@@ -5,7 +5,7 @@
 // При загрузке каждой клетки проверяет пересечение с дорогами (d[0]), зданиями (d[1]) и деревьями (d[3]).
 import {T,scene,renderer} from './render.js'
 import {altura} from './relieve.js'
-import {solidoSuelto} from './espacio.js'
+import {solidoSuelto,stolbSuelto} from './espacio.js'
 
 const cache=new Map(),peticiones=new Map()
 let indice=null,promesaIndice=null
@@ -249,10 +249,11 @@ function trotuaryPobedy(d){
 function construirEnGrupo(datos,d,n,g){
  if(!datos||n<1||g.userData.paisajePostroen)return
  g.userData.paisajePostroen=true
- // Коллизии: ограждения, колонны пергол и чаши фонтанов. Снимаются вместе с сектором (событие 'removed').
+ // Коллизии: стволы, скамейки, фонари, ограждения, колонны пергол и чаши фонтанов. Снимаются вместе с сектором (событие 'removed').
  const tverdye=[]
  // solidoSuelto поворачивает длинную сторону на -giro относительно поворота меша (ry вокруг Y), поэтому знак обратный.
  const tverdoe=(x,z,ancho,largo,giro=0)=>tverdye.push(solidoSuelto(x,z,ancho,largo,-giro))
+ const krugloe=(x,z,radio)=>tverdye.push(stolbSuelto(x,z,radio))
  const R=recursos()
  const vias=d?.[0],predios=d?.[1],arbolesBase=d?.[3],zony=d?.[2]
  const libre=(x,z,mVia,mEd)=>!enVia(x,z,mVia,vias)&&!enEdificio(x,z,mEd,predios)
@@ -401,6 +402,7 @@ function construirEnGrupo(datos,d,n,g){
   bBordilloRojo.push(mat4(cn.x+c*(w*0.5),cy+h*0.5,cn.z+s*(w*0.5),t,h,l-t,ang))
   bBordilloRojo.push(mat4(cn.x-c*(w*0.5),cy+h*0.5,cn.z-s*(w*0.5),t,h,l-t,ang))
   bTierra.push(mat4(cn.x,cy+0.12,cn.z,w-t,0.08,l-t,ang))
+  tverdoe(cn.x,cn.z,w+t,l+t,ang)
   if(fino){
    const nx=Math.max(2,Math.floor((w-0.8)/1.4)),nz=Math.max(2,Math.floor((l-0.8)/1.35))
    const pal=cn.paleta?[0,3,0,1]:[0,0,3,2]
@@ -445,6 +447,7 @@ function construirEnGrupo(datos,d,n,g){
    if(!libre(x,z,1.0,0.8)||cercaArbol(x,z,1.4,arbolesBase))continue
    const y=altura(x,z),c=Math.cos(ang),s=Math.sin(ang)
    bMadera.push(mat4(x,y+0.44,z,1.8,0.08,0.52,ang))
+   tverdoe(x,z,1.8,.52,ang)
    bMadera.push(mat4(x-s*0.24,y+0.76,z-c*0.24,1.8,0.36,0.07,ang,-0.18,0))
    bHierro.push(mat4(x+c*0.72,y+0.22,z-s*0.72,0.08,0.44,0.48,ang))
    bHierro.push(mat4(x-c*0.72,y+0.22,z+s*0.72,0.08,0.44,0.48,ang))
@@ -458,6 +461,7 @@ function construirEnGrupo(datos,d,n,g){
   if(!libre(x,z,0.8,0.6))continue
   const y=altura(x,z)
   bStolb.push(mat4(x,y+1.7,z,0.12,3.4,0.12))
+  krugloe(x,z,.07)
   bShar.push(mat4(x,y+3.55,z,0.46,0.46,0.46))
  }
  for(const ishodnaya of datos.arki||[]){
@@ -658,6 +662,7 @@ function construirEnGrupo(datos,d,n,g){
     bAlamo.push(mat4(x,y+h*.60,z,h*.30,h*.80,h*.30,x+z))
    }else if(park.esPobeda&&tipo===3){
     bPobelka.push(mat4(x,y+h*.30,z,.34,h*.60,.34))
+    krugloe(x,z,.17)
     const rad=h*.43
     bCopa1.push(mat4(x,y+h*.65,z,rad,rad*1.15,rad,x*.5))
     bHierro.push(mat4(x,y+1.3,z,.29,.07,.29))
@@ -674,7 +679,7 @@ function construirEnGrupo(datos,d,n,g){
    const y=altura(x,z)
    st.push(mat4(x,y+2.1,z,.13,4.2,.13))
    sh.push(mat4(x,y+4.35,z,.48,.50,.48))
-   tverdoe(x,z,.2,.2,0)
+   krugloe(x,z,.07)
   }
   for(const [x,z,ang] of park.skverSkameyki||[]){
    const c=Math.cos(ang),s=Math.sin(ang)
@@ -682,6 +687,7 @@ function construirEnGrupo(datos,d,n,g){
    if(![-.9,.9].every(u=>[-.28,.28].every(v=>ochistit(x+c*u+s*v,z-s*u+c*v,0,1,.8))))continue
    const y=altura(x,z)
    bMadera.push(mat4(x,y+.44,z,1.8,.08,.52,ang))
+   tverdoe(x,z,1.8,.52,ang)
    bMadera.push(mat4(x-s*.24,y+.76,z-c*.24,1.8,.36,.07,ang,-.18,0))
    for(const u of [-.72,.72])bHierro.push(mat4(x+c*u,y+.22,z-s*u,.08,.44,.48,ang))
   }
@@ -930,6 +936,11 @@ function construirEnGrupo(datos,d,n,g){
  crearInst(R.geo.copa,R.mat.flor1,bFlor[1],false,false,g)
  crearInst(R.geo.copa,R.mat.flor2,bFlor[2],false,false,g)
  crearInst(R.geo.copa,R.mat.flor3,bFlor[3],false,false,g)
+ // Коллизия только по стволу, без кроны: те же круги, что у деревьев игры.
+ for(const m of bTronco){
+  const e=m.elements
+  krugloe(e[12],e[14],Math.hypot(e[0],e[2])*.5)
+ }
  g.userData.paisajeTverdye=tverdye
  if(tverdye.length)g.addEventListener('removed',()=>snyatTverdye(g))
 }
