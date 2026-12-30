@@ -41,6 +41,7 @@ jobs:
           node source/prueba_voz_teclas.mjs
           node source/prueba_centro_trabajo.mjs
           node source/prueba_inicio.mjs
+          node source/prueba_lugares_juego.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:
     needs: verify
