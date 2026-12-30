@@ -392,5 +392,21 @@ export const AVTOPARK_MODELOS=Object.freeze({
   "alto": 1.4119,
   "autor": "Sashka_Bro, DragoN777 (конвертация в GTA V: DragoN777)",
   "fuente": "https://www.gta5-mods.com/vehicles/vaz-2107-lada-riva-add-on-tuning"
+ },
+ "avto-07": {
+  "modelo": "avto07",
+  "n": 7,
+  "archivo": "./modelos/avtopark/avto07/car.glb",
+  "archivoTrafico": "./modelos/avtopark/avto07/traffic.glb",
+  "gta": true,
+  "nombre": "Chevrolet Aveo T250",
+  "anio": 2011,
+  "clase": "bich",
+  "radioRueda": 0.32097,
+  "largo": 4.31,
+  "ancho": 2.1813,
+  "alto": 1.8536,
+  "autor": "не указан в архиве",
+  "fuente": "https://www.gta5-mods.com/vehicles/chevrolet-aveo-hb-2011-add-on"
  }
 })
