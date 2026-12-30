@@ -1101,4 +1101,15 @@ export default {
  "Sube al vehículo asignado ({n} s)":"Сядьте в служебный автомобиль ({n} с)",
  "No subiste al vehículo asignado":"Вы не сели в служебный автомобиль",
  "Vehículo asignado":"Служебный автомобиль",
+ "Voz: activada":"Голос: включён",
+ "Voz: desactivada":"Голос: выключен",
+ "Voz por cercanía: se oye a los jugadores a menos de {n} m":"Голос поблизости: слышно игроков ближе {n} м",
+ "Micrófono apagado":"Микрофон выключен",
+ "Micrófono encendido":"Микрофон включён",
+ "Sin micrófono: solo escuchas":"Микрофона нет: вы только слушаете",
+ "Sin acceso al micrófono: solo escuchas":"Нет доступа к микрофону: вы только слушаете",
+ "Habla: {nombres}":"Говорит: {nombres}",
+ "No se pudo conectar la voz con un jugador cercano":"Не удалось соединить голос с ближайшим игроком",
+ "Voz activada: se oye a los jugadores cercanos":"Голос включён: слышно ближайших игроков",
+ "Voz desactivada":"Голос выключен"
 };
