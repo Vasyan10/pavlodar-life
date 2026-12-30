@@ -23,6 +23,7 @@ export function propio(camera){
  const quieto=new T.Quaternion(),sinGiro=new T.Matrix4(),antesSinGiro=new T.Matrix4(),posAntes=new T.Vector3()
  let objeto=null,previo=null,figura=false
  function fijar(o,x,y,z,alto,z0=0,persona=false){
+  if(!o?.matrixWorld?.decompose)o=null
   objeto=o||null;figura=persona
   if(!o)return
   media.set(x,y,z);centro.set(0,alto,z0)
@@ -30,7 +31,7 @@ export function propio(camera){
  function preparar(estado){
   const {cajaPropio,anteriorPropio,anteriorHalo,marchaPropio,marcoPropio,haloPropio}=uniforms
   marcoPropio.value.set(2,2,-2,-2)
-  if(!objeto){previo=null;return}
+  if(!objeto?.matrixWorld?.decompose){objeto=null;previo=null;return}
   objeto.matrixWorld.decompose(pos,giro,escala)
   ahora.compose(pos,giro,uno);sinGiro.compose(pos,quieto,uno)
   if(previo===objeto&&estado.valido){
