@@ -47,6 +47,7 @@ jobs:
           node source/prueba_examen_conducir.mjs
           node source/prueba_courier_bici.mjs
           node source/prueba_autoescuela_lugar.mjs
+          node source/prueba_objetos_pavlodar.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:
     needs: verify

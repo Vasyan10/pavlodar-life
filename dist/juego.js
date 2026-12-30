@@ -69,6 +69,7 @@ import {tieneLicenciaGuardada} from './courierBici.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {autoescuela} from './autoescuela.js'
 import {autoescuelaLugar} from './autoescuelaLugar.js'
+import {objetosPavlodar} from './objetosPavlodar.js'
 import {COMIDAS,taller} from './economia.js'
 import {arsenal,pesos} from './arsenal.js'
 import {personajes,puntoMini} from './personajes.js'
@@ -642,6 +643,7 @@ if(inicioActivo){
 }
 const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id),inicio:inicioActivo})
 const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
+const оформлениеОбъектов=objetosPavlodar({activo:esPavlodar})
 let centro=null,escuela=null
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa||!!escuela?.activa,buscado:()=>ley.estrellas,
  soloCentro:esPavlodar?SOLO_CENTRO:null,repartoBici:inicioActivo,tieneLicencia:()=>escuela?escuela.tieneLicencia():true,alTerminar:()=>centro?.liberarAuto()})
