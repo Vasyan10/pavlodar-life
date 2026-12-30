@@ -3,6 +3,7 @@
 import {idioma} from './idioma.js'
 import {estadoAlmacen,guardarInicioCuenta} from './almacenCuenta.js'
 import {licenciaTrabajoNoRequerida} from './umbralesTrabajo.js'
+import {precioCamion} from './camionesPrecio.js'
 import {LICENCIAS_TRABAJO,configLicenciaTrabajo,puntoLicenciaTrabajo,enPuntoLicenciaTrabajo} from './licenciasTrabajoConfig.js'
 
 const TEXTOS={
@@ -45,6 +46,12 @@ export function textoLicenciaTrabajo(k,datos={}){
 const L=textoLicenciaTrabajo
 
 let cuenta=null,datos=null,cuentaId=null,reloj=null,enCurso=false,mensaje=''
+let camiones=null,camionesCuenta=null
+const oyentesCamiones=new Set()
+export function camionesServidor(){
+ return camiones&&camionesCuenta===estadoAlmacen().cuentaId?[...camiones]:null
+}
+export function alCambiarCamiones(fn){oyentesCamiones.add(fn);return ()=>oyentesCamiones.delete(fn)}
 const oyentes=new Set()
 const inciertas=new Map()
 const mono=()=>globalThis.performance?.now?.()??Date.now()
@@ -54,6 +61,9 @@ function avisarCambios(){for(const f of [...oyentes]){try{f()}catch{}}}
 function recibir(est){
  const actual=estadoAlmacen().cuentaId
  if(!est||!cuenta?.activo()||!actual)return
+ const comprados=Array.isArray(est.carga?.camiones)?est.carga.camiones.filter(id=>precioCamion(id)) : []
+ const cambioCamiones=camionesCuenta!==actual||JSON.stringify(camiones)!==JSON.stringify(comprados)
+ camiones=comprados;camionesCuenta=actual
  if(cuentaId!==actual){datos=null;reloj=null}
  cuentaId=actual
  const hora=cuenta.horaServidor?.()
@@ -63,11 +73,13 @@ function recibir(est){
   if(JSON.stringify(nuevo)!==JSON.stringify(datos))guardarInicioCuenta('licenciasTrabajo',JSON.stringify(nuevo))
   datos=nuevo
  }
+ if(cambioCamiones)for(const fn of oyentesCamiones){try{fn([...comprados])}catch{}}
  avisarCambios()
 }
 
 export function conectarLicenciasTrabajo(c){
  cuenta=c||null
+ camiones=null;camionesCuenta=null
  datos=null;reloj=null;cuentaId=null
  if(cuenta){
   cuenta.alEstado(recibir)
@@ -158,6 +170,34 @@ export async function comprarLicenciaDeTrabajo(tipo,dias,{confirmado=false}={}){
   inciertas.set(clave,{dias,opId})
   return {ok:false,codigo:'error'}
  }finally{enCurso=false}
+}
+
+export async function comprarCamionPropio(id,trabajo,{confirmado=false}={}){
+ if(confirmado!==true)return {ok:false,codigo:'sin_confirmar'}
+ if(enCurso)return {ok:false,codigo:'en_curso'}
+ if(!precioCamion(id))return {ok:false,codigo:'camion_invalido'}
+ if(!cuenta?.activo()||!cuenta.comprarCamion)return {ok:false,codigo:'sin_conexion'}
+ const idCuenta=estadoAlmacen().cuentaId
+ const clave='camion:'+idCuenta+':'+id
+ const opId=inciertas.get(clave)?.opId||nuevoId()
+ enCurso=true
+ avisarCambios()
+ try{
+  const r=await cuenta.comprarCamion(id,trabajo,opId)
+  if(['tiempo','sin_conexion','error'].includes(r?.codigo))inciertas.set(clave,{opId})
+  else inciertas.delete(clave)
+  return r||{ok:false,codigo:'error'}
+ }catch{
+  inciertas.set(clave,{opId})
+  return {ok:false,codigo:'error'}
+ }finally{enCurso=false;avisarCambios()}
+}
+
+export function textoErrorCamion(codigo){
+ if(codigo==='sin_conexion')return L('conexion')
+ if(codigo==='pendientes')return L('pendientes')
+ if(codigo==='lejos')return L('lejos')
+ return L('error')
 }
 
 export function pintarBloqueLicenciaTrabajo(caja,tipo,{jugador=null,say=()=>{}}={}){

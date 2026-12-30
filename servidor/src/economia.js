@@ -3,6 +3,7 @@
 // Todas las mutaciones son idempotentes por opId y acotadas contra ingresos falsos.
 
 import {configLicenciaTrabajo,enPuntoLicenciaTrabajo} from '../../dist/licenciasTrabajoConfig.js'
+import {precioCamion} from '../../dist/camionesPrecio.js'
 
 export const SALDO_INICIAL=50000
 export const MAX_SALDO=1_000_000_000
@@ -23,6 +24,7 @@ export const TIPOS_MENSAJE=new Set([
  'cuenta_mov',
  'cuenta_licencia_examen',
  'cuenta_licencia_trabajo',
+ 'cuenta_camion',
 ])
 
 export function normalizarApodo(apodo){
@@ -96,6 +98,7 @@ function resumen(c){
   ...(c.licenciaRevocada?{licenciaRevocada:c.licenciaRevocada}:{}),
   migrado:!!c.migrado,
   licenciasTrabajo:{...(c.licenciasTrabajo||{})},
+  ...(c.carga?{carga:{camiones:[...(c.carga.camiones||[])]}}:{}),
  }
 }
 
@@ -330,6 +333,39 @@ export class Economia{
   return resp
  }
 
+ async comprarCamion(j,m){
+  const t='cuenta_camion'
+  const opId=opIdValido(m?.opId)?m.opId:''
+  if(!opId)return {t,ok:false,codigo:'op_invalida'}
+  if(!j?.cuentaAuth||!j.apodoNorm)return {t,ok:false,opId,codigo:'no_autenticado'}
+  const precio=precioCamion(m.camion)
+  if(!precio)return {t,ok:false,opId,codigo:'camion_invalido'}
+  const trabajo=m.trabajo==='dalnoboi'&&m.camion==='semi'?'dalnoboi':m.trabajo==='carga'?'carga':null
+  if(!trabajo)return {t,ok:false,opId,codigo:'trabajo_invalido'}
+  const c=await this.leerCuenta(j.apodoNorm)
+  if(!c)return {t,ok:false,opId,codigo:'no_encontrada'}
+  const ahora=this.ahora()
+  c.txRecientes=limpiarTx(c.txRecientes,ahora)
+  const previo=Object.prototype.hasOwnProperty.call(c.txRecientes,opId)?c.txRecientes[opId]:null
+  if(previo){
+   const r=previo.r
+   if(r?.t!==t||r.camion!==m.camion)return {t,ok:false,opId,codigo:'op_invalida',estado:resumen(c)}
+   return {...r,estado:resumen(c)}
+  }
+  const camiones=Array.isArray(c.carga?.camiones)?c.carga.camiones:[]
+  if(camiones.includes(m.camion))return {t,ok:false,opId,codigo:'ya_tiene',estado:resumen(c)}
+  if(!enPuntoLicenciaTrabajo(trabajo,j.d?.[0],j.d?.[1],2))return {t,ok:false,opId,codigo:'lejos',estado:resumen(c)}
+  if(j.dueno!==true&&!((Number(c.licenciasTrabajo?.[trabajo])||0)>ahora))return {t,ok:false,opId,codigo:'sin_licencia_trabajo',estado:resumen(c)}
+  if(!Number.isFinite(c.saldo)||c.saldo<precio)return {t,ok:false,opId,codigo:'sin_saldo',estado:resumen(c)}
+  c.saldo-=precio
+  c.carga={...(c.carga||{}),camiones:[...camiones,m.camion]}
+  c.actualizado=new Date(ahora).toISOString()
+  const resp={t,ok:true,opId,camion:m.camion,precio,estado:resumen(c)}
+  c.txRecientes[opId]={r:resp,t:ahora}
+  await this.guardarCuenta(c)
+  return resp
+ }
+
  async transferirLicenciaJugador({vendedorApodoNorm,compradorApodoNorm,jefeApodoNorm='',precio,comisionVendedorPct=0.10,comisionJefePct=0,opId}){
   return this.encolar(async()=>{
    if(!opIdValido(opId))return {ok:false,codigo:'op_invalida'}
@@ -385,6 +421,10 @@ export class Economia{
    else if(m.t==='cuenta_estado')resp=await this.estadoCuenta(j)
    else if(m.t==='cuenta_mov')resp=await this.movimiento(j,m)
    else if(m.t==='cuenta_licencia_examen')resp=await this.otorgarLicenciaExamen(j,m)
+   else if(m.t==='cuenta_camion'){
+    try{resp=await this.comprarCamion(j,m)}
+    catch{resp={t:'cuenta_camion',ok:false,opId:m.opId,codigo:'error'}}
+   }
    else if(m.t==='cuenta_licencia_trabajo'){
     try{resp=await this.comprarLicenciaTrabajo(j,m)}
     catch{resp={t:'cuenta_licencia_trabajo',ok:false,opId:m.opId,codigo:'error'}}
@@ -393,7 +433,7 @@ export class Economia{
     // Повтор старой операции может вернуть прежний снимок: лицензии всегда берём текущие.
     if(resp.estado&&j.cuentaAuth&&j.apodoNorm&&(m.t==='cuenta_mov'||m.t==='cuenta_licencia_examen')){
      const actual=await this.leerCuenta(j.apodoNorm)
-     if(actual)resp={...resp,estado:{...resp.estado,licenciasTrabajo:{...(actual.licenciasTrabajo||{})}}}
+     if(actual)resp={...resp,estado:{...resp.estado,licenciasTrabajo:{...(actual.licenciasTrabajo||{})},...(actual.carga?{carga:{camiones:[...(actual.carga.camiones||[])]}}:{})}}
     }
     mandar(j,JSON.stringify({...resp,ahoraServidor:this.ahora()}))
    }
