@@ -1,6 +1,6 @@
 // Nombres comerciales y fachadas de Pavlodar sobre el atlas y los frentes existentes.
 import {esPavlodar,HITOS} from './pavlodarMundo.js'
-import {centroPropio,dibujarCentro} from './centrosPavlodar.js'
+import {centroPropio} from './centrosPavlodar.js'
 
 // Construcciones del inicio reservadas para otro trabajo.
 const inicioProtegido=new Set([
@@ -133,8 +133,8 @@ export function centrosDelSector(d){
 }
 
 export function construirCentro(local,predio,h,d,paso,frente,escaparate){
- // ЦУМ и Новый ЦУМ: своя модель поверх коробки вместо общей облицовки и вывески.
- if(centroPropio(predio[0])){dibujarCentro(local.b,predio[0],predio[3],2);return}
+ // ЦУМ и Новый ЦУМ с их вывесками рисует edificios.js.
+ if(centroPropio(predio[0]))return
  const ring=predio[3],frentes=new Set(predio[4]||[]),sg=sentido(ring)
  const plantas=Math.max(1,Math.min(127,Math.round(predio[1])))
  const alto=.16+paso*plantas+.27,estilo=estiloCentro(predio[0],h.nombre)
