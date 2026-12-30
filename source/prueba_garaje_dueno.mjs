@@ -151,4 +151,129 @@ assert.equal(await compararCodigoConstante('',DUMMY_CODE),false)
  assert.equal(await verificarTokenDueno(DUMMY_CODE,expToken,'vasyan',reloj),false)
 }
 
+// 4. Регрессия: после R, перехода по карте, сброса и возврата самолёта гараж очищается,
+// а машину можно вызвать снова без повторного подтверждения владельца.
+{
+ const {readFileSync}=await import('node:fs')
+ const vm=await import('node:vm')
+ const leer=f=>readFileSync(new URL('../dist/'+f,import.meta.url),'utf8')
+ const juego=leer('juego.js'),garajeSrc=leer('garaje.js'),parqueoSrc=leer('parqueados.js')
+ const entre=(src,desde,hasta)=>{
+  const i=src.indexOf(desde),j=src.indexOf(hasta,i+desde.length)
+  assert.ok(i>=0&&j>i,'не найден фрагмент: '+desde)
+  return src.slice(i,j)
+ }
+ const viajes=entre(juego,'async function viajar(','const prediosChico=')
+ const salida=entre(juego,'const garajeJuego=garaje(','const mecanica=')
+ const funcionesGaraje=entre(garajeSrc,' function apodoActual(){',' function pintar(){')
+ const apiGaraje=entre(garajeSrc,' const api={',' globalThis.__garaje=api')
+ const quitar=entre(parqueoSrc,'  function quitar(q) {','  function ocupar(q,s) {')
+ const limpiarPark=entre(parqueoSrc,'  function limpiar() {','  // Para los que entran y salen')
+ const prestar=entre(parqueoSrc,'  const disponible=','  function llegar(q,c) {')
+ const script=new vm.Script(
+  'const parqueo=(()=>{\n'+quitar+limpiarPark+prestar+'\nreturn {quitar,limpiar,prestar}\n})();\n'+
+  'function garaje({soltarAuto}){\nlet autoActivo=null;\n'+funcionesGaraje+apiGaraje+'\nreturn api\n}\n'+
+  salida+'\n'+viajes+'\n({garajeJuego,viajar,volver,aCabecera,parqueo})',
+  {filename:'garaje-viaje-test.js'}
+ )
+ const origen={id:'origen',nombre:'Origen',direccion:'A',x:10,z:10,spots:[{x:10,z:10,heading:0}]}
+ const destino={id:'destino',nombre:'Destino',direccion:'B',x:1010,z:1000,spots:[{x:1010,z:1000,heading:0}]}
+
+ function crearMundo({casa=true}={}){
+  const noop=()=>{}
+  const errores=[]
+  const q={real:'mazda3',pool:true,x:1e5,z:1e5,a:0,obj:{visible:false},pintura:{color:{getHex:()=>0}}}
+  const p={x:10,z:10,a:0,seat:null,v:0}
+  const control={falloCarga:false,sinLugar:false,centro:{x:10,z:10}}
+  const avion={avion:true,obj:{visible:true},subir(){p.seat=avion;p.x=500;p.z=500}}
+  const ctx=vm.createContext({
+   cos:Math.cos,sin:Math.sin,PI:Math.PI,
+   p,cars:[q],traffic:[],AUTO_DUENO,esApodoDueno,elegirLugarParkovka,
+   console:{warn:e=>errores.push(e)},
+   $:()=>({}),tr:s=>s,say:noop,stop:noop,soltarVista:noop,sincronizarAudio:noop,
+   viajando:false,hood:false,uiTime:0,ultimoAuto:null,esPavlodar:true,
+   ciudad:{async centrar(x,z){
+    if(control.falloCarga)throw Error('carga')
+    control.centro={x,z}
+   }},
+   piso:{async preparar(){},instalado:null,instalar(){this.instalado={x:p.x,z:p.z}},bajar:noop},
+   // После загрузки нового места исходный участок может быть уже выгружен.
+   blocked(x,z){return control.sinLugar||Math.hypot(x-control.centro.x,z-control.centro.z)>265},
+   hogar:{cancelar:noop,llegada:()=>casa?{x:1000,z:1000,a:0,nombre:'Casa'}:null},
+   jugador:{reiniciar:noop},suavizado:{invalidar:noop},
+   camello:{fallar:noop},escuela:{fallar:noop},ley:{limpiar:noop},patios:{limpiar:noop},
+   desgasteAutos:{limpiar:noop},mision:{fallar:noop},
+   limpiarTransito:noop,traerAvioneta:async()=>{},ofrecerAuto:noop,traerCupe:noop,updateUI:noop,
+   reset(){p.seat=null;p.v=0},
+   aparecer(){p.x=2000;p.z=2000},
+   zonaAlAzar:()=>'zona',puntoEn:()=>[3000,3000],medicionVuelo:null,
+   avioneta:{puesto:[500,500],c:avion,reponer:noop},
+   pool:[q],enCupo:new Map(),ocupados:new Set(),posiciones:new Map(),anteriorX:Infinity,anteriorZ:Infinity,
+   dejarCupo:noop,reponerTodo:noop,preparar:()=>[],relevar:libres=>libres[0],revestirAuto:()=>true,
+   estado:{autos:[],tokenDueno:'saved-token'},verificadoDueno:true,autoElegidoId:'',
+   apodoCuentaActiva:()=>'Vasyan',leerPartida:()=>'',
+   decorarGrandeur(c,on){c.obj.decorado=on},
+   ubicarAuto(c,x,z,a){Object.assign(c,{x,z,a})},
+   marcarLugar:noop,abrir:noop,abrirCodigo:noop,
+   abierto:false,dialogoAbierto:false,liberar:noop,red:null,
+   cerrar(){ctx.abierto=false},cerrarCodigo(){ctx.dialogoAbierto=false}
+  })
+  const api=script.runInContext(ctx)
+  assert.equal(api.garajeJuego.invocarEn(origen),true)
+  assert.equal(api.garajeJuego.estado().autoActivo,q)
+  return {api,p,q,ctx,control,errores,avion}
+ }
+
+ const casos=[
+  {nombre:'R, возврат домой',ejecutar:m=>m.api.volver(),llegada:[1000,1000]},
+  {nombre:'R без дома',casa:false,ejecutar:m=>m.api.volver(),llegada:[2000,2000]},
+  {nombre:'переход по карте',ejecutar:m=>m.api.viajar(1000,1000,0,.13,'Mapa',false,0,true),llegada:[1000,1000]},
+  {nombre:'полный сброс',ejecutar:m=>m.api.viajar(2000,2000,0,.13,'Reset','zona'),llegada:[2000,2000]},
+  {nombre:'возврат самолёта',avion:true,ejecutar:m=>m.api.volver(),llegada:[500,500]}
+ ]
+ for(const caso of casos)for(const modo of (caso.avion?['avion']:['dentro','fuera'])){
+  const m=crearMundo({casa:caso.casa??true})
+  const {api,p,q,ctx}=m
+  const etiqueta=caso.nombre+' / '+modo
+  if(modo==='avion')p.seat=m.avion
+  else if(modo==='dentro')Object.assign(p,{seat:q,v:8,steer:1})
+  ctx.ultimoAuto=q
+  ctx.abierto=true
+  await caso.ejecutar(m)
+  assert.deepEqual(m.errores,[],etiqueta+': ошибка перехода')
+  assert.deepEqual([p.x,p.z],caso.llegada,etiqueta+': игрок не попал в точку назначения')
+  assert.equal(p.seat,caso.avion?m.avion:null,etiqueta)
+  assert.equal(ctx.viajando,false,etiqueta)
+  assert.equal(ctx.ultimoAuto,null,etiqueta)
+  assert.equal(api.garajeJuego.estado().autoActivo,null,etiqueta+': гараж хранит удалённую машину')
+  assert.equal(api.garajeJuego.estado().abierto,false,etiqueta)
+  assert.equal(api.garajeJuego.estado().verificadoDueno,true,etiqueta)
+  assert.equal(ctx.estado.tokenDueno,'saved-token',etiqueta)
+  assert.ok(!q.deGaraje&&!q.personalId&&!q.rendimiento&&!q.obj.decorado,etiqueta+': машина не сброшена')
+  assert.equal(q.obj.visible,false,etiqueta)
+  assert.equal(ctx.posiciones.has(q),false,etiqueta)
+  api.garajeJuego.limpiar()
+  assert.deepEqual([p.x,p.z],caso.llegada,etiqueta+': повторная очистка переместила игрока')
+  assert.equal(api.garajeJuego.invocarEn(destino),true,etiqueta+': нельзя вызвать машину повторно')
+  assert.equal(api.garajeJuego.estado().autoActivo,q,etiqueta)
+  assert.deepEqual([q.x,q.z],[destino.x,destino.z],etiqueta)
+  assert.equal(q.obj.visible,true,etiqueta)
+  assert.equal(q.personalId,AUTO_DUENO.id,etiqueta)
+ }
+
+ // Ошибка загрузки или отсутствие свободного места не удаляют вызванную машину.
+ for(const fallo of ['falloCarga','sinLugar']){
+  const m=crearMundo()
+  Object.assign(m.p,{seat:m.q})
+  m.control[fallo]=true
+  await m.api.viajar(1000,1000,0,.13,'Mapa',false,0,true)
+  m.control.falloCarga=false
+  assert.equal(m.errores.length>0,true)
+  assert.equal(m.api.garajeJuego.estado().autoActivo,m.q,fallo)
+  assert.equal(m.p.seat,m.q,fallo)
+  assert.equal(m.q.obj.visible,true,fallo)
+  assert.equal(m.ctx.viajando,false,fallo)
+ }
+}
+
 console.log('OK prueba_garaje_dueno: Grandeur 350 км/ч, OWNER_CAR_CODE, токен, фильтр модели и '+PARKOVKI_PAVLODAR.length+' парковок')
