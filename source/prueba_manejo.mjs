@@ -19,9 +19,16 @@ function dinamica(p,dt,f,s,freno,nuevo,propio){
  if(detener&&anterior*p.v<=0)p.v=0
  if(nuevo){
   const previa=hypot(anterior,p.vl||0)
-  p.desliz=anterior>3&&frenoDeMano(freno,s,{v:anterior,steer:p.steer})
+  const mano=frenoDeMano(freno,s,{v:anterior,steer:p.steer})
+  p.desliz=f>=0&&anterior>3&&mano
   p.rapidezPrevia=previa
-  if(p.desliz){
+  p.cancelarZanosa=anterior>0&&f<0&&(!!p.cancelarZanosa||!!p.zanoso||(p.rueda||0)>0||mano)
+  if(p.cancelarZanosa){
+   const total=max(0,previa-(retencion+.95+(propio[3]??.006)*previa*previa)*dt)
+   p.totalCancelado=total
+   p.v=previa>0?total*anterior/previa:0
+   if(previa>0)p.vl=(p.vl||0)*total/previa
+  }else if(p.desliz){
    p.perdidaDesliz=perdidaZanosa(f,.95+(propio[3]??.006)*previa*previa)
    const total=min(maxSpeed,max(0,previa-p.perdidaDesliz*dt))
    p.v=previa>0?total*anterior/previa:0
@@ -140,7 +147,7 @@ const p={vl:2,rueda:1,suelta:1,zanoso:1}
 soltarManejo(p)
 assert.deepEqual(p,{vl:0,rueda:0,suelta:0,zanoso:0})
 // 7. Подсказки.
-assert.match(leer('dist/juego.js'),/tr\(esPavlodar\?'Freno de mano':'Frenar'\)/,'подсказка пробела не обновлена')
+assert.ok(leer('dist/juego.js').includes("tr(esPavlodar&&p.seat.deTrabajo!=='examen'?'Freno de mano':'Frenar')"),'подсказка пробела не обновлена')
 for(const [f,t] of [['dist/ruso.js','Ручной тормоз'],['dist/kazajo.js','Қол тежегіші'],['dist/ingles.js','Handbrake']])assert.ok(leer(f).includes('"Freno de mano":')&&leer(f).includes(t),f+': нет перевода ручника')
 assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручника для сенсорного экрана')
 
@@ -154,11 +161,12 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
  assert.ok(inicio>=0&&fin>inicio,'не найден код управления')
  const codigo=control.slice(inicio,fin)+' return hit\n}\nglobalThis.ejecutar=step\nglobalThis.jugador=actor\n'
 
+ const {PAGO_GRUZCHIK}=await import('../dist/datosGruzchik.js')
  function crear(v0=AUTO_DUENO.rendimiento[0],extra={}){
   const llamadas=[]
   const estado={modo:'libre'}
   const ctx=vm.createContext({
-   ...manejo,Math,esPavlodar:true,inercia(){},poseRide(){},
+   ...manejo,PAGO_GRUZCHIK,Math,esPavlodar:true,inercia(){},poseRide(){},
    ubicarAuto(c,x,z,a){c.x=x;c.z=z;c.a=a;c.obj.rotation.x=0;c.obj.rotation.z=0},
    conducir(p,x,z,a,piso,h){
     p.desvio=null
@@ -169,7 +177,7 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
     return 0
    }
   })
-  vm.runInContext('const {cos,sin,abs,hypot,min,max}=Math,clip=(x,a,b)=>min(b,max(a,x));const actor={x:0,z:0,a:0,v:0,steer:0,seat:null};'+codigo.replace('export function step','function step'),ctx)
+  vm.runInContext('const {cos,sin,abs,hypot,min,max}=Math,clip=(x,a,b)=>min(b,max(a,x));const actor={x:0,z:0,a:0,v:0,steer:0,seat:null};'+codigo.replace('export function step','function step').replace('export const carga=','const carga='),ctx)
   const p=ctx.jugador
   const c={rendimiento:[...AUTO_DUENO.rendimiento],salud:100,obj:{scale:{x:1,y:1,z:1},rotation:{x:0,z:0}},...extra}
   Object.assign(p,{x:0,z:0,a:0,v:v0,steer:0,seat:c,vehiculoPrevio:c,balance:0,empuje:0,arrastre:0,vl:0})
@@ -301,6 +309,122 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
   assert.equal(c.step(1/30,0,1,true,false,{}),1)
   assert.equal(c.p.v,0);assert.equal(c.p.vl,0)
   assert.equal(c.p.x,0);assert.equal(c.p.z,0)
+ }
+ // 9. S отменяет занос и тормозит в полную силу, даже если зажаты пробел и руль.
+ {
+  const coches=[['седан',[19,6.6,7.4,.006],18.7],['Grandeur',[...AUTO_DUENO.rendimiento],AUTO_DUENO.rendimiento[0]],['Grandeur 60 км/ч',[...AUTO_DUENO.rendimiento],60/3.6]]
+  const parar=(t,h,f,s,freno,comprobar)=>{
+   let d=0,n=0
+   const limite=Math.ceil(30/h)
+   while(n<limite){
+    const x=t.p.x,z=t.p.z,antes=hypot(t.p.v,t.p.vl||0)
+    t.step(h,f,s,freno,false,{})
+    n++
+    d+=hypot(t.p.x-x,t.p.z-z)
+    const ahora=hypot(t.p.v,t.p.vl||0)
+    comprobar?.(antes,ahora)
+    if(ahora<1e-8)break
+   }
+   assert.ok(n<limite,'машина не остановилась')
+   assert.ok(t.p.v===0);assert.ok(t.p.vl===0)
+   return {d,tiempo:n*h}
+  }
+  for(const [nombre,rend,v0] of coches)for(const h of [1/120,1/60,1/30]){
+   const arrastre=rend[3]??.006
+   for(const lado of [-1,1])for(const gas of [0,1]){
+    let linea=''
+    for(const mano of [true,false]){
+     const t=crear(v0,{rendimiento:[...rend]})
+     for(let i=0;i<Math.round(.8/h);i++)t.step(h,gas,lado,true,false,{})
+     assert.ok(t.p.desliz&&t.p.rueda>0,nombre+': занос не начался')
+     const inicio=hypot(t.p.v,t.p.vl)
+     const fuerza=mano?14:10
+     const r=parar(t,h,-1,lado,mano,(antes,ahora)=>{
+      assert.equal(t.p.desliz,false,nombre+': S не отменяет занос')
+      assert.equal(t.p.rueda,0,nombre+': после S остался занос')
+      const esperado=max(0,antes-(fuerza+.95+arrastre*antes*antes)*h)
+      assert.ok(abs(ahora-esperado)<1e-6,nombre+': торможение S не в полную силу: '+antes+' → '+ahora+', ожидалось '+esperado)
+     })
+     const recta=crear(inicio,{rendimiento:[...rend]})
+     const ref=parar(recta,h,-1,0,mano)
+     assert.ok(abs(r.d-ref.d)<.05,nombre+': тормозной путь из заноса '+r.d.toFixed(2)+' м, с прямой '+ref.d.toFixed(2)+' м')
+     assert.ok(abs(r.tiempo-ref.tiempo)<1e-8,nombre+': время торможения отличается')
+     const sigue=crear(v0,{rendimiento:[...rend]})
+     for(let i=0;i<Math.round(.8/h);i++)sigue.step(h,gas,lado,true,false,{})
+     const drift=parar(sigue,h,0,lado,true)
+     assert.ok(r.d<drift.d,nombre+': S не сокращает тормозной путь')
+     if(h===1/60&&lado===1)linea+=(mano?'S+пробел':'только S')+' '+r.d.toFixed(1)+' м ('+r.tiempo.toFixed(2)+' с), '
+     if(h===1/60&&lado===1&&!mano)итог.push(nombre+' занос'+(gas?' с газом':' без газа')+', торможение с '+inicio.toFixed(1)+' м/с: '+linea+'продолжение заноса '+drift.d.toFixed(1)+' м')
+    }
+   }
+  }
+
+  // S вместе с ручником и рулём с самого начала не даёт начаться заносу.
+  {
+   const t=crear(18.7,{rendimiento:[19,6.6,7.4]})
+   parar(t,1/60,-1,1,true,()=>assert.ok(!t.p.desliz&&!t.p.rueda,'занос начался при зажатой S'))
+   // Отпустили S, удерживая ручник и руль: занос снова возможен.
+   const q=crear(18.7,{rendimiento:[19,6.6,7.4]})
+   for(let i=0;i<20;i++)q.step(1/60,0,1,true,false,{})
+   q.step(1/60,-1,1,true,false,{})
+   assert.equal(q.p.desliz,false)
+   q.step(1/60,0,1,true,false,{})
+   assert.equal(q.p.desliz,true,'после отпускания S ручник не возвращает занос')
+   // После полной остановки удерживаемая S, как раньше, включает задний ход.
+   const z=crear(18.7,{rendimiento:[19,6.6,7.4]})
+   for(let i=0;i<20;i++)z.step(1/60,0,1,true,false,{})
+   parar(z,1/60,-1,1,false)
+   for(let i=0;i<10;i++)z.step(1/60,-1,0,false,false,{})
+   assert.ok(z.p.v<0,'после остановки S не включает задний ход')
+  }
+
+  // 10. Экзаменационная машина: пробел тормозит как обычно, даже с поворотом руля.
+  for(const h of [1/120,1/60,1/30])for(const lado of [-1,0,1])for(const gas of [0,-1,1]){
+   const props=[15.5,4.9,7.2]
+   const e=crear(15,{rendimiento:[...props],deTrabajo:'examen'})
+   const r=parar(e,h,gas,lado,true,(antes,ahora)=>{
+    assert.equal(e.p.desliz,false,'экзаменационная машина ушла в занос')
+    assert.ok(!e.p.rueda&&!e.p.zanoso,'у экзаменационной машины остался занос')
+    assert.ok(abs(anguloZanosa(e.p))*GRAD<8,'экзаменационную машину заносит: '+(abs(anguloZanosa(e.p))*GRAD).toFixed(1))
+    const esperado=max(0,antes-(14+.95+.006*antes*antes)*h)
+    assert.ok(abs(ahora-esperado)<1e-6,'экзамен: пробел тормозит не в полную силу')
+   })
+   const ref=parar(crear(15,{rendimiento:[...props]}),h,0,0,true)
+   assert.ok(abs(r.d-ref.d)<.05,'экзамен: тормозной путь '+r.d.toFixed(2)+' м, обычный '+ref.d.toFixed(2)+' м')
+   assert.ok(r.tiempo<=ref.tiempo+.05,'экзамен: пробел тормозит дольше обычного')
+   if(h===1/60&&lado===1&&gas===0)итог.push('экзаменационная машина с 15 м/с, пробел и руль: '+r.d.toFixed(1)+' м ('+r.tiempo.toFixed(2)+' с); пробел по прямой: '+ref.d.toFixed(1)+' м ('+ref.tiempo.toFixed(2)+' с)')
+  }
+  // Другие рабочие машины заносятся как обычно.
+  {
+   const t=crear(18.7,{rendimiento:[19,6.6,7.4],deTrabajo:'taxi'})
+   t.step(1/60,0,1,true,false,{})
+   assert.equal(t.p.desliz,true)
+  }
+ }
+
+ // 11. Подсказка тормоза на четырёх языках, только для легковых машин в Павлодаре.
+ {
+  const juego=leer('dist/juego.js')
+  const lineas=juego.split('\n')
+  const espacio=lineas.find(l=>l.includes('const espacio=tr('))
+  const controles=lineas.find(l=>l.includes('const controles=on?'))
+  assert.ok(espacio&&controles,'не найдена подсказка вождения')
+  const idiomas=[['ru',(await import('../dist/ruso.js')).default,'Тормоз'],['kk',(await import('../dist/kazajo.js')).default,'Тежегіш'],['en',(await import('../dist/ingles.js')).default,'Brake'],['es',{},'Freno']]
+  const mostrar=(seat,pavlodar,dic)=>{
+   const p={seat}
+   const ctx={p,on:!!seat,esPavlodar:pavlodar,esAuto,tr:t=>dic[t]??t,botonPito:{textContent:''}}
+   return vm.runInNewContext(espacio+'\n'+controles+'\ncontroles',ctx)
+  }
+  for(const [idioma,dic,texto] of idiomas){
+   const marca='<kbd>S</kbd><span>'+texto+'</span>'
+   for(const seat of [{},{rendimiento:AUTO_DUENO.rendimiento},{deTrabajo:'examen'}]){
+    assert.ok(mostrar(seat,true,dic).includes(marca),idioma+': нет подсказки S в '+seat)
+    assert.ok(!mostrar(seat,false,dic).includes('<kbd>S</kbd>'),idioma+': подсказка S вне Павлодара')
+   }
+   assert.ok(mostrar({deTrabajo:'examen'},true,dic).includes('<kbd>'+(dic['Espacio']??'Espacio')+'</kbd><span>'+(dic['Frenar']??'Frenar')+'</span>'),idioma+': подсказка пробела на экзамене')
+   assert.ok(mostrar({},true,dic).includes(dic['Freno de mano']??'Freno de mano'),idioma+': нет подсказки ручника')
+   for(const seat of [null,{ride:true,tipo:'bike'},{ride:true,tipo:'moto'},{bus:true},{tm:true}])assert.ok(!mostrar(seat,true,dic).includes('<kbd>S</kbd>'),idioma+': лишняя подсказка S')
+  }
  }
 }
 console.log('Управление машинами: '+итог.join('; '))

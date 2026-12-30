@@ -57,6 +57,7 @@ const deps={
  calleCercana:()=>[-3,'',0],bloqueo:()=>false,SIN_CALLE:'—',interiorMapa:()=>true,
  tr:(s,v)=>v?s.replace(/\{(\w+)\}/g,(m,k)=>k in v?v[k]:m):s,
  etiquetaLugar:L.etiquetaLugar,marcarLugar:()=>false,
+ avisoSinLicencia:(await import('../dist/accesoVehiculo.js')).avisoSinLicencia,
  PAGO_REPARTO,DISTANCIAS_BICI,esBici,estacionBiciCercana,
  distancia:n=>Math.round(n)+' m',segun:a=>a,hospitalPara:()=>['',0,0,0]
 }
