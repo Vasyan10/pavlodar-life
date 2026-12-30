@@ -1309,5 +1309,6 @@ export default {
  'Propietario verificado: Hyundai Grandeur disponible en el garaje':'Owner verified: Hyundai Grandeur available in the garage',
  'Demasiados intentos. Espera unos minutos.':'Too many attempts. Please wait a few minutes.',
  'Código no configurado en el servidor':'Code not configured on the server',
-
+ "Все":"All",
+ "Автосалон обновил автопарк: возврат {plata}":"The dealership updated its fleet: refund {plata}",
 };

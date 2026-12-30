@@ -1,5 +1,6 @@
 // Конфигурация гаража, каталога автосалона Aster.kz и эксклюзивной машины владельца игры.
 import {normalizarApodo} from './cuentas.js'
+import {AVTOPARK_FICHAS,AVTOPARK_FICHAS_POR_ID,salonActual} from './avtoparkVenta.js'
 
 // Логин владельца игры (сравнение без учёта регистра через normalizarApodo).
 export const APODO_DUENO_GRANDEUR='Vasyan'
@@ -23,7 +24,7 @@ export const AUTO_DUENO={
 
 // Каталог автосалона Aster.kz (ул. Торговая, 1): 5 машин из ceny.json + 1 дешёвая подержанная за 250 000 ₸.
 // Кузова взяты из существующих седанов игры (dist/cars.js); Grandeur в продаже отсутствует.
-export const AUTOS_SALON=[
+const AUTOS_SALON_BAZA=[
  {
   id:'dealer_cobalt_15',
   nombre:'Chevrolet Cobalt 1.5',
@@ -156,9 +157,21 @@ export const AUTOS_SALON=[
  },
 ]
 
+// Что продаётся сейчас: старые машины, пока у их класса нет замены, без ERTIS после первой партии,
+// плюс новые машины автопарка с готовой моделью. Выставочных новых на площадке не больше 4.
+export const AUTOS_SALON=salonActual(AUTOS_SALON_BAZA).map(a=>a.avtopark&&!a.placaSalon?{...a,placaSalon:generarPlacaKz('salon:'+a.id)}:a)
+
+// Полный каталог для гаража, характеристик и сохранений: и снятые с продажи, и ещё не готовые новые.
+const CATALOGO_POLNYI=[...AUTOS_SALON_BAZA,...AVTOPARK_FICHAS]
+export {AUTOS_SALON_BAZA}
+
 export function buscarAutoCatalogo(id){
  if(!id||typeof id!=='string')return null
- return AUTOS_SALON.find(a=>a.id===id)||null
+ return AUTOS_SALON.find(a=>a.id===id)||CATALOGO_POLNYI.find(a=>a.id===id)||null
+}
+
+export function enVenta(id){
+ return AUTOS_SALON.some(a=>a.id===id)
 }
 
 export function rendimientoPersonal(pid,ve=''){
