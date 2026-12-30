@@ -10,26 +10,28 @@
 // Предположения: высоты в метрах, ширина пролётов и экрана, остальные стены,
 // вход с востока по точке из HITOS.
 //
-// Модель рисуется поверх обычной коробки из edificios.js (её не трогаем, пока
-// не вышел City Centre): стены отодвинуты наружу на FUERA, крыша выше коробки.
-// Уровни детализации: 2 вблизи (сетка стекла, ступени, колонны), 1 средний,
-// 0 дальний (крупные плоскости и главная вывеска). Сейчас locales.js вызывает
-// только уровень 2, вдали видна обычная коробка.
+// Модели заменяют обычную коробку из edificios.js: стены отодвинуты наружу на
+// FUERA, крыша выше прежней коробки. Столкновения остаются по контурам зданий.
+// Вблизи (уровень 2) подробную модель рисует edificios.js, независимо от locales.js.
+// На среднем и дальнем уровнях (1 и 0) edificios.js рисует простую коробку цвета
+// фасада и крупную вывеску «ЦУМ».
 import {T,mats} from './render.js'
 
 export const TSUM=2033043091,NUEVO_TSUM=2003478866
-export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul'}
+export const BATYR=2039298150,GREENWICH=2023431775
+export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul',[BATYR]:'batyr',[GREENWICH]:'greenwich'}
 export const centroPropio=id=>Object.hasOwn(FACHADA,id)
 // Обычная коробка торгового центра: .16+3.65*4+.27 = 15.03 м, на 30 см от контура — её облицовка.
 const FUERA=.34
 // Входы из HITOS (pavlodarDatos.js): двери ставятся напротив этих точек.
-const ACCESO={[TSUM]:[40045.08,40178.08],[NUEVO_TSUM]:[40094.86,40245.66]}
+const ACCESO={[TSUM]:[40045.08,40178.08],[NUEVO_TSUM]:[40094.86,40245.66],[BATYR]:[43316.76,41135.63],[GREENWICH]:[43283.0,40900.62]}
 
 const BAJO=-.4
 
 // ---------- вывески: один атлас 1024×512 на все здания модуля ----------
 const ATLAS={
- tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72]
+ tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72],
+ batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70]
 }
 function letreros(){
  if(mats.centrosLetreros||typeof document==='undefined')return
@@ -51,10 +53,28 @@ function letreros(){
  texto('ЦУМ',ATLAS.tsum,'900','#f7f7f4','#77787a',9)
  texto('NEW TSUM PAVLODAR',ATLAS.nuevo,'900','#f7f7f4','#77787a',4)
  texto('САУДА ҮЙІ     ТОРГОВЫЙ ДОМ',ATLAS.casa,'700','#fbf8ee','#94866a',4)
+ // Batyr mall и Greenwich: надписи нарисованы здесь, без файлов логотипов.
+ {
+  const [x,y,w,h]=ATLAS.batyr
+  g.save();g.textAlign='left';g.textBaseline='alphabetic'
+  g.font='900 italic 104px Arial, "Noto Sans", sans-serif'
+  g.fillStyle='#6e0d14';g.fillText('Batyr',x+22,y+92)
+  g.fillStyle='#fbfbf8';g.fillText('Batyr',x+16,y+86)
+  // Солнце вместо «о» в логотипе: круг и лучи.
+  const cx=x+318,cy=y+52
+  g.fillStyle='#f5c518'
+  for(let k=0;k<12;k++){const a=k*Math.PI/6;g.beginPath();g.moveTo(cx+Math.cos(a-.09)*30,cy+Math.sin(a-.09)*30);g.lineTo(cx+Math.cos(a)*50,cy+Math.sin(a)*50);g.lineTo(cx+Math.cos(a+.09)*30,cy+Math.sin(a+.09)*30);g.fill()}
+  g.beginPath();g.arc(cx,cy,30,0,Math.PI*2);g.fill()
+  g.font='700 italic 40px Arial, "Noto Sans", sans-serif'
+  g.fillStyle='#fbfbf8';g.fillText('mall',x+300,y+128)
+  g.restore()
+ }
+ texto('гипермаркет',ATLAS.super,'700','#f28a1e','#a8500a',2)
+ texto('Greenwich',ATLAS.green,'800','#f28a1e','#a8500a',3)
  const t=new T.CanvasTexture(c)
  t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  // Как у остальных вывесок (locales.js): освещается солнцем, ночью слегка светится.
- mats.centrosLetreros=new T.MeshPhongMaterial({map:t,emissiveMap:t,emissive:0x5a5a58,specular:0x111111,transparent:true,alphaTest:.35})
+ mats.centrosLetreros=new T.MeshPhongMaterial({map:t,emissiveMap:t,emissive:0x5a5a58,specular:0x111111,transparent:true,alphaTest:.35,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4})
 }
 
 // ---------- геометрия ----------
@@ -86,12 +106,12 @@ function pincel(b,f){
   if(s1-s0>.01&&y1-y0>.01)b.face(m,[P(s0,y0,d),P(s1,y0,d),P(s1,y1,d),P(s0,y1,d)],c,uv)
  }
  // Объём; задняя грань только если её видно (atras).
- const pieza=(s0,s1,y0,y1,d0,d1,c,m='solid',atras=false)=>{
+ const pieza=(s0,s1,y0,y1,d0,d1,c,m='solid',atras=false,sinFondo=false)=>{
   lamina(s0,s1,y0,y1,d1,c,m)
   b.face(m,[P(s0,y0,d0),P(s0,y0,d1),P(s0,y1,d1),P(s0,y1,d0)],c)
   b.face(m,[P(s1,y0,d1),P(s1,y0,d0),P(s1,y1,d0),P(s1,y1,d1)],c)
   b.face(m,[P(s0,y1,d1),P(s1,y1,d1),P(s1,y1,d0),P(s0,y1,d0)],c)
-  if(y0>BAJO+.01)b.face(m,[P(s0,y0,d0),P(s1,y0,d0),P(s1,y0,d1),P(s0,y0,d1)],c)
+  if(y0>BAJO+.01&&!sinFondo)b.face(m,[P(s0,y0,d0),P(s1,y0,d0),P(s1,y0,d1),P(s0,y0,d1)],c)
   if(atras)b.face(m,[P(s1,y0,d0),P(s0,y0,d0),P(s0,y1,d0),P(s1,y1,d0)],c)
  }
  // Текст идёт по s, то есть слева направо для смотрящего снаружи: не зеркалится.
@@ -106,11 +126,13 @@ const tono=(c,k)=>{
  const f=n=>Math.max(0,Math.min(255,Math.round(n*k)))
  return f(c>>16)<<16|f(c>>8&255)<<8|f(c&255)
 }
+// У координат ~40 км шаг Float32 составляет ~4 мм. Накладные слои
+// фасадов разнесены, чтобы они не мерцали с расстояния и под углом.
 // Стекло с сеткой: вблизи отдельные листы, вдали одна плоскость. Цвет листов
 // одинаковый: шейдер стекла берёт из него «комнату», и разные тона дают пёструю шахматку.
 function reticula(q,s0,s1,y0,y1,d,cols,filas,c,junta,detalle,m='glass'){
  if(!detalle){q.lamina(s0,s1,y0,y1,d,c,m);return}
- q.lamina(s0,s1,y0,y1,d-.03,junta)
+ q.lamina(s0,s1,y0,y1,d-.07,junta)
  const w=(s1-s0)/cols,h=(y1-y0)/filas,j=.035
  for(let i=0;i<cols;i++)for(let k=0;k<filas;k++){
   // Матовым листам лёгкая разница тона не мешает: так видна сетка, как на фото 1.
@@ -152,17 +174,17 @@ function bronce(b,id,ring,nivel){
   const q=pincel(b,f),gris=f===sur||f.nx>.9
   q.lamina(0,f.L,BAJO,H,0,gris?PANEL:PIEDRA)
   if(lejos)continue
-  q.lamina(0,f.L,BAJO,.5,.04,GRANITO)
+  q.lamina(0,f.L,BAJO,.5,.08,GRANITO)
   // Вход с востока по точке из HITOS; как он выглядит, на фото не видно.
   if(entrada?.f===f){
    const s=entrada.s
    q.pieza(s-2,s+2,BAJO,3.4,0,.2,0x2b2724)
-   q.lamina(s-1.7,s+1.7,0,3.1,.21,0x4b4236,'glass')
+   q.lamina(s-1.7,s+1.7,0,3.1,.28,0x4b4236,'glass')
   }
   if(!detalle||f.L<8)continue
   // Стыки: у металла крупные кассеты, у камня горизонтальные ряды.
-  for(let y=gris?1.7:2;y<H-.3;y+=gris?1.2:2)q.lamina(0,f.L,y,y+.035,.02,gris?0x2f353d:JUNTA)
-  if(gris)for(let s=6;s<f.L-1;s+=6)q.lamina(s,s+.06,.5,H,.025,0x2a3037)
+  for(let y=gris?1.7:2;y<H-.3;y+=gris?1.2:2)q.lamina(0,f.L,y,y+.035,.08,gris?0x2f353d:JUNTA)
+  if(gris)for(let s=6;s<f.L-1;s+=6)q.lamina(s,s+.06,.5,H,.14,0x2a3037)
  }
  if(!oeste)return
  const q=pincel(b,oeste),L=oeste.L
@@ -187,8 +209,8 @@ function bronce(b,id,ring,nivel){
  q.lamina(R0,R1,DINTEL,Y0,.02,PIEDRA)
  q.lamina(L-.8,L,Y0,H,.02,PIEDRA)
  q.lamina(A,L-.8,Y1,H,0,0x8f9aa1)
- q.lamina(0,A,BAJO,.5,.48,GRANITO)
- q.lamina(A,R0,BAJO,.5,.05,GRANITO)
+ q.lamina(0,A,BAJO,.5,.53,GRANITO)
+ q.lamina(A,R0,BAJO,.5,.09,GRANITO)
  // Бронзовое зеркальное стекло: шейдер стекла рисует за ним офисы, поэтому
  // листы матовые бронзовые, как на фото 1.
  reticula(q,A,D,Y0,Y1,.2,Math.round((D-A)/2.3),11,BRONCE,PERFIL,detalle,'solid')
@@ -201,18 +223,18 @@ function bronce(b,id,ring,nivel){
  b.face('solid',[P(R1,BAJO,0),P(R1,BAJO,FONDO),P(R1,DINTEL,FONDO),P(R1,DINTEL,0)].reverse(),PIEDRA)
  b.face('solid',[P(R0,DINTEL,FONDO),P(R1,DINTEL,FONDO),P(R1,DINTEL,0),P(R0,DINTEL,0)],0xe9dfc8)
  const escalones=detalle?4:2
- for(let k=0;k<escalones;k++)q.pieza(R0,R1,BAJO,PISO*(k+1)/escalones,FONDO,1-k*1.2/escalones,k%2?0x8a6f66:0x957a70)
+ for(let k=0;k<escalones;k++)q.pieza(R0,R1,k?PISO*k/escalones:BAJO,PISO*(k+1)/escalones,FONDO,1-k*1.2/escalones,k%2?0x8a6f66:0x957a70,'solid',false,k>0)
  const n=Math.max(3,Math.round((R1-R0)/4.4)),w=(R1-R0)/n
  q.lamina(R0,R1,PISO,DINTEL,FONDO+.02,0x231f1c)
  for(let k=0;k<n;k++){
   const a=R0+k*w+.4,e=R0+(k+1)*w-.4
-  if(detalle)for(let i=0;i<4;i++)q.lamina(a+(e-a)*i/4+.04,a+(e-a)*(i+1)/4-.04,PISO+.08,DINTEL-.1,FONDO+.06,k===1?0x7d6a4e:0x57493a,'glass')
-  else q.lamina(a,e,PISO,DINTEL,FONDO+.06,0x57493a,'glass')
+  if(detalle)for(let i=0;i<4;i++)q.lamina(a+(e-a)*i/4+.04,a+(e-a)*(i+1)/4-.04,PISO+.08,DINTEL-.1,FONDO+.11,k===1?0x7d6a4e:0x57493a,'glass')
+  else q.lamina(a,e,PISO,DINTEL,FONDO+.11,0x57493a,'glass')
   if(k)q.pieza(R0+k*w-.33,R0+k*w+.33,PISO,DINTEL,FONDO,0,PIEDRA)
  }
  if(detalle){
-  for(const y of [1.5,2.5,3.5])for(const [a,e] of [[A,R0],[R1,L]])q.lamina(a,e,y,y+.03,.035,JUNTA)
-  for(let y=2;y<H;y+=1)q.lamina(0,A,y,y+.03,.465,JUNTA)
+  for(const y of [1.5,2.5,3.5])for(const [a,e] of [[A,R0],[R1,L]])q.lamina(a,e,y,y+.03,.10,JUNTA)
+  for(let y=2;y<H;y+=1)q.lamina(0,A,y,y+.03,.53,JUNTA)
   // Гранитный парапет со стеклянным ограждением справа от входа.
   q.pieza(R1+.1,L-.1,BAJO,.95,.02,.32,GRANITO)
   q.lamina(R1+.1,L-.1,.98,1.85,.28,0x9fb9b6,'glass')
@@ -237,11 +259,11 @@ function azul(b,id,ring,nivel){
   if(f!==oeste&&f!==norte&&f!==sur){
    // Дворовая сторона не видна на фото: простая светлая стена.
    q.lamina(0,L,BAJO,H,0,0xcfd2cf)
-   if(detalle&&L>8)for(let y=5.4;y<H-2;y+=3.6)q.lamina(1,L-1,y,y+1.3,.03,0x4a5d70,'glass')
+   if(detalle&&L>8)for(let y=5.4;y<H-2;y+=3.6)q.lamina(1,L-1,y,y+1.3,.10,0x4a5d70,'glass')
    // Вход по точке из HITOS; как он выглядит, на фото не видно.
    if(!lejos&&entrada?.f===f){
     q.pieza(entrada.s-2,entrada.s+2,BAJO,3.4,0,.2,0x2b211c)
-    q.lamina(entrada.s-1.7,entrada.s+1.7,0,3.1,.21,0x57534a,'glass')
+    q.lamina(entrada.s-1.7,entrada.s+1.7,0,3.1,.28,0x57534a,'glass')
    }
    continue
   }
@@ -260,7 +282,7 @@ function azul(b,id,ring,nivel){
   }
   // Первый этаж: зеркальное тёмно-синее стекло на гранитном цоколе.
   // Шейдер стекла показал бы за витриной коричневые комнаты: низ матовый тёмно-синий.
-  reticula(q,0,L,.85,Z,.12,vanos*4,2,0x1a2440,0x0d1220,detalle,'solid')
+  reticula(q,0,L,.85,Z,detalle?.17:.12,vanos*4,2,0x1a2440,0x0d1220,detalle,'solid')
   q.pieza(0,L,BAJO,.85,0,.16,0x4b4a4c)
   // Выпуклый тёмный козырёк над первым этажом.
   const arco=detalle?5:2
@@ -272,22 +294,22 @@ function azul(b,id,ring,nivel){
   b.face('solid',[q.P(0,Z,.1),q.P(L,Z,.1),q.P(L,Z,.87),q.P(0,Z,.87)],0x10151f)
   // Голубой верх, золотой карниз, над каждым пролётом золотая арка.
   q.lamina(0,L,C,H,.14,CELESTE)
-  q.pieza(0,L,H-.22,H,0,.3,ORO)
+  q.pieza(0,L,H-.22,H+.06,0,.3,ORO)
   for(let i=0;i<vanos;i++){
    const a=i*w+.45,e=(i+1)*w-.45,m=(a+e)/2,r=(e-a)/2
-   reticula(q,a,e,V,C,.12,3,5,vidrio,0x101a34,detalle)
+   reticula(q,a,e,V,C,detalle?.17:.12,3,5,vidrio,0x101a34,detalle)
    const n=detalle?10:4
    for(let k=0;k<n;k++){
     const x0=-Math.cos(k/n*Math.PI),x1=-Math.cos((k+1)/n*Math.PI),h0=1.35*Math.sin(k/n*Math.PI),h1=1.35*Math.sin((k+1)/n*Math.PI)
-    b.face('solid',[q.P(m+x0*r,C-.02,.18),q.P(m+x1*r,C-.02,.18),q.P(m+x1*r,C+h1,.18),q.P(m+x0*r,C+h0,.18)],ORO)
+    b.face('solid',[q.P(m+x0*r,C-.02,.22),q.P(m+x1*r,C-.02,.22),q.P(m+x1*r,C+h1,.22),q.P(m+x0*r,C+h0,.22)],ORO)
    }
   }
   // Кремовые пилястры с золотой полосой и двумя голубыми поясками.
   for(let i=0;i<=vanos;i++){
    const s=Math.max(.5,Math.min(L-.5,i*w))
    q.pieza(s-.5,s+.5,V,H-.55,0,.42,CREMA)
-   q.lamina(s-.17,s+.17,V,C-.6,.435,ORO)
-   for(const y of [C-.35,C+.25])q.pieza(s-.52,s+.52,y,y+.26,0,.45,CELESTE)
+   q.lamina(s-.17,s+.17,V,C-.6,.50,ORO)
+   for(const y of [C-.35,C+.25])q.pieza(s-.52,s+.52,y,y+.26,0,.57,CELESTE)
    if(detalle&&i<vanos)q.pieza(i*w+w/2,i*w+w/2+.1,H,H+.12,-.2,.95,0x55595c)
   }
   // Входы в тёмно-коричневых рамах: на улицу Сатпаева и напротив точки входа из HITOS.
@@ -295,15 +317,168 @@ function azul(b,id,ring,nivel){
   for(const s of puertas){
    if(s-1.7<0||s+1.7>L)continue
    q.pieza(s-1.7,s+1.7,BAJO,Z-.05,.05,.24,0x2b211c)
-   for(const l of [-1,1])q.lamina(s+l*.78-.7,s+l*.78+.7,.12,2.75,.26,0x6f6a5e,'glass')
-   q.lamina(s-1.48,s+1.48,2.95,Z-.25,.26,0x57534a,'glass')
+   for(const l of [-1,1])q.lamina(s+l*.78-.7,s+l*.78+.7,.12,2.75,.32,0x6f6a5e,'glass')
+   q.lamina(s-1.48,s+1.48,2.95,Z-.25,.32,0x57534a,'glass')
   }
  }
 }
 
+
+// ---------- Батыр молл и Greenwich, Камзина 67/1 ----------
+// Фото ba02 и ba11: вид с пруда (с запада) на западные фасады. Слева (север)
+// зелёный Greenwich с белой полосой, оранжевой надписью «Greenwich» и
+// «гипермаркет», двумя решётчатыми лестничными башнями; справа красный
+// Батыр с тёмным экраном и белой надписью «Batyr mall», между ними серая
+// вставка. Фото ba03: красный блок с надписью, стеклянная башня входа,
+// стеклянная галерея с красной полосой и серый блок «Arista». С какой
+// стороны снят ba03, не установлено; стеклянная башня поставлена у точки
+// входа Батыра (южная ниша) — это предположение.
+// Предположения: высоты (коробка Greenwich — 4 этажа, 15.03 м, коробка
+// Батыра — 2 этажа, 7.73 м; крыши подняты до 15.4 и 14.6 м), северный,
+// восточный и южные фасады, вход Greenwich с севера.
+const ALTO_BATYR=14.6,ALTO_GREEN=15.4
+const ROJO=0xb3121f,ROJO_OSC=0x7c0d16,GRIS=0x9a9ea3,GRIS_OSC=0x6d7176,PANTALLA=0x2a2d31
+const VERDE=0x2f9a3c,VERDE_OSC=0x237a2e,BLANCO=0xe9ece8,VIDRIO=0x6f8ea3,MARCO=0xd5d9dc
+
+// Стены по всем рёбрам; общая стена двух центров тоже закрывается, её не видно.
+function muros(b,F,H,color,zocalo){
+ for(const f of F){
+  const q=pincel(b,f)
+  q.lamina(0,f.L,BAJO,H,0,color)
+  if(zocalo!=null)q.lamina(0,f.L,BAJO,1.1,.08,zocalo)
+ }
+}
+
+function puerta(q,s,ancho=2.2){
+ if(s-ancho<0||s+ancho>q.L)return
+ q.pieza(s-ancho,s+ancho,BAJO,3.3,0,.2,0x2b2f33)
+ q.lamina(s-ancho+.25,s+ancho-.25,.05,3.0,.28,0x8fb0c4,'glass')
+}
+
+function batyr(b,id,ring,nivel){
+ const detalle=nivel===2,lejos=nivel===0
+ const fuera=contorno(ring,FUERA),F=fachadas(fuera),H=ALTO_BATYR
+ letreros()
+ techo(b,fuera,H,0x8d9094)
+ muros(b,F,H,ROJO,0x4a4d52)
+ // Западные фасады к пруду: рёбра 25 и 0 (север → юг).
+ const oeste=F.filter(f=>f.nx<-.9&&f.L>40&&f.p(0,0)[0]<43260)
+ for(const f of oeste){
+  const q=pincel(b,f),L=f.L,norte=f.p(0,0)[2]<41050
+  if(norte){
+   // Серая вставка у стыка с Greenwich.
+   q.lamina(0,Math.min(7,L),BAJO,H,.08,GRIS)
+   if(!lejos)for(let y=2;y<H;y+=2.2)q.lamina(0,Math.min(7,L),y,y+.06,.15,GRIS_OSC)
+  }else{
+   // Тёмный экран и надпись.
+   const e0=L*.12,e1=L*.42
+   q.pieza(e0,e1,H*.42,H*.86,.02,.25,PANTALLA)
+   const s0=L*.55,s1=Math.min(L-3,s0+24)
+   q.letrero(s0,s1,H*.5,H*.5+7,.18,ATLAS.batyr)
+  }
+  if(detalle)for(let y=3.2;y<H-.4;y+=3.2)q.lamina(0,L,y,y+.05,.08,ROJO_OSC)
+ }
+ // Вход: южная ниша, точка доступа. Стеклянная башня — по ba03, сторона не подтверждена.
+ const entrada=frenteDe(F,ACCESO[id])
+ if(entrada){
+  const f=entrada.f,q=pincel(b,f),s=entrada.s
+  q.L=f.L
+  puerta(q,s,2.4)
+  if(!lejos){
+   const a=Math.max(.5,s-7),e=Math.min(f.L-.5,s+7)
+   q.pieza(a,e,BAJO,H+.6,0,.9,MARCO)
+   q.lamina(a+.4,e-.4,1.2,H+.2,.98,VIDRIO,'glass')
+   if(detalle){
+    for(let y=4;y<H;y+=3.4)q.lamina(a+.4,e-.4,y,y+.12,1.05,MARCO)
+    for(let x=a+3;x<e-1;x+=3)q.lamina(x,x+.12,1.2,H+.2,1.05,MARCO)
+   }
+   q.lamina(a,e,H-2.2,H-.6,1.13,ROJO)
+  }
+ }
+}
+
+function greenwich(b,id,ring,nivel){
+ const detalle=nivel===2,lejos=nivel===0
+ const fuera=contorno(ring,FUERA),F=fachadas(fuera),H=ALTO_GREEN
+ letreros()
+ techo(b,fuera,H,0x8d9094)
+ muros(b,F,H,VERDE,0x3a3d40)
+ const oeste=hacia(F,-1,0)
+ if(oeste){
+  const q=pincel(b,oeste),L=oeste.L
+  // Белая полоса с плакатами, над ней зелёный верх.
+  q.lamina(0,L,4.6,8.2,.08,BLANCO)
+  q.lamina(0,L,8.2,8.45,.15,VERDE_OSC)
+  if(!lejos){
+   const colores=[0xd8dde2,0xc9d6c4,0xe6d3b8,0xcfd8e6,0xe3e0d4]
+   let k=0
+   for(let s=3;s<L-4;s+=L/9){q.lamina(s,s+L/9*.62,5.0,7.8,.15,colores[k%colores.length]);k++}
+  }
+  // Надписи на зелёном верхе.
+  q.letrero(L*.36,L*.66,H-4.2,H-1.2,.1,ATLAS.green)
+  q.letrero(1.5,Math.min(L*.3,22),H-3.4,H-1.6,.1,ATLAS.super)
+  // Две решётчатые лестничные башни.
+  if(!lejos)for(const c of [L*.27,L*.74]){
+   const a=c-4,e=c+4
+   q.pieza(a,e,BAJO,H+.3,0,1.1,0x5d6469)
+   q.lamina(a+.3,e-.3,.2,H,1.18,0x3c4448)
+   if(detalle){
+    for(let y=1;y<H;y+=1.3)q.lamina(a+.3,e-.3,y,y+.08,1.25,0xb9c0c4)
+    for(let x=a+.8;x<e-.4;x+=1.3)q.lamina(x,x+.08,.2,H,1.25,0xb9c0c4)
+   }
+  }
+ }
+ // Северный вход по точке доступа.
+ const entrada=frenteDe(F,ACCESO[id])
+ if(entrada&&entrada.f!==oeste){const q=pincel(b,entrada.f);q.L=entrada.f.L;puerta(q,entrada.s,2.6)}
+}
+
 export function dibujarCentro(b,id,ring,nivel){
- const modelo={azul,bronce}[FACHADA[id]]
+ const modelo={azul,bronce,batyr,greenwich}[FACHADA[id]]
  if(!modelo||ring.length<3)return false
  modelo(b,id,ring,nivel)
+ return true
+}
+
+// Средний и дальний вид: стены цвета главного фасада, крыша и одна вывеска.
+export function dibujarCentroLejos(b,id,ring,nivel){
+ if(!centroPropio(id)||ring.length<3||nivel>=2)return false
+ if(id===BATYR||id===GREENWICH)return lejosMall(b,id,ring)
+ const bronce=id===TSUM,H=bronce?18.4:16.4,color=bronce?0x5e4636:0x27509a
+ const cont=contorno(ring,FUERA),F=fachadas(cont)
+ techo(b,cont,H,bronce?0x7d8083:0x85898c)
+ for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,color)
+ if(bronce){
+  const oeste=hacia(F,-1,0)
+  if(oeste){
+   letreros()
+   const s=(3+oeste.L-9.5)/2,w=Math.min(22,oeste.L-4),h=w*ATLAS.tsum[3]/ATLAS.tsum[2]
+   pincel(b,oeste).letrero(s-w/2,s+w/2,12.3-h/2,12.3+h/2,.2,ATLAS.tsum)
+  }
+ }
+ return true
+}
+
+// Батыр молл и Greenwich вдали: стены цвета фасада и крупные надписи на западной стороне (к пруду).
+function lejosMall(b,id,ring){
+ const batyr=id===BATYR,H=batyr?ALTO_BATYR:ALTO_GREEN
+ const cont=contorno(ring,FUERA),F=fachadas(cont)
+ letreros()
+ techo(b,cont,H,0x8d9094)
+ for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,batyr?ROJO:VERDE)
+ if(batyr){
+  for(const f of F.filter(f=>f.nx<-.9&&f.L>40&&f.p(0,0)[0]<43260)){
+   const q=pincel(b,f),L=f.L
+   if(f.p(0,0)[2]<41050)q.lamina(0,Math.min(7,L),BAJO,H,.08,GRIS)
+   else q.letrero(L*.55,Math.min(L-3,L*.55+24),H*.5,H*.5+7,.1,ATLAS.batyr)
+  }
+ }else{
+  const oeste=hacia(F,-1,0)
+  if(oeste){
+   const q=pincel(b,oeste),L=oeste.L
+   q.lamina(0,L,4.6,8.2,.08,BLANCO)
+   q.letrero(L*.36,L*.66,H-4.2,H-1.2,.16,ATLAS.green)
+  }
+ }
  return true
 }

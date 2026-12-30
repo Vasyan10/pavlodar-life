@@ -51,3 +51,36 @@ for(const f of ['datos.html','autos/creditos.html','404.html']){
 }
 assert.match(readFileSync(new URL('../dist/mandoTeclado.js',import.meta.url),'utf8'),/йцукенгшщзхъ/)
 console.log(Object.keys(ruso).length+' textos rusos; 32 cambios de idioma con y sin almacenamiento; diálogos sin duplicación')
+
+// Kazajo: los grupos prioritarios para Pavlodar no deben quedarse sin traducción
+// (si falta la clave, el kazajo muestra el inglés). Bogotá, el avión y los créditos no entran.
+import kazajo from '../dist/kazajo.js'
+const gruposKK={
+ 'armerías y armas':['armeria.js','arsenal.js','accion.js'],
+ 'ropa':['ropa.js','ropero.js'],
+ 'casas y garaje':['casas.js'],
+ 'dinero, multas, policía':['economia.js','policia.js','salud.js'],
+ 'inicio de sesión y registro':['pantallaCuenta.js','cuentas.js','almacenCuenta.js'],
+ 'misiones y trabajos':['misiones.js','trabajos.js','pavlodarJugable.js'],
+}
+const LITERAL_KK=/\b(?:tr|habla)\(\s*(?:'((?:\\.|[^'\\\n])*)'|"((?:\\.|[^"\\\n])*)"|`((?:\\.|[^`\\$])*)`)/g
+const limpiarKK=s=>s.replace(/\\(u\{?[0-9a-fA-F]+\}?|.)/g,(m,c)=>c==='n'?'\n':c[0]==='u'&&c.length>1?String.fromCodePoint(parseInt(c.replace(/[u{}]/g,''),16)):c)
+const faltanKK=[]
+for(const [grupo,archivos] of Object.entries(gruposKK))for(const f of archivos){
+ const s=readFileSync(new URL('../dist/'+f,import.meta.url),'utf8')
+ for(const m of s.matchAll(LITERAL_KK)){
+  const t=limpiarKK(m[1]??m[2]??m[3])
+  if(t in ingles&&!(t in kazajo))faltanKK.push(grupo+': '+f+': '+t)
+ }
+}
+// Textos de Pavlodar que se traducen al prepararlos, y el título de la armería.
+for(const t of ['Armería de {nombre}','Armería','Chaleco antibalas','Subametralladora','Ropa de Pavlodar','Vivienda en Pavlodar','Entrar','Crear cuenta','Conoce Pavlodar: camina hasta {lugar} y vuelve a disfrutar de la ciudad.'])
+ if(!(t in kazajo))faltanKK.push('prioritario: '+t)
+assert.deepEqual([...new Set(faltanKK)],[],'faltan traducciones al kazajo')
+const marcasKK=s=>[...s.matchAll(/\{\w+\}|<\/?\w+/g)].map(m=>m[0]).sort().join()
+for(const [es,kk] of Object.entries(kazajo)){
+ assert.ok(typeof kk==='string'&&kk.trim(),'traducción kazaja vacía: '+es)
+ assert.equal(marcasKK(kk),marcasKK(es),'huecos distintos en kazajo: '+es+' → '+kk)
+}
+assert.equal(kazajo['Armería de {nombre}'],'{nombre} қару дүкені')
+console.log(Object.keys(kazajo).length+' textos kazajos; grupos prioritarios completos')

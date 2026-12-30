@@ -2,7 +2,71 @@
 // fase por intersección, también cuando la ruta cambia de celda.
 import {cierre,esperaPaso,hallado} from './calzadaCerrada.js'
 import {haySemaforo} from './semaforosDatos.js'
-import {esPavlodar} from './pavlodarMundo.js'
+import {esPavlodar,PARADAS} from './pavlodarMundo.js'
+
+// Плотность по типу района (ТЦ и магазины / главная дорога / обычная улица / частный сектор).
+// Считается по уже загруженным секторам и PARADAS, кэшируется по сетке 48 м (без полного обхода на каждый кадр).
+const cacheZona=new Map()
+const T_COMERCIAL=/цум|трц|тц\b|mall|city centre|супермаркет|базар|рынок|торгов|магазин/i
+function areaPoligono(r){
+ let a=0
+ for(let i=0,j=r.length-1;i<r.length;j=i++)a+=(r[j][0]+r[i][0])*(r[j][1]-r[i][1])
+ return abs(a)*.5
+}
+export function densidadZona(x,z,vecinas){
+ if(!vecinas?.length)return {autos:.85,peatones:.85,zona:'media'}
+ const qx=Math.floor(x/48),qz=Math.floor(z/48)
+ const clave=qx+','+qz+','+vecinas.length+','+(vecinas[0]?.[0]?.length|0)
+ const listo=cacheZona.get(clave)
+ if(listo)return listo
+ let edif=0,pequenas=0,comerciales=0,principales=0,locales=0
+ const R=150
+ for(const d of vecinas){
+  for(const v of d[0]||[]){
+   const pts=v[3]
+   if(!pts?.length)continue
+   let cerca=false
+   for(let i=0;i<pts.length;i+=max(1,pts.length>>2)){
+    if(abs(pts[i][0]-x)<=R&&abs(pts[i][1]-z)<=R){cerca=true;break}
+   }
+   if(!cerca)continue
+   if(v[1]>=2||v[0]>=500)principales++
+   else locales++
+  }
+  for(const b of d[1]||[]){
+   const ring=b[3]
+   if(!ring?.length||abs(ring[0][0]-x)>R||abs(ring[0][1]-z)>R)continue
+   edif++
+   const perfil=b[2],area=areaPoligono(ring),frentes=b[4]?.length||0
+   if(perfil===3||frentes>0||perfil!==6&&area>=850)comerciales++
+   else if(perfil===0&&area<180)pequenas++
+  }
+ }
+ let tiendas=0,centros=0
+ if(esPavlodar&&PARADAS?.length){
+  for(const p of PARADAS){
+   if(abs(p[2]-x)>R||abs(p[3]-z)>R)continue
+   tiendas++
+   if(T_COMERCIAL.test(p[0]||''))centros++
+  }
+ }
+ const proporcionPequenas=edif?pequenas/edif:0
+ let res
+ if(centros>=2||tiendas>=15||comerciales>=8&&tiendas>=6){
+  res={autos:1,peatones:1.45,zona:'comercial'}
+ }else if(pequenas>=12&&proporcionPequenas>=.55&&principales<=1&&tiendas<=1){
+  res={autos:.35,peatones:.3,zona:'privada'}
+ }else if(principales>=2){
+  res={autos:1.05,peatones:.9,zona:'avenida'}
+ }else if(principales===0&&tiendas<=3){
+  res={autos:.5,peatones:.55,zona:'tranquila'}
+ }else{
+  res={autos:.8,peatones:.85,zona:'media'}
+ }
+ if(cacheZona.size>=128)cacheZona.clear()
+ cacheZona.set(clave,res)
+ return res
+}
 const {abs,sin,cos,min,max,sqrt,round}=Math
 const chico=[
  {x:95.9,z:1.9,u:0,v:-1,radio:7,desfase:0,peatonal:true},
