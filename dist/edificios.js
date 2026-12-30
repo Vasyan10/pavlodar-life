@@ -19,6 +19,7 @@ import {fachadasNuevas,patinaActiva} from './patina.js'
 import {esPavlodar} from './pavlodarMundo.js'
 import {dibujarSpawn} from './pavlodarSpawn.js'
 import {centroComercialPavlodar} from './comerciosPavlodar.js'
+import {centroPropio,dibujarCentro,dibujarCentroLejos} from './centrosPavlodar.js'
 
 // Cobertura del píxel por una línea aislada o por franjas que se repiten.
 // Medir la huella antes de fract/mod evita derivadas espurias al cruzar la junta.
@@ -983,6 +984,12 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
  for(const [id,pisos,perfil,ring,frentes] of datos){
    if(ring.length<3)continue
    if(esPavlodar&&dibujarSpawn(b,id,ring,nivel))continue
+   if(esPavlodar&&centroPropio(id)){
+     if(nivel<2){if(dibujarCentroLejos(b,id,ring,nivel))continue}
+     // Вблизи подробную модель рисуют locales.js; оставляем им только её.
+     else if(centroComercialPavlodar(id)&&sector?.[6]?.length)continue
+     else if(dibujarCentro(b,id,ring,2))continue
+   }
    if(id>=54597533&&id<=54618125){
      const colegio=dibujarLiceo(b,id,pisos,ring,nivel,T,diferir&&datos.length===1)
      if(colegio===true)continue

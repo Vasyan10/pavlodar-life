@@ -44,7 +44,7 @@ function entorno(pavlodar=true){
   ctx.reconocidos.push(local.txt);return true
  }
  ctx.cafes=()=>false
- Object.assign(ctx,cargar('centrosPavlodar.js',ctx,['centroPropio','dibujarCentro','fachadas','FACHADA']))
+ Object.assign(ctx,cargar('centrosPavlodar.js',ctx,['centroPropio','dibujarCentro','dibujarCentroLejos','fachadas','FACHADA']))
  Object.assign(ctx,cargar('comerciosPavlodar.js',ctx,['centroComercialPavlodar','pintarNombre','centrosDelSector','construirCentro','edificioDelLocal','nombreProtegido','rotuloInquilino','entradaComercial']))
  const {locales}=cargar('locales.js',ctx,['locales'])
  function construir(d,nivel=2){
@@ -180,6 +180,49 @@ const largo='Республиканский научно-практически�
  }
  console.log('Caras de Батыр/Greenwich (id/nivel): '+resumen.join(', '))
 }
+// edificios.js заменяет обычную коробку ЦУМа и Нового ЦУМа на всех уровнях.
+{
+ const src=leer('../dist/edificios.js').toString('utf8')
+ const ini=src.indexOf('   if(esPavlodar&&centroPropio(id)){')
+ assert.ok(ini>=0,'нет подключения ЦУМа к edificios.js')
+ const fin=src.indexOf('   if(id>=54597533',ini)
+ assert.ok(fin>ini)
+ const resumen=[]
+ for(const pavlodar of [true,false]){
+  const e=entorno(pavlodar),ctx=e.ctx
+
+  const ejecutar=vm.runInContext('(function(b,datos,nivel,sector){const otros=[];for(const [id, , ,ring] of datos){\n'+src.slice(ini,fin)+'\n otros.push(id)}return otros})',ctx)
+  for(const [id,celda,color] of [[2033043091,'156_157',0x5e4636],[2003478866,'156_158',0x27509a]]){
+   const d=tile(celda),antes=JSON.stringify(d),predio=d[1].find(p=>p[0]===id),ring=predio[3]
+   for(const nivel of [0,1,2]){
+    const caras=[],b={face(m,p,c,uv){caras.push({m,p,c,uv})}}
+    const otros=[...ejecutar(b,[predio,[2030503213,4,3,ring]],nivel,d)]
+    if(!pavlodar){assert.deepEqual(otros,[id,2030503213]);assert.equal(caras.length,0);continue}
+    assert.deepEqual(otros,[2030503213])
+    for(const f of caras)for(const p of f.p)assert.ok(p.every(Number.isFinite))
+    if(nivel===2){assert.equal(caras.length,0,'обычная коробка под подробной моделью '+id);continue}
+    assert.ok(caras.length<=17,'слишком много граней вдали: '+caras.length)
+    assert.equal(caras.filter(f=>f.m==='solid'&&f.c===color).length,ring.length)
+    const rotulos=caras.filter(f=>f.m==='centrosLetreros')
+    assert.equal(rotulos.length,id===2033043091?1:0)
+    for(const f of rotulos){
+     assert.ok(f.p[0][2]<f.p[1][2]&&f.uv[0]<f.uv[2],'текст отражён')
+     assert.ok(Math.abs(f.p[1][2]-f.p[0][2])>18,'вывеска слишком мала')
+    }
+    resumen.push(id+'/'+nivel+': '+caras.length)
+   }
+   if(pavlodar){
+    // Без locales.js подробная модель не исчезает.
+    let n=0
+    ejecutar({face(){n++}},[predio],2,undefined)
+    assert.ok(n>0)
+   }
+   assert.equal(JSON.stringify(d),antes)
+  }
+ }
+ console.log('Средний и дальний вид ЦУМ (id/nivel): '+resumen.join(', '))
+}
+
 // Todos los centros comerciales seleccionados producen geometría finita.
 {
  const e=entorno(true),pendientes=datos.HITOS.filter(h=>e.ctx.centroComercialPavlodar(h.id))
