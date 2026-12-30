@@ -345,14 +345,14 @@ function muros(b,F,H,color,zocalo){
  for(const f of F){
   const q=pincel(b,f)
   q.lamina(0,f.L,BAJO,H,0,color)
-  if(zocalo!=null)q.lamina(0,f.L,BAJO,1.1,.03,zocalo)
+  if(zocalo!=null)q.lamina(0,f.L,BAJO,1.1,.08,zocalo)
  }
 }
 
 function puerta(q,s,ancho=2.2){
  if(s-ancho<0||s+ancho>q.L)return
- q.pieza(s-ancho,s+ancho,BAJO,3.3,0,.12,0x2b2f33)
- q.lamina(s-ancho+.25,s+ancho-.25,.05,3.0,.14,0x8fb0c4,'glass')
+ q.pieza(s-ancho,s+ancho,BAJO,3.3,0,.2,0x2b2f33)
+ q.lamina(s-ancho+.25,s+ancho-.25,.05,3.0,.28,0x8fb0c4,'glass')
 }
 
 function batyr(b,id,ring,nivel){
@@ -367,16 +367,16 @@ function batyr(b,id,ring,nivel){
   const q=pincel(b,f),L=f.L,norte=f.p(0,0)[2]<41050
   if(norte){
    // Серая вставка у стыка с Greenwich.
-   q.lamina(0,Math.min(7,L),BAJO,H,.03,GRIS)
-   if(!lejos)for(let y=2;y<H;y+=2.2)q.lamina(0,Math.min(7,L),y,y+.06,.05,GRIS_OSC)
+   q.lamina(0,Math.min(7,L),BAJO,H,.08,GRIS)
+   if(!lejos)for(let y=2;y<H;y+=2.2)q.lamina(0,Math.min(7,L),y,y+.06,.15,GRIS_OSC)
   }else{
    // Тёмный экран и надпись.
    const e0=L*.12,e1=L*.42
    q.pieza(e0,e1,H*.42,H*.86,.02,.25,PANTALLA)
    const s0=L*.55,s1=Math.min(L-3,s0+24)
-   q.letrero(s0,s1,H*.5,H*.5+7,.06,ATLAS.batyr)
+   q.letrero(s0,s1,H*.5,H*.5+7,.18,ATLAS.batyr)
   }
-  if(detalle)for(let y=3.2;y<H-.4;y+=3.2)q.lamina(0,L,y,y+.05,.02,ROJO_OSC)
+  if(detalle)for(let y=3.2;y<H-.4;y+=3.2)q.lamina(0,L,y,y+.05,.08,ROJO_OSC)
  }
  // Вход: южная ниша, точка доступа. Стеклянная башня — по ba03, сторона не подтверждена.
  const entrada=frenteDe(F,ACCESO[id])
@@ -387,12 +387,12 @@ function batyr(b,id,ring,nivel){
   if(!lejos){
    const a=Math.max(.5,s-7),e=Math.min(f.L-.5,s+7)
    q.pieza(a,e,BAJO,H+.6,0,.9,MARCO)
-   q.lamina(a+.4,e-.4,1.2,H+.2,.92,VIDRIO,'glass')
+   q.lamina(a+.4,e-.4,1.2,H+.2,.98,VIDRIO,'glass')
    if(detalle){
-    for(let y=4;y<H;y+=3.4)q.lamina(a+.4,e-.4,y,y+.12,.94,MARCO)
-    for(let x=a+3;x<e-1;x+=3)q.lamina(x,x+.12,1.2,H+.2,.94,MARCO)
+    for(let y=4;y<H;y+=3.4)q.lamina(a+.4,e-.4,y,y+.12,1.05,MARCO)
+    for(let x=a+3;x<e-1;x+=3)q.lamina(x,x+.12,1.2,H+.2,1.05,MARCO)
    }
-   q.lamina(a,e,H-2.2,H-.6,.95,ROJO)
+   q.lamina(a,e,H-2.2,H-.6,1.13,ROJO)
   }
  }
 }
@@ -407,24 +407,24 @@ function greenwich(b,id,ring,nivel){
  if(oeste){
   const q=pincel(b,oeste),L=oeste.L
   // Белая полоса с плакатами, над ней зелёный верх.
-  q.lamina(0,L,4.6,8.2,.03,BLANCO)
-  q.lamina(0,L,8.2,8.45,.04,VERDE_OSC)
+  q.lamina(0,L,4.6,8.2,.08,BLANCO)
+  q.lamina(0,L,8.2,8.45,.15,VERDE_OSC)
   if(!lejos){
    const colores=[0xd8dde2,0xc9d6c4,0xe6d3b8,0xcfd8e6,0xe3e0d4]
    let k=0
-   for(let s=3;s<L-4;s+=L/9){q.lamina(s,s+L/9*.62,5.0,7.8,.05,colores[k%colores.length]);k++}
+   for(let s=3;s<L-4;s+=L/9){q.lamina(s,s+L/9*.62,5.0,7.8,.15,colores[k%colores.length]);k++}
   }
   // Надписи на зелёном верхе.
-  q.letrero(L*.36,L*.66,H-4.2,H-1.2,.06,ATLAS.green)
-  q.letrero(1.5,Math.min(L*.3,22),H-3.4,H-1.6,.06,ATLAS.super)
+  q.letrero(L*.36,L*.66,H-4.2,H-1.2,.1,ATLAS.green)
+  q.letrero(1.5,Math.min(L*.3,22),H-3.4,H-1.6,.1,ATLAS.super)
   // Две решётчатые лестничные башни.
   if(!lejos)for(const c of [L*.27,L*.74]){
    const a=c-4,e=c+4
    q.pieza(a,e,BAJO,H+.3,0,1.1,0x5d6469)
-   q.lamina(a+.3,e-.3,.2,H,.1+1.02,0x3c4448)
+   q.lamina(a+.3,e-.3,.2,H,1.18,0x3c4448)
    if(detalle){
-    for(let y=1;y<H;y+=1.3)q.lamina(a+.3,e-.3,y,y+.08,1.14,0xb9c0c4)
-    for(let x=a+.8;x<e-.4;x+=1.3)q.lamina(x,x+.08,.2,H,1.14,0xb9c0c4)
+    for(let y=1;y<H;y+=1.3)q.lamina(a+.3,e-.3,y,y+.08,1.25,0xb9c0c4)
+    for(let x=a+.8;x<e-.4;x+=1.3)q.lamina(x,x+.08,.2,H,1.25,0xb9c0c4)
    }
   }
  }
@@ -443,6 +443,7 @@ export function dibujarCentro(b,id,ring,nivel){
 // Средний и дальний вид: стены цвета главного фасада, крыша и одна вывеска.
 export function dibujarCentroLejos(b,id,ring,nivel){
  if(!centroPropio(id)||ring.length<3||nivel>=2)return false
+ if(id===BATYR||id===GREENWICH)return lejosMall(b,id,ring)
  const bronce=id===TSUM,H=bronce?18.4:16.4,color=bronce?0x5e4636:0x27509a
  const cont=contorno(ring,FUERA),F=fachadas(cont)
  techo(b,cont,H,bronce?0x7d8083:0x85898c)
@@ -453,6 +454,30 @@ export function dibujarCentroLejos(b,id,ring,nivel){
    letreros()
    const s=(3+oeste.L-9.5)/2,w=Math.min(22,oeste.L-4),h=w*ATLAS.tsum[3]/ATLAS.tsum[2]
    pincel(b,oeste).letrero(s-w/2,s+w/2,12.3-h/2,12.3+h/2,.2,ATLAS.tsum)
+  }
+ }
+ return true
+}
+
+// Батыр молл и Greenwich вдали: стены цвета фасада и крупные надписи на западной стороне (к пруду).
+function lejosMall(b,id,ring){
+ const batyr=id===BATYR,H=batyr?ALTO_BATYR:ALTO_GREEN
+ const cont=contorno(ring,FUERA),F=fachadas(cont)
+ letreros()
+ techo(b,cont,H,0x8d9094)
+ for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,batyr?ROJO:VERDE)
+ if(batyr){
+  for(const f of F.filter(f=>f.nx<-.9&&f.L>40&&f.p(0,0)[0]<43260)){
+   const q=pincel(b,f),L=f.L
+   if(f.p(0,0)[2]<41050)q.lamina(0,Math.min(7,L),BAJO,H,.08,GRIS)
+   else q.letrero(L*.55,Math.min(L-3,L*.55+24),H*.5,H*.5+7,.1,ATLAS.batyr)
+  }
+ }else{
+  const oeste=hacia(F,-1,0)
+  if(oeste){
+   const q=pincel(b,oeste),L=oeste.L
+   q.lamina(0,L,4.6,8.2,.08,BLANCO)
+   q.letrero(L*.36,L*.66,H-4.2,H-1.2,.16,ATLAS.green)
   }
  }
  return true
