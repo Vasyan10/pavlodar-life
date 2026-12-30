@@ -1,3 +1,4 @@
+import {esPavlodar} from './pavlodarMundo.js'
 import {colorMapa} from './cartografia.js'
 // Personajes quietos con los que se puede hablar: dan misiones o atienden la armería.
 // Cada uno es una persona realista (o uno de los modelos de calle/*.bin) con el
@@ -232,7 +233,14 @@ export function personajes({T,scene,p,altura}){
    const mix=new T.AnimationMixer(c)
    const idle=modelo.animations.find(a=>a.name==='Idle')
    if(idle){const a=mix.clipAction(idle).play();a.time=r()*idle.duration;a.timeScale=.85+.3*r()}
+   if(q.porDistancia&&!q.g.parent){
+    mix.stopAllAction();mix.uncacheRoot(c)
+    const sk=new Set();c.traverse(m=>{if(m.skeleton)sk.add(m.skeleton)});for(const k of sk)k.dispose()
+    q.cargando=false
+    return
+   }
    q.vida=reposo(T,q.g,c,mix,r)
+   if(q.porDistancia)q.mezcla=mix
    q.cuerpo=c;q.g.add(c)
   }catch(e){console.warn('Personaje',e);q.cargando=false;q.reintentar=performance.now()+10000}
  }
@@ -327,8 +335,11 @@ export function personajes({T,scene,p,altura}){
   g.position.set(datos.x,sueloDePie(altura,datos.x,datos.z),datos.z)
   if(datos.a!=null)g.rotation.y=datos.a
   g.userData.figuraSol=true
-  scene.add(g)
   const q={...datos,g,marca,vida:null,cuerpo:null,cargando:false,d:Infinity,orientado:datos.a!=null,espera:0}
+  // Клиенты такси перемещаются между заказами и управляются своим модулем.
+  q.porDistancia=!!datos.porDistancia||(esPavlodar&&typeof datos.ver!=='boolean')
+  if(!q.porDistancia)scene.add(g)
+  else g.visible=false
   q.semilla=semillaDe(q)
   lista.push(q)
   return q
@@ -351,6 +362,29 @@ export function personajes({T,scene,p,altura}){
   const t=now/1000
   for(const q of lista){
    const activo=q.activo?q.activo():true
+   if(q.porDistancia){
+    const dist=q.d=Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)
+    const existe=!!q.g.parent
+    if(dist>(existe?190:150)){
+     if(existe){
+      scene.remove(q.g)
+      if(q.cuerpo){
+       q.mezcla?.stopAllAction();q.mezcla?.uncacheRoot(q.cuerpo)
+       const sk=new Set();q.cuerpo.traverse(m=>{if(m.skeleton)sk.add(m.skeleton)});for(const k of sk)k.dispose()
+       q.g.remove(q.cuerpo)
+      }
+      q.cuerpo=null;q.vida=null;q.mezcla=null
+      q.piso=null;q.intentos=0
+      if(medicion?.q===q)medicion=null
+     }
+     q.g.visible=false
+     continue
+    }
+    if(!existe){
+     q.g.position.y=sueloDePie(altura,q.x,q.z)
+     scene.add(q.g)
+    }
+   }
    q.g.visible=activo
    if(!activo)continue
    const g=q.g,d=q.d=Math.hypot(g.position.x-p.x,g.position.z-p.z)
