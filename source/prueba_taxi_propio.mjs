@@ -63,8 +63,9 @@ function выполнитьЗаказ(g){
  g.mover(d);g.tick()
 }
 
-// 1. Ставки такси прежние (п. 20 ТЗ): 3500 + 13 ₸/м; новые ставки из ceny.json — отдельным PR вместе с курьером.
-assert.match(leer('dist/trabajos.js'),/taxi:\{nombre:'Taxista',base:3500,metro:13,/)
+// 1. Ставки такси из ceny.json: 3000 + 2,5 ₸/м.
+assert.match(leer('dist/trabajos.js'),/export const TARIFA_TAXI=\{base:3000,metro:2\.5,referencia:800\}/)
+assert.match(leer('dist/trabajos.js'),/taxi:\{nombre:'Taxista',base:TARIFA_TAXI\.base,metro:TARIFA_TAXI\.metro,/)
 
 // 2. До устройства в Region своя машина (в том числе Grandeur) только отправляет в таксопарк.
 {

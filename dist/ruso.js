@@ -1318,5 +1318,11 @@ export default {
  "Trabaja de taxista en tu propio auto, sin auto de servicio ni alquiler.":"Работайте таксистом на своей машине, без служебной машины и аренды.",
  "Ya estás en un turno de taxi en tu auto.":"Вы уже на смене такси на своей машине.",
  "Primero llama a tu auto: /car o el botón del garaje en el teléfono.":"Сначала вызовите свою машину: /car или кнопка гаража в телефоне.",
- "Taxi en tu auto · Sube a tu auto para empezar el turno":"Такси на своей машине · Сядьте в свою машину, чтобы начать смену"
+ "Taxi en tu auto · Sube a tu auto para empezar el turno":"Такси на своей машине · Сядьте в свою машину, чтобы начать смену",
+ "Pago: {base} + {metro} por km":"Оплата: {base} + {metro} за км",
+ "Alquiler 10%: −{plata}":"Аренда 10%: −{plata}",
+ "Alquiler retenido: {plata}":"Удержано за аренду: {plata}",
+ "Alquiler 10%: retenido {plata}":"Аренда 10%: удержано {plata}",
+ "Alquiler del vehículo: 10% de cada pago, sin adelanto. En un turno medio de 1 hora es unos {plata}.":"Аренда машины: 10% с каждой выплаты, без предоплаты. За среднюю часовую смену — около {plata}.",
+ "No tienes dinero: aun así puedes alquilar, el alquiler se descuenta solo de los pagos.":"У вас нет денег, но взять машину в аренду можно: аренда удерживается только из выплат."
 };
