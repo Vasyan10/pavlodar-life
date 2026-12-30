@@ -5,6 +5,7 @@
 // Hay niños: por esas calzadas no entra ningún motor, y a nadie de la ciclovía lo alcanzan tiros, golpes ni carros.
 import {estado,horaBogota} from './cicloviaHorario.js'
 import {cerrarCalzadas,cierre} from './calzadaCerrada.js'
+import {esPavlodar} from './pavlodarMundo.js'
 const {hypot,min}=Math
 const ALCANCE=230,REVISAR=20
 // Los carros paran unos segundos antes de que cruce la gente y arrancan cuando ya salió el último.
@@ -12,6 +13,9 @@ const ANTES=3,DESPUES=3,SUSTO=25
 const motor=p=>!!p.seat&&!p.seat.avion&&!(p.seat.ride&&p.seat.tipo==='bike')
 // armado(): el jugador lleva un arma en la mano o lo busca la policía. motores(lista): agrega los vehículos de otros jugadores.
 export function crearCiclovia({T,scene,camera,altura,telefono,circuitos=null,alCambiar,armado,motores,cargando,modo='real'}){
+ // В Павлодаре велодень Боготы полностью отключён независимо от настроек.
+ if(esPavlodar)return {abierta:false,estado:null,listo:true,actores:undefined,
+  modo(){},preparar(){},actualizar(){},susto(){},cerrar(){}}
  const obstaculos=[],varados=Array.from({length:12},()=>({x:0,z:0,X:0,Z:0,r:1.15})),peligros=[],sustos=[],pasos=[],grupos=new WeakMap()
  let reloj=0,px=Infinity,pz=0
  let piezas=null,pidiendo=false,abierta=false,espera=0,lineas=[],firma='',flujo=null,fallas=0,ultimo=null
