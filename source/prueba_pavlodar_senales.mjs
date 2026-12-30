@@ -303,3 +303,79 @@ for(const [id,d] of celdasDatos){
  assert.equal((arbZnakov.match(/noEntrar/g)||[]).length,(hook.match(/noEntrar/g)||[]).length,'3.1 используется вне ветки Павлодара')
 }
 console.log('3.1 и общие данные светофоров: проверено')
+
+// 3.1: промежуточные выезды из дворов и направления подъезда к узлу.
+{
+ const X=47104,Z=46973
+ const yach=Math.round(X/256)+'_'+Math.round((Z+115)/256)
+ const P=(x,z)=>[X+x,Z+z]
+ for(const dir of [1,-1]){
+  const road=tail=>[350,1,'Односторонняя',[P(-60*dir,0),P(0,0),...(tail?[P(60*dir,0)]:[])],1]
+  const two=(name,x=0,z=50)=>[300,1,name,[P(x*dir,z),P(0,0)],0]
+  const toward=name=>[300,1,name,[P(0,50),P(0,0)],1]
+  const away=(name='Выход')=>[300,1,name,[P(0,0),P(0,-50)],1]
+  const has=(vias,tip='zapret')=>rk.rasstanovkaKz(vias,[],[],yach).some(z=>z.tip===tip&&z.nombre==='Односторонняя'&&kl(...z.nudo)===kl(X,Z))
+  const graph=(vias,tip='zapret')=>(tip==='zapret'?rk.kontsyOdnostoronnihKz(rk.grafoKz(vias)):[]).some(p=>p.s.nombre==='Односторонняя'&&p.n.k===kl(X,Z))
+  const check=(vias,expected,message)=>{
+   assert.equal(graph(vias),expected,'3.1: '+message)
+   assert.equal(has(vias),expected,'3.1 установлен: '+message)
+  }
+  const mid=road(true),end=road(false)
+  check([mid,two('Проезд')],false,'промежуточный выезд из двора не перекрёсток')
+  check([mid,two('Проезд'),two('Проезд',0,-50)],false,'два дворовых проезда не перекрёсток')
+  check([mid,toward('Проезд')],false,'односторонний дворовый проезд к промежуточному узлу')
+  check([end,two('Проезд')],true,'в конце улицы знак остаётся у дворового проезда')
+  check([end,toward('Проезд')],true,'в конце улицы знак остаётся у входящего проезда')
+
+  check([mid,two('Поперечная')],true,'двусторонняя улица на промежуточном узле')
+  check([mid,toward('Поперечная')],true,'односторонняя улица входит в промежуточный узел')
+  check([mid,away()],false,'из промежуточного узла можно только уехать')
+  const fork=[300,1,'Односторонняя',[P(0,0),P(0,50)],1]
+  check([mid,away('Односторонняя'),fork],false,'развилка односторонней улицы без подъезда')
+  check([mid,away(),two('Проезд')],false,'на промежуточном узле подъехать можно только из двора')
+  check([mid,two('Проезд',0,-30),toward('Поперечная')],true,'двор рядом с настоящей входящей улицей')
+  check([mid,two('Дорога')],true,'безымянная обычная дорога не считается двором')
+
+  check([end,two('Поперечная')],true,'двусторонняя улица в конце участка')
+  check([end,toward('Поперечная')],true,'односторонняя улица входит в конец участка')
+  check([end,away()],false,'из конца участка можно только уехать')
+  check([end,away('Проезд')],false,'из конца участка можно уехать только во двор')
+  check([end],false,'тупик')
+
+  // Другой входящий проезд не должен делаться подходящим из-за самого участка.
+  const selfMid=[350,1,'Проезд',[P(-60*dir,0),P(0,0),P(60*dir,0)],1]
+  const selfEnd=[350,1,'Проезд',[P(-60*dir,0),P(0,0)],1]
+  const own=vias=>rk.kontsyOdnostoronnihKz(rk.grafoKz(vias)).some(p=>p.s.nombre==='Проезд'&&p.n.k===kl(X,Z)&&p.s.ka===kl(...P(-60*dir,0)))
+  assert.equal(own([selfMid,toward('Квартал')]),true,'3.1 у самого проезда перед входящей улицей')
+  assert.equal(own([selfMid,two('Проезд')]),false,'3.1 у промежуточного пересечения двух проездов')
+  assert.equal(own([selfEnd,two('Проезд')]),true,'3.1 в конце самого проезда')
+
+  // 5.5 сохраняет прежнее правило на промежуточных дворовых выездах.
+  const five=rk.rasstanovkaKz([mid,two('Проезд')],[],[],yach)
+  assert.ok(five.some(z=>z.tip==='odna'&&z.nombre==='Односторонняя'&&kl(...z.nudo)===kl(X,Z)),'5.5 у дворового выезда не должен измениться')
+ }
+ // На улице Кривенко четыре дворовых выезда больше не получают 3.1.
+ for(const [x,z] of [[40062.34,39986],[40133.26,39980.43],[40164.19,39978],[40185.36,39976.34]]){
+  assert.ok(!znaki.some(q=>q.tip==='zapret'&&q.nombre==='улица Кривенко'&&kl(...q.nudo)===kl(x,z)),'3.1 у дворового выезда на улице Кривенко: '+[x,z])
+ }
+ assert.ok(znaki.some(q=>q.tip==='zapret'&&q.nombre==='улица Кривенко'&&kl(...q.nudo)===kl(40430.22,39957.13)),'нет 3.1 в конце улицы Кривенко')
+
+ // Проверка каждого установленного 3.1 по данным его ячейки.
+ let koncyUProezdov=0
+ for(const [id,d] of celdasDatos){
+  const list=znaki.filter(z=>z.tip==='zapret'&&Math.round(z.x/256)+'_'+Math.round((z.z+115)/256)===id)
+  if(!list.length)continue
+  for(const [graphName,g] of [['ячейка',rk.grafoKz(d[0])],['город',G]])for(const z of list){
+   const n=g.nodos.get(kl(...z.nudo))
+   const s=n.inc.find(s=>s.unico&&s.kb===n.k&&s.nombre===z.nombre&&s.tipo===z.tipoDorogi&&Math.abs(-s.u-z.ux)<1e-6&&Math.abs(-s.v-z.uz)<1e-6)
+   assert.ok(s)
+   const dalee=n.inc.some(t=>t!==s&&t.unico&&t.ka===n.k&&t.nombre===s.nombre)
+   const podjezdy=n.inc.filter(t=>t!==s&&((!t.unico&&(t.ka===n.k||t.kb===n.k))||(t.unico&&t.kb===n.k)))
+   assert.ok(podjezdy.length,'3.1 без подъезда к узлу ('+graphName+'): '+z.nudo)
+   if(dalee)assert.ok(podjezdy.some(t=>t.nombre!=='Проезд'),'промежуточный 3.1 без подъезда с улицы ('+graphName+'): '+z.nudo)
+   else if(graphName==='ячейка'&&podjezdy.every(t=>t.nombre==='Проезд'))koncyUProezdov++
+  }
+ }
+ assert.ok(koncyUProezdov>0,'должны сохраниться конечные 3.1, к которым ведёт только «Проезд»')
+ console.log('3.1: дворовые выезды и направления подъезда проверены; конечных знаков только у «Проезд»:',koncyUProezdov)
+}
