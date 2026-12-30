@@ -19,7 +19,7 @@ function esc(s){
 export function autoescuela({
  T,scene,p,altura,say,hud,gente,liberar,detenerControles,parqueo,ubicarAuto,
  subirAuto,soltarAuto,prepararLugar,puntoMini,ocupado=()=>false,buscado=()=>0,
- activo=true,requerida=false,alLicenciaExamen=null,trabajo=null,
+ activo=true,requerida=false,alLicenciaExamen=null,trabajo=null,oficina=null,esAdentro=null,salirKabinet=null,
 }){
  if(!activo){
   return {
@@ -100,13 +100,16 @@ export function autoescuela({
  marca.add(columna,aro);marca.visible=false
  scene.add(marca)
 
+ const puntoEx=oficina||ENTRADA_AUTOCZON
  const examinador=gente.crear({
   nombre:'Экзаменатор',
   modelo:0,
   persona:'oficina05',
-  x:ENTRADA_AUTOCZON.x,
-  z:ENTRADA_AUTOCZON.z,
-  a:1.5708,
+  x:puntoEx.x,
+  z:puntoEx.z,
+  a:puntoEx.heading??1.5708,
+  piso:puntoEx.height??0,
+  activo:esAdentro??undefined,
   color:0x35c9bc,
   etiqueta:tr('АвтоЦОН · Examen de conducir'),
   alHablar(){abrir(this)}
@@ -152,6 +155,7 @@ export function autoescuela({
  function iniciarTeoria(){
   const est=leerEstadoLicencia()
   if(esperaRestante(est)>0){pintar();return}
+  salirKabinet?.()
   sesion={
    preguntas:prepararTeoria(PREGUNTAS_PDD,CONFIG_EXAMEN),
    indice:0,aciertos:0,respondida:false,elegida:-1,confirmarAbandono:false,

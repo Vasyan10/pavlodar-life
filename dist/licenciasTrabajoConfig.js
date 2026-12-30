@@ -5,7 +5,7 @@ const TARIFAS=[{dias:14,precio:3000},{dias:30,precio:5000}]
 const trabajo=(kabinet,nombre,x,z)=>({kabinet,nombre,despachador:{x,z},oficina:null,tarifas:TARIFAS})
 
 export const LICENCIAS_TRABAJO={
- "taxi":trabajo("taxi-region","Такси",42515,39741),
+ "taxi":{...trabajo("taxi-region","Такси",42515,39741),oficina:{"x":42493.0,"z":39738.45,"radius":2.2,"entrada":{"x":42500.2,"z":39741.2},"height":24.0,"heading":3.1416}},
  "carga":trabajo("truck-depot-bekmakhanova","Грузоперевозки",43244,39865),
  "dalnoboi":trabajo("truck-depot-bekmakhanova","Дальнобой",43244,39865),
 };

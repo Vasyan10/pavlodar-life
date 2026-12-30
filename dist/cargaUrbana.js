@@ -60,11 +60,11 @@ export const MAX_PREVIO_GRUZ=1000
 export const ARRIENDO_GRUZ=13800
 // Доля аренды берётся из trabajos.js (#122): 10% с каждой выплаты, без предоплаты.
 export const PEDIDOS_TAXI_GRUZ=20
-// Множители оплаты: /workspace/shared/ceny.json, designSuggestion.vehicleTiers.
+// Множители оплаты городских грузовиков: ×1 / ×1,1 / ×1,2, чтобы дальнобой был выгоднее.
 export const NIVEL_CAMION=[
  {id:'kamaz',desde:0,modelo:'nhr',multiplicador:1,nombre:'KamAZ',color:0xd97706},
- {id:'kamaz_mejor',desde:10,modelo:'nhr',multiplicador:1.15,nombre:'KamAZ mejorado',color:0x2563a8,rendimiento:[13.5,4,4.6]},
- {id:'semi',desde:20,modelo:'nhr',multiplicador:1.3,nombre:'Tractocamión con semirremolque',color:0x9f302b,rendimiento:[13.5,3.2,4]},
+ {id:'kamaz_mejor',desde:10,modelo:'nhr',multiplicador:1.1,nombre:'KamAZ mejorado',color:0x2563a8,rendimiento:[13.5,4,4.6]},
+ {id:'semi',desde:20,modelo:'nhr',multiplicador:1.2,nombre:'Tractocamión con semirremolque',color:0x9f302b,rendimiento:[13.5,3.2,4]},
 ]
 
 export const NIVEL_DALNOBOI={...NIVEL_CAMION[2],multiplicador:1,dalnoboi:true}
