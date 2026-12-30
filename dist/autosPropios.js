@@ -65,7 +65,7 @@ export function crearAutosPropios({
   }
   if(auto.conductorId){
    const drv=obtenerOtros().get(auto.conductorId)
-   if(drv?.listo)return {x:drv.ahora.x,z:drv.ahora.z,n:drv.ahora.n||0,a:drv.ahora.a,v:drv.ahora.v||0}
+   if(drv?.listo)return {x:drv.ahora.x,z:drv.ahora.z,n:drv.ahora.n||0,a:drv.ahora.a,v:Number.isFinite(drv.meta?.v)?drv.meta.v:(drv.ahora.v||0)}
   }
   return {x:auto.x,z:auto.z,n:auto.n||0,a:auto.a||0,v:0}
  }
