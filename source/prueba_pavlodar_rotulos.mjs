@@ -396,7 +396,7 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  console.log('Тулпар (уровень): '+resumen.join(', '))
 }
 
-// ТЦ «Артур» (2069713818), Назарбаева 41: своя модель, жёлтая надпись и дальний вид.
+// ТЦ «Артур» (2069713818), Назарбаева 41: фасад 2021 года, портал ARTUR, полосы, экран и дальний вид.
 {
  const e=entorno(true)
  assert.equal(e.ctx.FACHADA[2069713818],'artur')
@@ -409,29 +409,35 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
   assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel+': '+caras.length)
   previas=caras.length
-  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Артур»')
-  assert.ok(caras.some(c=>c.c===0x4d6a78),'дверь главного входа')
-  const dark=caras.filter(c=>c.c===0x1d2a31).flatMap(c=>c.p.map(p=>p[2]))
-  const dz0=Math.min(...dark),dz1=Math.max(...dark)
-  assert.ok(dz1-dz0>=30&&dz1-dz0<=35,'ширина тёмного блока')
-  for(const c of caras.filter(c=>c.c===0x65879a||c.c===0xe9ebe6)){
-   const zs=c.p.map(p=>p[2]),z0=Math.min(...zs),z1=Math.max(...zs)
-   assert.ok(z1<=dz0-1||z0>=dz1+1,'окно заходит на тёмный блок')
-  }
-  for(const c of caras.filter(c=>c.c===0x65879a)){
-   const zs=c.p.map(p=>p[2])
-   assert.ok(Math.max(...zs)-Math.min(...zs)>=2.8,'узкое окно')
-   assert.ok(Math.max(...zs)<39823.2||Math.min(...zs)>39834.4,'окно у северной арки')
-   assert.ok(Math.max(...zs)<39955.1||Math.min(...zs)>39966.9,'окно у южной арки')
-  }
-  assert.equal(caras.filter(c=>c.c===0xe4e5df).length,6,'цельный козырёк')
+  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'одна вывеска ARTUR')
+  const vyveska=caras.find(c=>c.m==='centrosLetreros')
+  assert.ok(Math.min(...vyveska.p.map(p=>p[1]))>=11.6*2/3,'вывеска в верхней трети стекла')
+  assert.ok(caras.some(c=>c.m==='glass'&&c.c===0x6c8799),'стекло портала')
+  assert.equal(caras.filter(c=>c.c===0xcfd3d6).length,0,'белые панели без швов')
+  assert.ok(caras.some(c=>c.c===0x243844),'дверь главного входа')
+  const portal=caras.filter(c=>c.c===0x171b1e).flatMap(c=>c.p)
+  const pz0=Math.min(...portal.map(p=>p[2])),pz1=Math.max(...portal.map(p=>p[2]))
+  assert.ok((()=>{const v=portal.filter(p=>p[1]>11.7).map(p=>p[2]);return Math.max(...v)-Math.min(...v)})()>=13&&(()=>{const v=portal.filter(p=>p[1]>11.7).map(p=>p[2]);return Math.max(...v)-Math.min(...v)})()<=18,'ширина тёмного портала')
+  assert.ok(Math.max(...portal.map(p=>p[1]))>11.6,'портал выше кровли')
+  assert.ok(pz0<39893.3&&pz1>39893.3,'портал на главном входе')
+  assert.ok(caras.filter(c=>c.c===0xf4f5f6).length>=2,'белые панели по сторонам портала')
+  assert.ok(caras.some(c=>c.c===0xd9d2c4),'кремовые полосы')
+  assert.ok(caras.some(c=>c.c===0x8d6b3c),'золотисто-коричневые вставки')
+  assert.ok(caras.some(c=>c.c===0x243c4e),'тёмное стекло')
+  assert.ok(caras.some(c=>c.c===0x1b2024),'тёмный цоколь')
+  assert.ok(caras.some(c=>Array.isArray(c.c)&&c.c.includes(0x6d4c7d)),'изогнутый экран')
+  assert.ok(caras.some(c=>c.c===0x1f4f86),'соты северо-западного угла')
+  assert.equal(caras.filter(c=>c.c===0xe4e5df).length,0,'козырька 2017 года нет')
+  assert.equal(caras.filter(c=>c.c===0x65879a).length,0,'рядов окон 2017 года нет')
+  for(const c of caras.filter(c=>c.c===0xe4e6e8||c.c===0xd9d2c4))assert.equal(c.m,'solid','светлые поверхности solid')
   resumen.push(nivel+': '+caras.length)
  }
  for(const nivel of [1,0]){
   const caras=[]
   assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
-  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Артур» вдали')
-  assert.ok(caras.some(c=>c.c===0xd8d9d3&&c.m==='solid'),'светло-серый фасад Артура вдали')
+  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись ARTUR вдали')
+  assert.ok(caras.some(c=>c.c===0x171b1e),'портал вдали')
+  assert.ok(caras.some(c=>Array.isArray(c.c)&&c.c.includes(0x6d4c7d)),'экран вдали')
   resumen.push('lejos '+nivel+': '+caras.length)
  }
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2069713818,ring,2),false)
@@ -444,6 +450,43 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  assert.equal(e.ctx.FACHADA[2010406190],'kvazar')
  assert.ok(e.ctx.centroPropio(2010406190))
  const ring=tile('161_158')[1].find(p=>p[0]===2010406190)[3]
+ const severA=ring.reduce((m,v)=>v[1]<m[1]?v:m,ring[0])
+ const severB=ring.filter(v=>Math.abs(v[0]-41225.71)<.1&&Math.abs(v[1]-40366.34)<.1)[0]
+ assert.ok(severB,'западный конец северной стены')
+ const dl=Math.hypot(severB[0]-severA[0],severB[1]-severA[1])
+ const us=[(severB[0]-severA[0])/dl,(severB[1]-severA[1])/dl]
+ const вдоль=v=>(v[0]-severA[0])*us[0]+(v[2]-severA[1])*us[1]
+ const центр=c=>c.p.reduce((m,v)=>m+вдоль(v),0)/c.p.length
+ const проверитьКрыло=(caras,где)=>{
+  const окна=caras.filter(c=>c.c===0xd9d2c4&&c.p.every(v=>v[1]>5&&v[1]<11.2))
+  assert.equal(окна.length,6,'шесть окон центральной башенки '+где)
+  const bs=окна.flatMap(c=>c.p.map(вдоль))
+  assert.ok(Math.abs((Math.min(...bs)+Math.max(...bs))/2-dl/2)<1.5,'башенка по центру '+где)
+  const стена=caras.filter(c=>c.c===0xc9b28f&&Math.abs(Math.min(...c.p.map(v=>v[1]))-4.25)<.01&&c.p.every(v=>вдоль(v)>dl/2-5&&вдоль(v)<dl/2+5))
+  const ws=стена.flatMap(c=>c.p.map(вдоль))
+  assert.ok(ws.length&&Math.abs(Math.max(...ws)-Math.min(...ws)-8)<.05,'ширина башенки 8 м '+где)
+  const козырьки=caras.filter(c=>c.c===0xd2a24c)
+  assert.ok(козырьки.some(c=>центр(c)<dl/2-8)&&козырьки.some(c=>центр(c)>dl/2+8),'два полосатых козырька '+где)
+  assert.ok(caras.some(c=>c.c===0x1d2223&&центр(c)<dl*.25),'арки слева '+где)
+  assert.ok(caras.some(c=>c.c===0x1d2223&&центр(c)>dl*.76&&c.p.some(v=>v[1]>4.9)),'арки правого крыла '+где)
+  assert.ok(Math.max(...ws)>dl/2,'центр башенки '+где)
+  const верх=caras.filter(c=>c.c===0xd2bd9c)
+  const высокий=верх.flatMap(c=>c.p).sort((u,v)=>v[1]-u[1])[0]
+  assert.ok(высокий&&Math.abs(вдоль(высокий)-dl/2)<.6,'вершина парапета над башенкой '+где)
+  const вывески=caras.filter(c=>c.m==='centrosLetreros')
+  assert.equal(вывески.length,1,'одна вывеска '+где)
+  for(const v of вывески[0].p){
+   assert.ok(вдоль(v)>dl/2+4.2&&вдоль(v)<dl*.765,'вывеска целиком на стекле '+где)
+   assert.ok(v[1]>4.65&&v[1]<11.4,'вывеска ниже парапета '+где)
+  }
+  // Сравнить верх вывески с высотой парапета в ближайших точках.
+  const правый=Math.max(...вывески[0].p.map(вдоль))
+  const верхВывески=Math.max(...вывески[0].p.map(v=>v[1]))
+  for(const c of верх)for(const v of c.p){
+   if(вдоль(v)>=dl/2+4&&вдоль(v)<=правый&&Math.abs(вдоль(v)-правый)<3)
+    assert.ok(верхВывески<12.4+1.7,'вывеска под волной '+где)
+  }
+ }
  let previas=Infinity
  const resumen=[]
  for(const nivel of [2,1,0]){
@@ -458,6 +501,7 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   const alturas=caras.flatMap(c=>c.p.map(p=>p[1]))
   assert.ok(Math.max(...alturas)>13.8&&Math.max(...alturas)<=14.11,'волнистый парапет выше крыши')
   assert.ok(caras.some(c=>c.c===0x1d2223&&c.p.some(p=>p[1]>4.9)),'высокие арки')
+  проверитьКрыло(caras,'уровень '+nivel)
   resumen.push(nivel+': '+caras.length)
  }
  for(const nivel of [1,0]){
@@ -467,6 +511,7 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   const vidrio=caras.filter(c=>c.c===0x6f8286)
   assert.ok(vidrio.some(c=>Math.min(...c.p.map(p=>p[1]))<4.5)&&vidrio.length>=8,'основная стеклянная полоса вдали')
   assert.ok(Math.max(...caras.flatMap(c=>c.p.map(p=>p[1])))>13.8,'волнистый парапет вдали')
+  проверитьКрыло(caras,'дальний вид '+nivel)
   resumen.push('lejos '+nivel+': '+caras.length)
  }
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2010406190,ring,2),false)

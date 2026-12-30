@@ -121,7 +121,7 @@ for(const f of ['ruso','kazajo','ingles']){
 }
 const ru=(await import('../dist/ruso.js')).default
 assert.ok(Object.values(ru).some(k=>k.includes('Экзамен скоро появится')))
-assert.ok(leer('dist/misiones.js').includes('El examen estará disponible pronto'))
+assert.ok(leer('dist/misiones.js').includes('Habla con el examinador'))
 assert.ok(mapa.includes('buscarLugares(busqueda.value)'))
 assert.ok(mapa.includes('rotuloFijo(etiquetaLugar(l)'))
 assert.ok(leer('dist/trabajos.js').includes("marcarLugar('centroTrabajo')"))
