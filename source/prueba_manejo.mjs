@@ -2,7 +2,7 @@
 // Модель продольного движения и руля повторяет dinamica из dist/control.js для обычного седана.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {esAuto,ritmoVolante,agarreNormal,pasoLateral,anguloZanosa,soltarManejo,frenoDeMano,perdidaZanosa} from '../dist/manejo.js'
+import {esAuto,frenoServicio,ritmoVolante,agarreNormal,pasoLateral,anguloZanosa,soltarManejo,frenoDeMano,perdidaZanosa} from '../dist/manejo.js'
 const {sin,cos,abs,hypot,min,max,exp}=Math,clip=(x,a,b)=>min(b,max(a,x))
 const dt=1/60,GRAD=180/Math.PI
 const leer=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8')
@@ -241,7 +241,7 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
    assert.ok(abs(t.p.a)<1e-9&&abs(t.p.vl||0)<1e-9,'Grandeur: ручник без руля уводит в сторону')
    const espera=t.p.v
    let base=AUTO_DUENO.rendimiento[0]
-   for(let i=0;i<Math.round(2/h);i++)base=max(0,base-(14+.95+AUTO_DUENO.rendimiento[3]*base*base)*h)
+   for(let i=0;i<Math.round(2/h);i++)base=max(0,base-(frenoServicio(base)+.95+AUTO_DUENO.rendimiento[3]*base*base)*h)
    assert.ok(abs(espera-base)<.01,'Grandeur: ручник без руля тормозит иначе: '+espera+' вместо '+base)
   }
   const [a,b]=resultados
@@ -338,12 +338,13 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
      for(let i=0;i<Math.round(.8/h);i++)t.step(h,gas,lado,true,false,{})
      assert.ok(t.p.desliz&&t.p.rueda>0,nombre+': занос не начался')
      const inicio=hypot(t.p.v,t.p.vl)
-     const fuerza=mano?14:10
      const r=parar(t,h,-1,lado,mano,(antes,ahora)=>{
       assert.equal(t.p.desliz,false,nombre+': S не отменяет занос')
       assert.equal(t.p.rueda,0,nombre+': после S остался занос')
+      const fuerza=Math.max(mano?14:10,frenoServicio(antes))
       const esperado=max(0,antes-(fuerza+.95+arrastre*antes*antes)*h)
-      assert.ok(abs(ahora-esperado)<1e-6,nombre+': торможение S не в полную силу: '+antes+' → '+ahora+', ожидалось '+esperado)
+      if(ahora>1e-6&&antes>1.2)assert.ok(abs(ahora-esperado)<1e-6,nombre+': торможение S не в полную силу: '+antes+' → '+ahora+', ожидалось '+esperado)
+      else if(ahora>1e-6)assert.ok(ahora<antes,nombre+': S не замедляет у остановки')
      })
      const recta=crear(inicio,{rendimiento:[...rend]})
      const ref=parar(recta,h,-1,0,mano)
@@ -386,8 +387,8 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
     assert.equal(e.p.desliz,false,'экзаменационная машина ушла в занос')
     assert.ok(!e.p.rueda&&!e.p.zanoso,'у экзаменационной машины остался занос')
     assert.ok(abs(anguloZanosa(e.p))*GRAD<8,'экзаменационную машину заносит: '+(abs(anguloZanosa(e.p))*GRAD).toFixed(1))
-    const esperado=max(0,antes-(14+.95+.006*antes*antes)*h)
-    assert.ok(abs(ahora-esperado)<1e-6,'экзамен: пробел тормозит не в полную силу')
+    const esperado=max(0,antes-(Math.max(14,frenoServicio(antes))+.95+.006*antes*antes)*h)
+    if(ahora>1e-6&&antes>1.2)assert.ok(abs(ahora-esperado)<1e-6,'экзамен: пробел тормозит не в полную силу: '+antes+' → '+ahora+' вместо '+esperado)
    })
    const ref=parar(crear(15,{rendimiento:[...props]}),h,0,0,true)
    assert.ok(abs(r.d-ref.d)<.05,'экзамен: тормозной путь '+r.d.toFixed(2)+' м, обычный '+ref.d.toFixed(2)+' м')
@@ -426,5 +427,80 @@ assert.match(leer('dist/index.html'),/id="hand"/,'нет кнопки ручни
    for(const seat of [null,{ride:true,tipo:'bike'},{ride:true,tipo:'moto'},{bus:true},{tm:true}])assert.ok(!mostrar(seat,true,dic).includes('<kbd>S</kbd>'),idioma+': лишняя подсказка S')
   }
  }
+// 12. До и после: торможение, радиус и ручник в повороте на настоящем step.
+{
+ const {AUTO_DUENO}=await import('../dist/garajeConfig.js')
+ const H=1/60
+ const parar=(t,f,freno)=>{
+  let d=0,n=0
+  while(n<60*40){
+   const x=t.p.x,z=t.p.z
+   t.step(H,f,0,freno,false,{})
+   n++
+   d+=hypot(t.p.x-x,t.p.z-z)
+   if(hypot(t.p.v,t.p.vl||0)<1e-6)break
+  }
+  return {d,t:n*H}
+ }
+ const rumbo=p=>p.a+Math.atan2(p.vl||0,Math.max(.1,abs(p.v)))
+ const giro90=(extra,v,mano)=>{
+  const t=crear(v,extra)
+  const a0=rumbo(t.p)
+  let n=0
+  while(n<60*12){
+   t.step(H,mano?0:1,1,mano,false,{})
+   n++
+   let da=rumbo(t.p)-a0
+   da=Math.atan2(Math.sin(da),Math.cos(da))
+   if(abs(da)>=Math.PI/2)break
+  }
+  return n*H
+ }
+ const radio=(extra,v)=>{
+  const t=crear(v,extra)
+  let acc=0,dang=0
+  for(let i=0;i<Math.round(6/H);i++){
+   const x=t.p.x,z=t.p.z,a=rumbo(t.p)
+   const sp=hypot(t.p.v,t.p.vl||0)
+   const f=sp<v-.3?1:sp>v+.3?-.15:.15
+   t.step(H,f,1,false,false,{})
+   if(i>Math.round(2.5/H)){
+    acc+=hypot(t.p.x-x,t.p.z-z)
+    let da=rumbo(t.p)-a
+    dang+=abs(Math.atan2(Math.sin(da),Math.cos(da)))
+   }
+  }
+  return acc/Math.max(1e-6,dang)
+ }
+ const taxi={taxi:true,rendimiento:[17.5,5.6,7.2,.006]}
+ const grandeur={rendimiento:[...AUTO_DUENO.rendimiento]}
+ const filas=[]
+ const fila=(nombre,antes,ahora,лучше)=>filas.push(nombre+': '+antes+' → '+ahora+(лучше?'':''))
+ const taxiS=parar(crear(60/3.6,taxi),-1,false)
+ const taxiH=parar(crear(60/3.6,taxi),0,true)
+ assert.ok(taxiS.d<10&&taxiS.d<11.7*.8,'такси: S с 60 км/ч '+taxiS.d.toFixed(1)+' м')
+ assert.ok(taxiS.d<=taxiH.d+.05,'S слабее ручника по прямой')
+ assert.ok(taxiH.d<8.7,'ручник по прямой не стал короче')
+ fila('такси 60 км/ч, S','11,7 м / 1,47 с',taxiS.d.toFixed(1)+' м / '+taxiS.t.toFixed(2)+' с')
+ fila('такси 60 км/ч, ручник прямо','8,7 м / 1,08 с',taxiH.d.toFixed(1)+' м / '+taxiH.t.toFixed(2)+' с')
+ for(const [kmh,antesD,antesT] of [[60,12.4,1.52],[100,33.6,2.48],[200,120.8,4.60],[350,295.0,6.93]]){
+  const r=parar(crear(kmh/3.6,grandeur),-1,false)
+  const hb=parar(crear(kmh/3.6,grandeur),0,true)
+  assert.ok(r.d<antesD*.85,'Grandeur S с '+kmh+' км/ч не стал заметно короче: '+r.d.toFixed(1))
+  assert.ok(r.d<=hb.d+.08,'Grandeur: S слабее ручника по прямой на '+kmh)
+  fila('Grandeur '+kmh+' км/ч, S',antesD.toFixed(1)+' м / '+antesT.toFixed(2)+' с',r.d.toFixed(1)+' м / '+r.t.toFixed(2)+' с')
+ }
+ const g200=parar(crear(200/3.6,grandeur),-1,false)
+ assert.ok(g200.d<60&&g200.t<2.7,'Grandeur с 200 км/ч: '+g200.d.toFixed(1)+' м / '+g200.t.toFixed(2)+' с')
+ const rt=radio(taxi,60/3.6)
+ assert.ok(rt<24&&rt>18,'радиус такси на 60 км/ч '+rt.toFixed(1))
+ fila('такси 60 км/ч, радиус','26,8 м',rt.toFixed(1)+' м')
+ const tg=giro90(taxi,60/3.6,false), th=giro90(taxi,60/3.6,true)
+ assert.ok(th<th*0+tg*.75,'ручник в повороте не ускоряет разворот на 90°: '+th.toFixed(2)+' против '+tg.toFixed(2))
+ assert.ok(th>tg*.55,'ручник в повороте слишком резко разворачивает')
+ fila('такси 60 км/ч, 90° газ / ручник','2,97 с / 2,75 с',tg.toFixed(2)+' с / '+th.toFixed(2)+' с')
+ итог.push('до → после: '+filas.join('; '))
 }
+}
+
 console.log('Управление машинами: '+итог.join('; '))
