@@ -3,6 +3,7 @@
 import {idioma} from './idioma.js'
 import {registrarSeccionAdmin,seccionAdmin,alRegistrarSeccion} from './adminApi.js'
 import './adminSecciones.js'
+import {akimVoto} from './akimVoto.js'
 
 const textos={
  es:{admin:'Admin',titulo:'Panel de administración',cerrar:'Cerrar',jugadores:'Jugadores en línea',actualizar:'Actualizar',ir:'Ir a él',traer:'Traer aquí',dar:'Dar dinero',quitar:'Quitar dinero',darLic:'Dar licencia',quitarLic:'Quitar licencia',monto:'Cantidad, ₸',anuncio:'Anuncio para todos',enviar:'Enviar a todos',con:'Con licencia',sin:'Sin licencia',viejo:'Sin cuenta en el servidor',coche:'En un vehículo',tu:'tú',ok:'Hecho',repetido:'Esta operación ya se había aplicado',negado:'Solo disponible para el propietario verificado',conexion:'Conéctate al servidor',anuncioTitulo:'Anuncio',teleport:'Teletransporte a {nombre}',muerto:'No se puede teletransportar ahora: el jugador ha caído',espera:'Servidor sin respuesta',cambio:'Cambio',kick:'Expulsar',ban:'Banear',unban:'Desbanear',bans:'Jugadores baneados',nobans:'No hay jugadores baneados',boss:'Jefe del АвтоЦОН',noboss:'No hay jefe',removeboss:'Quitar al jefe',approval:'El puesto de jefe requiere aprobación',approved:'Aprobados para ser jefe',approve:'Aprobar',revoke:'Quitar aprobación',nick:'Apodo del jugador',kicked:'El administrador te expulsó del servidor. Para volver, recarga la página.',banned:'El administrador te bloqueó el acceso al servidor.',},
@@ -26,6 +27,7 @@ function el(tag,cls,texto){
 function dinero(n){return new Intl.NumberFormat(idioma==='en'?'en-US':'ru-RU').format(n)+' ₸'}
 
 export function panelAdmin({hud,red,say,liberar,teletransportar,abrirCodigo,alCuenta}){
+ try{akimVoto(red)}catch{}
  let expulsado=null
  const estilo=document.createElement('style')
  estilo.textContent=`
