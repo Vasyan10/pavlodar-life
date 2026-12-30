@@ -63,8 +63,8 @@ function выполнитьЗаказ(g){
  g.mover(d);g.tick()
 }
 
-// 1. Ставки такси с учётом бонусов: 1730 + 1,5 ₸/м, 800 м с бонусами около 5000 ₸.
-assert.match(leer('dist/trabajos.js'),/export const TARIFA_TAXI=\{base:1730,metro:1\.5,referencia:800\}/)
+// 1. Ставки такси только за километр: 800–2000 ₸/км.
+assert.match(leer('dist/trabajos.js'),/export const TARIFA_TAXI=\{base:0,metro:1\.4,referencia:800,minKm:800,maxKm:2000,pasoKm:100\}/)
 assert.match(leer('dist/trabajos.js'),/taxi:\{nombre:'Taxista',base:TARIFA_TAXI\.base,metro:TARIFA_TAXI\.metro,/)
 
 // 2. До устройства в Region своя машина (в том числе Grandeur) только отправляет в таксопарк.
@@ -118,10 +118,10 @@ assert.match(leer('dist/trabajos.js'),/taxi:\{nombre:'Taxista',base:TARIFA_TAXI\
  assert.equal(pagos.length,до+1)
  assert.equal(g.api.totales.taxi,taxiДо+1,'заказ на своей машине идёт в общий счётчик такси')
  assert.equal(g.api.totales.viajes,viajesДо+1)
- // Оплата по ставке такси: (1730 + 1,5 × путь) с надбавками не больше ×1,2×1,5 и округлением до 50.
+ // Оплата по ставке такси за километр, без надбавок.
  const путь=Math.hypot(s.destino?.x??0,0)
  const оплата=pagos.at(-1)
- assert.ok(оплата>=1700&&оплата<=(1730+1.5*3000)*1.2*1.5+100,'оплата вне диапазона ставки такси: '+оплата+' '+путь)
+ assert.ok(оплата>=100&&оплата<=2*3000+100,'оплата вне диапазона ставки такси: '+оплата+' '+путь)
  // Завершение: двойное нажатие, машина остаётся у игрока.
  g.api.alternar();assert.equal(g.api.activo,true)
  g.api.alternar();assert.equal(g.api.activo,false)

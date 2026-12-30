@@ -1171,6 +1171,8 @@ export default {
  "Primero llama a tu auto: /car o el botón del garaje en el teléfono.":"Call your car first: /car or the garage button in the phone.",
  "Taxi en tu auto · Sube a tu auto para empezar el turno":"Taxi in your own car · Get into your car to start the shift",
  "Pago: {base} + {metro} por km":"Pay: {base} + {metro} per km",
+ "Pago: {tarifa} por km, sin tarifa fija":"Pay: {tarifa} per km, no fixed fee",
+ "Pago: {min}–{max} por km, depende del pedido":"Pay: {min}–{max} per km, depends on the order",
  "Alquiler 10%: −{plata}":"Rental 10%: −{plata}",
  "Alquiler retenido: {plata}":"Rental withheld: {plata}",
  "Alquiler 10%: retenido {plata}":"Rental 10%: withheld {plata}",
