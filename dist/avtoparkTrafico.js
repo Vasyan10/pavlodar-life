@@ -125,6 +125,7 @@ export function создатьФлот({T,scene,mobile=false}={}){
  const активные=new Map()
  const очередь=[]
  let cargando=0,api=null,apiНет=false,последнийСписок='',набор=[]
+ let деталиФлота=null
  const парковки=new WeakSet()
  let последнееСканирование=0
  const матрица=new T.Matrix4()
@@ -269,6 +270,7 @@ export function создатьФлот({T,scene,mobile=false}={}){
   q.obj.add(группа)
   a={id,группа,краска,semiancho:q.semiancho,semilargo:q.semilargo,centroZ:q.centroZ,contorno:q.contorno,sombra:q.sombra?{sx:q.sombra.scale.x,sz:q.sombra.scale.z,z:q.sombra.position.z}:null}
   активные.set(q,a)
+  деталиФлота?.добавитьМашину(q,id,группа,краска)
   q.flota=id
   габарит(q,печь.spec)
   if(q.sombra){
@@ -282,6 +284,7 @@ export function создатьФлот({T,scene,mobile=false}={}){
  function снять(q){
   const a=активные.get(q)
   if(a){
+   деталиФлота?.убратьМашину(q)
    активные.delete(q)
    if(a.группа)a.группа.removeFromParent()
    if(a.краска)a.краска.dispose()
@@ -401,6 +404,7 @@ export function создатьФлот({T,scene,mobile=false}={}){
     const печь=испечённые.get(id)
     const родитель=malla.parent
     const куски=[['кузов',печь.кузов,печь.матКузов],['краска',печь.краска,печь.матКраска],['стекло',печь.стекло,печь.матСтекло]]
+    const частиПарковки=поз.map(()=>[])
     for(const [вид,geo,mat] of куски){
      if(!geo)continue
      const inst=new T.InstancedMesh(geo,mat,поз.length)
@@ -413,9 +417,11 @@ export function создатьФлот({T,scene,mobile=false}={}){
        inst.setColorAt(i,цвет)
       }
       vincular(p.c,inst,i,матрица)
+      частиПарковки[i].push({malla:inst,i,m:Array.from(матрица.elements),краска:вид==='краска'})
      })
      родитель.add(inst)
     }
+    поз.forEach((p,i)=>деталиФлота?.добавитьПарковку(p.c,id,частиПарковки[i]))
    }
   }
  }
@@ -429,6 +435,7 @@ export function создатьФлот({T,scene,mobile=false}={}){
  async function обновитьВнутри(списки,p,presion=false){
   await загрузчик()
   if(!api||!p)return
+  if(!деталиФлота&&typeof api.crearDetalleFlota==='function')деталиФлота=api.crearDetalleFlota({T,scene,mobile})
   обновитьСписок()
   if(!модели.size)return
   for(const id of набор)if(!состояния.has(id))грузить(id)
@@ -468,6 +475,7 @@ export function создатьФлот({T,scene,mobile=false}={}){
    }
   }
   кадрДальних(дальниеСписок)
+  деталиФлота?.обновить(p,presion)
   const t=performance.now()
   if(t-последнееСканирование>800){последнееСканирование=t;заменитьПарковки()}
  }
