@@ -1807,7 +1807,7 @@ export function createCars(){
 // piezas de cerca se arman después en el turno normal de montarAuto.
 // publico: placa blanca de servicio público. Un intermunicipal toma además su destino.
 const destinos=['Tunja','Villavicencio','Ibagué','Girardot','Medellín','Cali','Bucaramanga','Neiva','Duitama','Manizales','Pereira','Cúcuta','Yopal','Sogamoso']
-export function decorarGrandeur(q,activar=true){if(activar)aplicarDetallesGrandeur(T,q);else quitarDetallesGrandeur(q)}
+export function decorarGrandeur(q,activar=true){if(activar&&!q?.ertisId)aplicarDetallesGrandeur(T,q);else quitarDetallesGrandeur(q)}
 export function revestirAuto(q,clave,color,num,taxi=false,publico=false){
  quitarDetallesGrandeur(q)
  if(esModeloErtis(clave)){
