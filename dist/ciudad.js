@@ -1503,8 +1503,13 @@ function* construir(t,d,n,locales,g,prepararProgramas,cortar,calle,catalogo){
   // Una celda distante también puede contener cientos de predios.
   for(let i=0;i<lotes.length;i+=6){
    const kusok=lotes.slice(i,i+6),arki=arkiDlya(kusok)
-   edificios(arki.length?obrezatArki(b,arki):b,kusok,n)
-   if(arki.length)risovatNutroArok(b,kusok)
+   if(!arki.length){edificios(b,kusok,n);yield;continue}
+   for(const pr of kusok){
+    const a=arkiZdaniya(pr[0],pr[3])
+    const rez=a?obrezatArki(b,[a]):b
+    edificios(rez,[pr],n)
+    if(a)risovatNutroArok(b,[pr],rez.cvet?.())
+   }
    yield
   }
   for(const [id] of fotos?.predios??[]){yield* catalogo.dibujarFoto(b,fotos,id,n);yield}
@@ -1543,9 +1548,10 @@ function* construir(t,d,n,locales,g,prepararProgramas,cortar,calle,catalogo){
    planta=max(3.4,min(predio[1]*2.9,alto-bajo+1.4))
    if(fotos?.datos.edificios[predio[0]]){yield* catalogo.dibujarFoto(local,fotos,predio[0],n,prepararProgramas?.aviso,b);yield;continue}
    const arka=arkiZdaniya(predio[0],predio[3])
-   const pasos=edificios(arka?obrezatArki(local,[arka]):local,[predio],n,d[6],d,b,true)
+   const rez=arka?obrezatArki(local,[arka]):local
+   const pasos=edificios(rez,[predio],n,d[6],d,b,true)
    if(pasos)yield* pasos
-   if(arka)risovatNutroArok(b,[predio])
+   if(arka)risovatNutroArok(local,[predio],rez.cvet?.())
    yield
   }
  }
