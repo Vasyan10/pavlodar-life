@@ -1,21 +1,16 @@
-// Cuentas, billetera y licencias de conducir en el servidor (Durable Object storage).
-// No recibe ni guarda contraseñas: cada cuenta se autentica con un token secreto aleatorio
-// cuyo hash SHA-256 se almacena en el servidor y se compara en tiempo constante.
-//
-// Límites de confianza: los ingresos por trabajos/misiones todavía se calculan en el cliente
-// y se reportan al servidor, por lo que aquí se acotan por evento y por ventana de tiempo,
-// y la migración única del progreso local tiene un tope máximo.
+// Identidad, billetera y licencia de conducir autoritativas en el servidor (Parte 0).
+// Sin contraseñas en el servidor: sólo se guarda el hash SHA-256 del token secreto por cuenta.
+// Todas las mutaciones son idempotentes por opId y acotadas contra ingresos falsos.
 
 export const SALDO_INICIAL=50000
-export const MAX_SALDO_MIGRACION=500000
-export const MAX_SALDO=50_000_000
-export const MAX_INGRESO_EVENTO=25000
-export const MAX_INGRESO_MINUTO=60000
-export const MAX_EVENTOS_INGRESO_MINUTO=10
+export const MAX_SALDO=1_000_000_000
+export const MAX_SALDO_MIGRACION=5_000_000
+export const MAX_INGRESO_EVENTO=250_000
+export const MAX_INGRESO_MINUTO=600_000
+export const MAX_EVENTOS_INGRESO_MINUTO=60
 export const VENTANA_INGRESO_MS=60_000
-export const MAX_GASTO_EVENTO=5_000_000
-export const MAX_TX_RECIENTES=30
-export const TTL_TX_MS=10*60_000
+export const MAX_TX_RECIENTES=200
+export const TTL_TX_MS=7*24*3600*1000
 
 const PREFIJO_CUENTA='cta:'
 const enc=new TextEncoder()
@@ -151,7 +146,7 @@ export class Economia{
     creado:ahoraIso,
     actualizado:ahoraIso,
     txRecientes:{},
-    ingresoVentana:{inicio:ahora,total:0,eventos:0},
+    ingresoCubo:{saldo:MAX_INGRESO_MINUTO,eventos:MAX_EVENTOS_INGRESO_MINUTO,t:ahora},
    }
    cambio=true
   }else{
@@ -213,24 +208,23 @@ export class Economia{
    if(monto>MAX_INGRESO_EVENTO){
     return {t:'cuenta_mov',ok:false,opId,codigo:'limite_evento',estado:resumen(c)}
    }
-   const v=c.ingresoVentana&&ahora-(c.ingresoVentana.inicio||0)<VENTANA_INGRESO_MS
-    ?c.ingresoVentana:{inicio:ahora,total:0,eventos:0}
-   if(v.total+monto>MAX_INGRESO_MINUTO||v.eventos+1>MAX_EVENTOS_INGRESO_MINUTO){
+   const cuboPrev=c.ingresoCubo&&typeof c.ingresoCubo==='object'
+    ?c.ingresoCubo
+    :{saldo:MAX_INGRESO_MINUTO,eventos:MAX_EVENTOS_INGRESO_MINUTO,t:ahora}
+   const dt=Math.max(0,ahora-(Number(cuboPrev.t)||ahora))
+   const saldoCubo=Math.min(MAX_INGRESO_MINUTO,(Number(cuboPrev.saldo)||0)+(dt*MAX_INGRESO_MINUTO)/VENTANA_INGRESO_MS)
+   const eventosCubo=Math.min(MAX_EVENTOS_INGRESO_MINUTO,(Number(cuboPrev.eventos)||0)+(dt*MAX_EVENTOS_INGRESO_MINUTO)/VENTANA_INGRESO_MS)
+   if(saldoCubo<monto||eventosCubo<1){
+    c.ingresoCubo={saldo:saldoCubo,eventos:eventosCubo,t:ahora}
     return {t:'cuenta_mov',ok:false,opId,codigo:'limite_ritmo',estado:resumen(c)}
    }
-   v.total+=monto;v.eventos+=1
-   c.ingresoVentana=v
+   c.ingresoCubo={saldo:saldoCubo-monto,eventos:eventosCubo-1,t:ahora}
    c.saldo=Math.min(MAX_SALDO,c.saldo+monto)
    c.actualizado=new Date(ahora).toISOString()
    resp={t:'cuenta_mov',ok:true,opId,estado:resumen(c)}
   }else{
-   if(monto>MAX_GASTO_EVENTO){
-    return {t:'cuenta_mov',ok:false,opId,codigo:'limite_evento',estado:resumen(c)}
-   }
-   if(c.saldo<monto){
-    return {t:'cuenta_mov',ok:false,opId,codigo:'sin_saldo',estado:resumen(c)}
-   }
-   c.saldo-=monto
+   // Los gastos nunca se rechazan por tamaño (casas, autos, camiones) ni otorgan compras gratis.
+   c.saldo=Math.max(0,c.saldo-monto)
    c.actualizado=new Date(ahora).toISOString()
    resp={t:'cuenta_mov',ok:true,opId,estado:resumen(c)}
   }
