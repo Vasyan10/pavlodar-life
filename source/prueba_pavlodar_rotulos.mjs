@@ -517,3 +517,75 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2010406190,ring,2),false)
  console.log('Квазар (уровень): '+resumen.join(', '))
 }
+
+// Bayanmall (2090830955), Назарбаева 36: восточный фасад к площади, вход OSM, щит и дальний вид.
+{
+ const e=entorno(true)
+ assert.equal(e.ctx.FACHADA[2090830955],'bayanmall')
+ assert.ok(e.ctx.centroPropio(2090830955))
+ const ring=tile('163_159')[1].find(p=>p[0]===2090830955)[3]
+ const resumen=[]
+ const проверить=(caras,где)=>{
+  const letras=caras.filter(c=>c.m==='centrosLetreros')
+  assert.equal(letras.length,2,'щит и надпись между лентами '+где)
+  for(const f of letras){
+   assert.ok(Array.isArray(f.uv)&&f.uv.length===8,'UV надписи '+где)
+   const pts=f.p.map((p,i)=>({p,u:f.uv[2*i],v:f.uv[2*i+1]}))
+   const ys=pts.map(q=>q.p[1]),ysred=(Math.min(...ys)+Math.max(...ys))/2
+   const niz=pts.filter(q=>q.p[1]<ysred).sort((a,b)=>a.u-b.u)
+   const verh=pts.filter(q=>q.p[1]>ysred)
+   assert.equal(niz.length,2,'нижний край надписи '+где)
+   assert.ok(niz[1].u>niz[0].u,'U возрастает '+где)
+   // Зритель смотрит на запад; его правая сторона — север (-z).
+   const dx=niz[1].p[0]-niz[0].p[0],dz=niz[1].p[2]-niz[0].p[2]
+   const dl=Math.hypot(dx,dz)
+   assert.ok(-dz/dl>.95,'ось U направлена вправо для зрителя '+где)
+   assert.ok(verh.every(q=>q.v>Math.max(...niz.map(r=>r.v))),'надпись не перевёрнута '+где)
+  }
+  const roof=letras.filter(c=>Math.min(...c.p.map(p=>p[1]))>10)
+  assert.equal(roof.length,1,'один щит на крыше '+где)
+  const znak=roof[0].p
+  assert.ok(Math.min(...znak.map(p=>p[0]))>41756,'щит на восточной стене '+где)
+  assert.ok(Math.max(...znak.map(p=>p[1]))<15,'щит не выше 15 м '+где)
+  assert.ok(caras.some(c=>c.c===0x8fb4c4)&&caras.some(c=>c.c===0x7ea6b8),'две ленты остекления '+где)
+  for(const glass of [0x8fb4c4,0x7ea6b8])for(const c of caras.filter(c=>c.c===glass))
+   assert.ok(Math.min(...c.p.map(p=>p[1]))>=1.65,'стекло выше подиума '+где)
+  const mullions=caras.filter(c=>c.c===0xf2f1ec&&(()=>{
+   const xs=c.p.map(p=>p[0]),zs=c.p.map(p=>p[2]),ys=c.p.map(p=>p[1])
+   return Math.max(...ys)-Math.min(...ys)>2&&Math.hypot(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))<.2
+  })())
+  assert.ok(mullions.filter(c=>Math.min(...c.p.map(p=>p[1]))<5).length>=6,'импосты нижней ленты '+где)
+  assert.ok(mullions.filter(c=>Math.min(...c.p.map(p=>p[1]))>5).length>=6,'импосты верхней ленты '+где)
+  const dver=caras.find(c=>c.c===0x5d7f8e)?.p
+  assert.ok(dver,'дверь входа '+где)
+  const dz=(Math.min(...dver.map(p=>p[2]))+Math.max(...dver.map(p=>p[2])))/2
+  assert.ok(Math.abs(dz-40669.58)<1.2,'вход у узла OSM '+где)
+  assert.ok(Math.abs(Math.min(...dver.map(p=>p[1]))-1.65)<.01,'дверь на подиуме '+где)
+  const round=caras.filter(c=>c.c===0xd3d5d3).flatMap(c=>c.p)
+  assert.ok(round.length&&Math.min(...round.map(p=>p[2]))>40674,'скругление у южного конца восточной стены '+где)
+  assert.ok(caras.some(c=>c.c===0xcfc8ba),'лестница '+где)
+  assert.ok(caras.some(c=>c.c===0xe0dacb),'светлый подиум '+где)
+  assert.ok(caras.some(c=>c.c===0x343638),'тёмные перила '+где)
+ }
+ for(const nivel of [2,1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentro({face(m,p,c,uv){caras.push({m,p,c,uv})}},2090830955,ring,nivel),true)
+  проверить(caras,'вблизи '+nivel)
+  resumen.push(nivel+': '+caras.length)
+ }
+ for(const nivel of [1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c,uv){caras.push({m,p,c,uv})}},2090830955,ring,nivel),true)
+  проверить(caras,'вдали '+nivel)
+  resumen.push('lejos '+nivel+': '+caras.length)
+ }
+ const src=leer('../dist/centrosPavlodar.js').toString()
+ const atlasText=src.slice(src.indexOf('const ATLAS={'),src.indexOf('function letreros()'))
+ const slots=[...atlasText.matchAll(/(\w+):\[(\d+),(\d+),(\d+),(\d+)\]/g)].map(m=>[m[1],...m.slice(2).map(Number)])
+ for(let i=0;i<slots.length;i++)for(let j=i+1;j<slots.length;j++){
+  const [a,x,y,w,h]=slots[i],[b,X,Y,W,H]=slots[j]
+  if(!a.startsWith('bayan')&&!b.startsWith('bayan'))continue
+  assert.ok(x+w<=X||X+W<=x||y+h<=Y||Y+H<=y,'атлас: '+a+' пересекается с '+b)
+ }
+ console.log('Bayanmall (уровень): '+resumen.join(', '))
+}
