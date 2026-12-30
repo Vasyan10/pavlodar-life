@@ -68,6 +68,7 @@ jobs:
           node source/prueba_stavki_taxi_courier.mjs
           node source/prueba_carga_urbana.mjs
           node source/prueba_umbrales_trabajo.mjs
+          node source/prueba_admin.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:
     needs: verify
