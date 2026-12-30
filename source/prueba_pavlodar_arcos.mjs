@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {ARCOS,ARCOS_OSM} from '../dist/arcosDatos.js'
-import {arkiZdaniya,chastiBezArok} from '../dist/arcos.js'
+import {arkiZdaniya,chastiBezArok,vProezdeArki} from '../dist/arcos.js'
 
 const dir=new URL('../dist/pavlodar/',import.meta.url)
 const zdaniya=[]
@@ -87,3 +87,12 @@ for(const a of ARCOS){
 const sArkoy=zdaniya.filter(z=>arkiZdaniya(z.id,z.ring)).length
 assert.equal(sArkoy,ARCOS.length,`зданий с арками ${sArkoy}, в данных ${ARCOS.length}`)
 console.log(`Pavlodar arcos: ${proemov} проёмов в ${ARCOS.length} зданиях, подтверждено OSM ${podtv}, предположительных ${proemov-podtv}`)
+
+// Машины не должны стоять в проезде арки и на подходе: у Сатпаева 253
+// предложенная при старте машина перекрывала восточный выезд 1190766161.
+assert.equal(vProezdeArki(40171.5,42013.7),true,'машина у восточного выезда 1190766161 не считается проездом')
+assert.equal(vProezdeArki(40172.59,42012.53),true,'точка остановки обратного прохода 1190766161 вне проезда')
+assert.equal(vProezdeArki(40170.25,42011.97),true,'точка остановки прямого прохода 1190766161 вне проезда')
+assert.equal(vProezdeArki(40226.13,42201.57),true,'точка остановки 1194684611 вне проезда')
+assert.equal(vProezdeArki(40000,40000),false,'точка появления ошибочно считается проездом арки')
+console.log('Pavlodar arcos: коридор проезда закрыт для стоящих машин')
