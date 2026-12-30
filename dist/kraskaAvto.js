@@ -2,7 +2,7 @@
 // Глянец: только материалы car_paint* получают общую карту неба (mats.env, уже есть в игре),
 // низкую roughness и слабый clearcoat. Матовая: высокая roughness, без отражений.
 // Материал клонируется на каждой машине, чтобы не менять другие машины той же модели.
-import {T,mats} from './render.js'
+import {T,mats,renderer,hour} from './render.js'
 
 export const POKRYTIE_GLYNEC='glynec'
 export const POKRYTIE_MAT='mat'
@@ -30,8 +30,19 @@ function kartaOkruzheniya(){
  const t=new T.CubeTexture(grani)
  t.colorSpace=T.SRGBColorSpace
  t.needsUpdate=true
- kartaGlyanca=t
- return t
+ // MeshStandard/Physical в этой версии читают окружение только как CubeUV (PMREM).
+ // Обычный CubeTexture шейдер не выбирает, поэтому отражения не было.
+ try{
+  const gen=new T.PMREMGenerator(renderer)
+  const rt=gen.fromCubemap(t)
+  gen.dispose()
+  t.dispose()
+  kartaGlyanca=rt.texture
+ }catch(e){
+  console.warn('gloss pmrem',e)
+  kartaGlyanca=t
+ }
+ return kartaGlyanca
 }
 
 const esKuzov=m=>!!m&&/^car_paint/i.test(m.name||'')
@@ -42,6 +53,9 @@ function variant(m,pokrytie){
  if(pokrytie!==POKRYTIE_MAT&&!c.isMeshPhysicalMaterial){
   const f=new T.MeshPhysicalMaterial()
   T.MeshStandardMaterial.prototype.copy.call(f,src)
+  // copy() переносит defines исходного MeshStandardMaterial и стирает PHYSICAL,
+  // без которого clearcoat не попадает в шейдер.
+  f.defines={STANDARD:'',PHYSICAL:''}
   f.name=src.name
   c=f
  }
@@ -54,9 +68,9 @@ function variant(m,pokrytie){
  }else{
   const karta=kartaOkruzheniya()
   if(karta)c.envMap=karta
-  if('envMapIntensity' in c)c.envMapIntensity=1.3
+  if('envMapIntensity' in c)c.envMapIntensity=hour>.55?0.08:0.45
   if('roughness' in c)c.roughness=0.08
-  if('metalness' in c)c.metalness=0.12
+  if('metalness' in c)c.metalness=0.04
   if('clearcoat' in c){c.clearcoat=1;c.clearcoatRoughness=0.08}
  }
  c.needsUpdate=true
