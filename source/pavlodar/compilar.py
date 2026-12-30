@@ -7,12 +7,13 @@ import json
 import math
 import re
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from shapely import from_wkb, make_valid
 from shapely.geometry import Polygon, LineString, Point, box, shape, mapping
 from shapely.ops import polygonize, unary_union, triangulate, transform
 from shapely.geometry.polygon import orient
 from shapely.strtree import STRtree
+from calles import Calles, es_kazajo
 
 RAIZ=Path(__file__).resolve().parents[2]
 LAT,LON=52.2845,76.9414
@@ -82,6 +83,8 @@ def cargar_desde_gpkg(ruta_gpkg):
                     if id_ in poi_malls:tags['_poi_mall']='1'
                     elementos.append({'type':'way','id':id_,'tags':tags,'geometry':[{'lon':x,'lat':y} for x,y in parte.exterior.coords]})
             elif tabla=='gis_osm_roads_free':
+                # Geofabrik distingue los caminos según tracktype; en OSM todos son highway=track.
+                if clase in ('track_grade1','track_grade2','track_grade3','track_grade4','track_grade5'):clase='track'
                 tags={'highway':clase,'name':nombre,'oneway':'yes' if fila['oneway']=='F' else '-1' if fila['oneway']=='T' else 'no'}
                 for parte in partes(g,'LineString'):
                     elementos.append({'type':'way','id':id_,'tags':tags,'geometry':[{'lon':x,'lat':y} for x,y in parte.coords]})
@@ -188,9 +191,58 @@ def categoria_hito(btype,nombre_lower,es_comercial):
         return 'civic'
     return 'landmark'
 
+MAPA=RAIZ/'map-source'
+OSM_EDIFICIOS=MAPA/'pavlodar_osm_tags.json.gz'
+OSM_DIRECCIONES=MAPA/'pavlodar_osm_addr_nodes.json.gz'
+OSM_CALLES=MAPA/'pavlodar_osm_road_names.json.gz'
+BASE_MAIN=MAPA/'pavlodar_base_main.json'
+
+def orientado(parte,origen):
+    # Comprueba que el recorte conserva el sentido de la línea original.
+    l=parte.length
+    p=parte.interpolate(l*.25);q=parte.interpolate(l*.5);r=parte.interpolate(l*.75)
+    a,b,c=origen.project(p),origen.project(q),origen.project(r)
+    # En anillos, dos puntos cercanos pueden cruzar el inicio/fin.
+    voto=0
+    for u,v,pu,pv in ((a,b,p,q),(b,c,q,r)):
+        delta=v-u
+        if origen.is_closed and abs(delta)>origen.length/2:
+            delta+= -origen.length if delta>0 else origen.length
+        voto+=1 if delta>0 else -1 if delta<0 else 0
+    return voto>=0
+
+def nombre_kazajo(t):
+    if t.get('name:kk'):return t['name:kk'].strip()
+    # El nombre principal de OSM también documenta el kazajo si la misma vía tiene name:ru distinto.
+    n=(t.get('_nombre_osm') or '').strip()
+    ru=(t.get('name:ru') or '').strip()
+    if n and ru and n!=ru and t.get('name','').strip() in ('',n) and es_kazajo(n):return n
+    return ''
+
 def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
+    base=None
     if archivo.suffix.lower()=='.gpkg':
         datos=cargar_desde_gpkg(archivo)
+        enriquecer=enriquecer or OSM_EDIFICIOS
+        nodos_dir=nodos_dir or OSM_DIRECCIONES
+        base=json.loads(BASE_MAIN.read_text(encoding='utf-8'))
+        with gzip.open(OSM_CALLES,'rt',encoding='utf-8') as f:calles_osm=json.load(f)
+        traducciones={e['id']:e.get('tags',{}) for e in calles_osm['elements'] if e['type']=='way'}
+        for e in datos['elements']:
+            t=e['tags']
+            if 'highway' in t and e['id'] in traducciones:
+                o=traducciones[e['id']]
+                for k in ('name:ru','name:kk','alt_name'):
+                    if o.get(k):t[k]=o[k]
+                if o.get('name'):t['_nombre_osm']=o['name']
+        conservados={}
+        for m in base.get('place_names',[]):
+            for id_ in m['osm_ids']:conservados[(id_,m['from'])]=m['to']
+        for e in datos['elements']:
+            t=e['tags']
+            k=(e['id'],t.get('name'))
+            if 'building' not in t and 'highway' not in t and k in conservados:
+                t['name:ru']=conservados[k]
     else:
         with gzip.open(archivo,'rt',encoding='utf-8') as f:datos=json.load(f)
     elementos=datos['elements']
@@ -198,7 +250,7 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
         with gzip.open(enriquecer,'rt',encoding='utf-8') as f:complemento=json.load(f)
         etiquetas={e['id']:e.get('tags',{}) for e in complemento['elements'] if e['type'] in ('way','relation')}
         for e in elementos:
-            if e['type']=='way' and e['id'] in etiquetas:
+            if e['type']=='way' and 'building' in e.get('tags',{}) and e['id'] in etiquetas:
                 extra={k:v for k,v in etiquetas[e['id']].items() if k in ('height','building:levels','name','name:ru','addr:street','addr:housenumber','building','shop','amenity')}
                 e['tags'].update(extra)
     nodos_direccion=[]
@@ -242,6 +294,21 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 if nom_via and nom_via not in ('Проезд','Дорога'):
                     ejes_nom.append(tramo);nombres_ejes.append(nom_via)
     calzadas=unary_union(superficies);reserva_calzadas=calzadas.buffer(.12);indice_vias=STRtree(ejes)
+    vias_idiomas=[]
+    if base is not None:
+        for e in elementos:
+            t=e.get('tags',{});g=e.get('geometry',[])
+            if e['type']!='way' or t.get('highway') not in anchuras or len(g)<2:continue
+            nom=(t.get('name:ru') or t.get('name') or '').strip()
+            if not nom or nom in ('Проезд','Дорога'):continue
+            linea=LineString([proyectar(p['lon'],p['lat']) for p in g]).intersection(limite)
+            alias=list(dict.fromkeys(v.strip() for v in (t.get('name'),t.get('_nombre_osm'),t.get('name:ru'),t.get('name:kk'),t.get('alt_name')) if v and v.strip()))
+            for tramo in partes(linea,'LineString'):
+                vias_idiomas.append({'linea':tramo,'nombre':nom,'aliases':alias,'ru':(t.get('name:ru') or '').strip(),'kk':nombre_kazajo(t)})
+    normalizador=Calles(vias_idiomas) if base is not None else None
+    estad_calles=defaultdict(Counter)
+    kazajo_por_calle=defaultdict(Counter)
+    kazajo_sin=Counter()
     indice_vias_nom=STRtree(ejes_nom) if ejes_nom else None
     def casillas(g,margen=0):
         x0,z0,x1,z1=g.bounds
@@ -325,6 +392,14 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                     vi=indice_vias_nom.nearest(centro)
                     if ejes_nom[vi].distance(forma)<95:
                         calle=nombres_ejes[vi];derivado=1
+                calle_kk=None
+                if normalizador is not None and calle:
+                    nueva,calle_kk,coincide=normalizador.resolver(calle,forma)
+                    estado='renamed' if nueva!=calle else 'matched' if coincide else 'unmatched'
+                    estad_calles[calle][(estado,nueva)]+=1
+                    calle=nueva
+                    if calle_kk:kazajo_por_calle[calle][calle_kk]+=1
+                    else:kazajo_sin[calle]+=1
                 if numero_casa and calle:
                     if derivado:dir_calle_derivada+=1
                     else:dir_reales+=1
@@ -340,6 +415,9 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                         ficha.append(nombre)
                     if derivado:
                         ficha.append(1)
+                    if calle_kk:
+                        while len(ficha)<4:ficha.append('' if len(ficha)==2 else 0)
+                        ficha.append(calle_kk)
                     predio.append(ficha)
                 celdas[f'{i}_{j}'][1].append(predio)
                 poligonos.append(forma);huellas+=1;alturas_reales+=int(real)
@@ -355,16 +433,24 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
         if via in anchuras:
             linea=LineString(puntos).intersection(limite)
             mitad,unica,carriles=ficha_via(t)
-            if t.get('oneway')=='-1':linea=LineString(list(reversed(puntos))).intersection(limite)
+            origen=LineString(list(reversed(puntos)) if t.get('oneway')=='-1' else puntos)
+            if t.get('oneway')=='-1':linea=origen.intersection(limite)
             tipo=3 if via in ('motorway','trunk','primary') else 2 if via in ('secondary','tertiary') else 1
             nombre_via=nombre or ('Проезд' if via=='service' else 'Дорога')
             for tramo in partes(linea,'LineString'):
                 if tramo.length<.1:continue
+                if unica and not orientado(tramo,origen):
+                    tramo=LineString(list(tramo.coords)[::-1])
                 vias+=1;caminos.append((tramo,mitad,nombre_via))
-                vias_atlas.append([tipo,nombre_via,[[round(x,2),round(z,2)] for x,z in tramo.coords]])
+                # Atlas: [tipo, nombre, trazado, sentido?]. 1 = sentido único según el trazado.
+                entrada=[tipo,nombre_via,[[round(x,2),round(z,2)] for x,z in tramo.coords]]
+                if unica:entrada.append(1)
+                vias_atlas.append(entrada)
                 for i,j,caja in casillas(tramo,mitad+3):
                     for pieza in partes(tramo.intersection(caja.buffer(mitad+3,join_style=2)),'LineString'):
                         if pieza.length<.15:continue
+                        if unica and not orientado(pieza,tramo):
+                            pieza=LineString(list(pieza.coords)[::-1])
                         camino=[[round(x,2),round(z,2)] for x,z in pieza.coords]
                         celdas[f'{i}_{j}'][0].append([round(mitad*100),tipo,nombre_via,camino,int(unica),None,0,carriles])
         elif via in ('footway','pedestrian','path','cycleway'):
@@ -384,7 +470,7 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 if borde.length>.2:celdas[f'{i}_{j}'][4].append([[round(x,2),round(z,2)] for x,z in borde.coords])
     from servicios import compilar_servicios
     hitos.sort(key=lambda q:(0 if q['categoria'] in ('mall','supermarket') else 1, math.hypot(q['x']-OX,q['z']-OZ)))
-    compilar_servicios(salida,caminos,poligonos,limite,lugares,celdas,calzadas,hitos)
+    compilar_servicios(salida,caminos,poligonos,limite,lugares,celdas,calzadas,hitos,base['services'] if base else None)
     # Árboles decorativos en zonas verdes, nunca sobre la red vial ni las huellas.
     import random
     rng=random.Random(20261230)
@@ -422,9 +508,13 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
         sellos[id_]=escribir_bin(salida/'pavlodar'/f'{id_}.bin',d)
     atlas_sello=escribir_bin(salida/'pavlodar'/'atlas.bin',[vias_atlas,zonas_atlas,lugares])
     calles=defaultdict(list)
-    for tipo,nombre,path in vias_atlas:
+    for tipo,nombre,path,*_ in vias_atlas:
         if len(path)>1 and nombre not in ('Проезд','Дорога'):calles[nombre].append(path)
     destacados=sorted(lugares,key=lambda q:math.hypot(q[2]-inicio[0],q[3]-inicio[1]))[:200]
+    if base is not None:
+        # PARADAS se consulta por índice: conservar el contenido y el orden de main.
+        # Son ubicaciones de los propios lugares, que pueden estar dentro de su edificio.
+        destacados=[list(q) for q in base['stops']]
     frontera=[{'outer':anillo(p),'holes':[[[round(x,2),round(z,2)] for x,z in list(h.coords)[:-1]] for h in p.interiors]} for p in partes(limite,'Polygon')]
     manifiesto={'source':'User-provided Geofabrik GeoPackage / OpenStreetMap contributors','license':'ODbL-1.0','osm_timestamp':datos.get('osm3s',{}).get('timestamp_osm_base'),'boundary':frontera,
       'projection':{'origin_lat':LAT,'origin_lon':LON,'offset_x':OX,'offset_z':OZ,'meters_per_degree_lon':ESCALA_X,'meters_per_degree_lat':ESCALA_Z},
@@ -439,12 +529,18 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
     js+='export const PARADAS='+json.dumps(destacados,ensure_ascii=False,separators=(',',':'))+'\n'
     js+='export const HITOS='+json.dumps(hitos,ensure_ascii=False,separators=(',',':'))+'\n'
     (salida/'pavlodarDatos.js').write_text(js,encoding='utf-8')
+    if base is not None:
+        resumen=Counter()
+        for original,cambios in estad_calles.items():
+            for (estado,_),n in cambios.items():resumen[estado]+=n
+        print('Nombres de calles: '+json.dumps(dict(resumen),ensure_ascii=False))
+        print('Direcciones con nombre kazajo: '+str(sum(sum(c.values()) for c in kazajo_por_calle.values())))
     print(json.dumps(manifiesto['counts'],ensure_ascii=False,indent=2))
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input',type=Path,required=True)
     parser.add_argument('--dist',type=Path,default=RAIZ/'dist')
-    parser.add_argument('--enrich',type=Path)
-    parser.add_argument('--addr-nodes',type=Path)
+    parser.add_argument('--enrich',type=Path,help='Etiquetas OSM de edificios (por defecto map-source/pavlodar_osm_tags.json.gz para .gpkg)')
+    parser.add_argument('--addr-nodes',type=Path,help='Nodos OSM de direcciones (por defecto map-source/pavlodar_osm_addr_nodes.json.gz para .gpkg)')
     args=parser.parse_args();compilar(args.input,args.dist,args.enrich,args.addr_nodes)
