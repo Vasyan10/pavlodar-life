@@ -46,9 +46,11 @@ assert.equal(oficioDe('taxi').disponible,true)
 assert.equal(oficioDe('carga').disponible,false)
 assert.equal(oficioDe('ruta').disponible,false)
 assert.equal(SOLO_CENTRO.has('taxi'),true)
+assert.equal(SOLO_CENTRO.has('app'),true)
 assert.equal(SOLO_CENTRO.has('domicilio'),false)
+assert.equal(SOLO_CENTRO.has('ambulancia'),false)
 assert.deepEqual(puestoDe(oficioDe('taxi')),CENTRO_TRABAJO.puestos[0])
-for(const texto of ['Centro de empleo',...OFICIOS.flatMap(o=>[o.nombre,o.descripcion])]){
+for(const texto of ['Centro de empleo','Pulsa de nuevo para terminar el turno',...OFICIOS.flatMap(o=>[o.nombre,o.descripcion])]){
  assert.ok(ingles[texto]?.trim(),'Falta EN: '+texto)
  assert.ok(ruso[texto]?.trim(),'Falta RU: '+texto)
  assert.ok(kazajo[texto]?.trim(),'Falta KK: '+texto)
@@ -60,6 +62,8 @@ assert.match(casasSrc,/!c\.deTrabajo/,'casas.js debe excluir vehículos de traba
 const trabajosSrc=readFileSync(new URL('../dist/trabajos.js',import.meta.url),'utf8')
 assert.match(trabajosSrc,/soloCentro\?\.has\(tipo\)/,'trabajos.js debe bloquear oficios de soloCentro desde un carro cualquiera')
 assert.match(trabajosSrc,/!asignado&&p\.seat&&tipoDe\(p\.seat\)===t/,'trabajos.js no debe permitir cambiar a otro taxi cualquiera en turno asignado')
+assert.match(trabajosSrc,/if\(asignado&&confirmar<=0\)/,'trabajos.js debe pedir confirmación antes de terminar un turno del centro')
+assert.match(trabajosSrc,/if\(!origen\|\|!destino\)\{[\s\S]*?fase='pausa'/, 'trabajos.js debe reintentar la búsqueda de cliente en lugar de terminar el turno')
 const parqSrc=readFileSync(new URL('../dist/parqueados.js',import.meta.url),'utf8')
 assert.match(parqSrc,/q\.deTrabajo/,'parqueados.js debe proteger vehículos emitidos por el centro')
 

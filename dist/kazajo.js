@@ -754,6 +754,7 @@ export default {
  "En turno":"Ауысымда",
  "Próximamente":"Жақында",
  "Para trabajar de taxista, postúlate en el Centro de empleo.":"Таксист болып жұмыс істеу үшін Жұмыспен қамту орталығына барыңыз.",
+  "Pulsa de nuevo para terminar el turno": "Ауысымды аяқтау үшін тағы басыңыз",
  "Cambiaste de turno":"Ауысым ауыстырылды",
  "Renunciaste al turno":"Сіз жұмыстан шықтыңыз",
  "No hay vehículos disponibles ahora mismo. Intenta en un momento.":"Қазір бос қызметтік көлік жоқ. Сәлден кейін қайталап көріңіз.",

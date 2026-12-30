@@ -57,7 +57,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  try{registro=JSON.parse(leerPartida('trabajos'))||{}}catch{}
  const totales={viajes:registro.viajes|0,ganado:registro.ganado||0,racha:registro.racha|0}
  // t: tipo; fase: 'recoger' | 'llevar' | 'pausa'
- let t=null,fase='',origen=null,destino=null,racha=0,turno={viajes:0,ganado:0},reloj=0,limite=0,golpes=0,fuera=0,pausa=0,ajuste=0,carro=null,recorrido=0,encomienda=false,asignado=false
+ let t=null,fase='',origen=null,destino=null,racha=0,turno={viajes:0,ganado:0},reloj=0,limite=0,golpes=0,fuera=0,pausa=0,ajuste=0,carro=null,recorrido=0,encomienda=false,asignado=false,confirmar=0,reintentos=0
  const oficio=()=>encomienda?ENCOMIENDA:TIPOS[t]
  const api={sucio:false}
 
@@ -68,6 +68,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   #trabajo b{display:block;font-size:15px;color:#7fe2ff}#trabajo .obj{margin-top:4px}
   #trabajo .meta{display:flex;justify-content:space-between;gap:8px;margin-top:7px;font-size:12px;opacity:.85}
   #trabajo .tiempo.apurado{color:#ff7a6b;font-weight:700}
+  #trabajo.confirmar{border-color:#ff7a6b}#trabajo .aviso{margin-top:5px;color:#ff9b8f;font-weight:700}
   #trabajo:not(.activo){width:auto;padding:8px 13px;font-size:13px}#trabajo:not(.activo) b{font-size:13px;display:inline}
   #hud:has(#estrellas:not([hidden])) #trabajo{top:calc(var(--top) + 122px)}
   #hud:has(#trabajo:not([hidden])) #mision{display:none}
@@ -167,10 +168,16 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   encomienda=t==='ambulancia'&&turno.viajes>0&&Math.random()<.35
   const cfg=oficio()
   const sinClientes=cfg.sinClientes||'No hay clientes por aquí. Prueba en otra calle.'
-  origen=puntoVia(p.x,p.z,...(cfg.desde||[70,280]))
-  if(!origen)return terminar(tr(sinClientes))
-  destino=elegirDestino(origen,cfg)
-  if(!destino)return terminar(tr(sinClientes))
+  const [rmin,rmax]=cfg.desde||[70,280]
+  origen=puntoVia(p.x,p.z,rmin,rmax)||puntoVia(p.x,p.z,Math.max(25,rmin*.5),rmax*2,80)
+  destino=origen?elegirDestino(origen,cfg):null
+  if(!origen||!destino){
+   origen=destino=null;fase='pausa';pausa=2.5;colocar(null)
+   if(reintentos%3===0)say(tr(sinClientes))
+   reintentos++
+   return
+  }
+  reintentos=0
   if(!destino.fijo)ajustar(destino)
   fase='recoger';golpes=0;ajuste=0
   cliente=azar(clientes);ocultar()
@@ -217,7 +224,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(buscado())return say(tr('Con la policía detrás nadie se te sube.'))
   const tipo=tipoDe(p.seat)
   if(soloCentro?.has(tipo))return say(tr('Para trabajar de taxista, postúlate en el Centro de empleo.'))
-  t=tipo;carro=p.seat;asignado=false;racha=0;fuera=0;turno={viajes:0,ganado:0}
+  t=tipo;carro=p.seat;asignado=false;confirmar=0;reintentos=0;racha=0;fuera=0;turno={viajes:0,ganado:0}
   nuevoViaje();pintar()
  }
  function empezarDesdeCentro(tipo,vehiculo){
@@ -226,7 +233,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(ocupado()){say(tr('Termina primero la misión.'));return false}
   if(buscado()){say(tr('Con la policía detrás nadie se te sube.'));return false}
   if(t)terminar(tr('Cambiaste de turno'))
-  t=tipo;carro=vehiculo;asignado=true;encomienda=false;racha=0;fuera=0;turno={viajes:0,ganado:0};origen=destino=null
+  t=tipo;carro=vehiculo;asignado=true;confirmar=0;reintentos=0;encomienda=false;racha=0;fuera=0;turno={viajes:0,ganado:0};origen=destino=null
   if(p.seat===carro){nuevoViaje()}
   else{
    fase='abordar';colocar({x:carro.x,z:carro.z})
@@ -239,11 +246,21 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   const eraAsignado=asignado,autoPrevio=carro,tipoPrevio=t
   const plata=pesos(turno.ganado)
   const hecho=!turno.viajes?'':' · '+(turno.viajes===1?tr('Turno: 1 viaje, {plata}',{plata}):tr('Turno: {n} viajes, {plata}',{n:turno.viajes,plata}))
-  t=null;asignado=false;encomienda=false;fase='';origen=destino=carro=null;ocultar();colocar(null)
+  t=null;asignado=false;confirmar=0;reintentos=0;encomienda=false;fase='';origen=destino=carro=null;ocultar();colocar(null)
   if(eraAsignado)alTerminar?.({tipo:tipoPrevio,carro:autoPrevio,motivo})
   say((motivo||tr('Dejaste de camellar'))+hecho);pintar()
  }
- function alternar(){if(t)terminar();else empezar()}
+ function alternar(){
+  if(!t)return empezar()
+  if(asignado&&confirmar<=0){
+   confirmar=5
+   say(tr('Pulsa de nuevo para terminar el turno'))
+   pintar()
+   return
+  }
+  confirmar=0
+  terminar()
+ }
 
  let ultimo=''
  function pintar(dist){
@@ -259,14 +276,16 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    const tiempo=resta===null?'':`<span class="tiempo${resta<=12?' apurado':''}">⏱ ${resta<0?tr('tarde'):Math.floor(resta/60)+':'+String(resta%60).padStart(2,'0')}</span>`
    const obj=fase==='abordar'?tr('Sube al vehículo asignado ({n} s)',{n:Math.max(1,Math.ceil(45-fuera))}):fase==='pausa'?tr('Buscando el siguiente viaje…'):fuera>0?tr('Vuelve al vehículo ({n} s)',{n:Math.ceil(15-fuera)}):
     llevar?tr('{tarea} a {d}',{tarea:tr(cfg.llevar),d:nombreDe(destino)}):tr(cfg.recoger)
-   html=`<b>${tr(cfg.nombre)}${racha?' · '+tr('racha {n}',{n:racha}):''}</b><div class="obj">${obj}</div><div class="meta"><span>${dist!=null?distancia(dist):''}</span>${tiempo}<span>${pesos(turno.ganado)}</span></div>`
+   const aviso=confirmar>0?`<div class="aviso">${tr('Pulsa de nuevo para terminar el turno')}</div>`:''
+   html=`<b>${tr(cfg.nombre)}${racha?' · '+tr('racha {n}',{n:racha}):''}</b><div class="obj">${obj}</div>${aviso}<div class="meta"><span>${dist!=null?distancia(dist):''}</span>${tiempo}<span>${pesos(turno.ganado)}</span></div>`
   }
   if(panel.hidden===ver)panel.hidden=!ver
-  if(html!==ultimo){panel.classList.toggle('activo',!!t);panel.innerHTML=html;ultimo=html}
+  if(html!==ultimo){panel.classList.toggle('activo',!!t);panel.classList.toggle('confirmar',!!t&&confirmar>0);panel.innerHTML=html;ultimo=html}
  }
 
  api.actualizar=(dt,now)=>{
   if(!t){pintar();return}
+  if(confirmar>0)confirmar=Math.max(0,confirmar-dt)
   if(buscado())return terminar(tr('¡Con la policía encima se acabó el turno!'))
   if(ocupado())return terminar(tr('Dejaste el camello por la misión'))
   if(carro.salud===0)return terminar(tr('Se te varó el vehículo'))
@@ -332,7 +351,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  }
  api.totales=totales
  // Para pruebas: en qué va el turno.
- api.estado=()=>({tipo:t,asignado,encomienda,fase,origen,destino,racha,turno,limite,reloj,carro:carro?{x:carro.x,z:carro.z,deTrabajo:carro.deTrabajo||null,salud:carro.salud}:null,cliente:cliente?.ver?[cliente.x,cliente.z]:null})
+ api.estado=()=>({tipo:t,asignado,confirmar:confirmar>0,reintentos,encomienda,fase,origen,destino,racha,turno,limite,reloj,carro:carro?{x:carro.x,z:carro.z,deTrabajo:carro.deTrabajo||null,salud:carro.salud}:null,cliente:cliente?.ver?[cliente.x,cliente.z]:null})
  globalThis.__camello=api
  return api
 }
