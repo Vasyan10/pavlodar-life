@@ -40,6 +40,7 @@ function kandidaty(id){
  return out
 }
 // Проёмы здания {id, ring}: только те, что совпали с этим зданием.
+
 export function arkiZdaniya(id,ring){
  if(!ring||ring.length<3)return null
  const ks=kandidaty(id)
@@ -241,6 +242,44 @@ function vnutriOtrezki(ring,a,b){
  return out
 }
 
+
+// Пересечение контура здания с призмой проёма (и без других проёмов того же дома).
+function potolokVnutri(ring,poly,spisok){
+ const svoya=spisok.find(q=>q.poly===poly)
+ let kuski=triangulyaciya(ring)
+ const obrezat=(kuski,ploskosti)=>{
+  const sled=[]
+  for(const k of kuski){
+   let ost=k
+   for(const f of ploskosti){
+    if(!ost||ost.length<3){ost=null;break}
+    const [inn]=razrez2(ost,f)
+    ost=inn
+   }
+   if(ost&&ost.length>=3&&ploshad2(ost)>.02)sled.push(ost)
+  }
+  return sled
+ }
+ if(svoya)kuski=obrezat(kuski,svoya.pl.map(pl=>v=>(v[0]-pl.ax)*pl.nx+(v[1]-pl.az)*pl.nz))
+ // если в доме несколько проёмов, их потолки не должны перекрываться
+ for(const q of spisok){
+  if(q.poly===poly)continue
+  const sled=[]
+  for(const k of kuski){
+   let ost=k
+   for(const pl of q.pl){
+    if(!ost||ost.length<3){ost=null;break}
+    const f=v=>(v[0]-pl.ax)*pl.nx+(v[1]-pl.az)*pl.nz
+    const [inn,out]=razrez2(ost,f)
+    if(out.length>=3&&ploshad2(out)>.02)sled.push(out)
+    ost=inn
+   }
+  }
+  kuski=sled
+ }
+ return kuski
+}
+
 export function risovatNutroArok(b,predios){
  for(const pr of predios){
   const spisok=arkiZdaniya(pr[0],pr[3])
@@ -262,10 +301,14 @@ export function risovatNutroArok(b,predios){
      b.face('solid',[[B[0],niz,B[1]],[B[0],h,B[1]],[A[0],h,A[1]],[A[0],niz,A[1]]],0xb9b0a2)
     }
    }
-   // потолок: прямоугольник проёма, обрезанный по зданию (приближённо — сам прямоугольник, он внутри здания почти целиком)
-   const c=poly.map(([x,z])=>[x,h,z])
-   b.face('solid',c.slice().reverse(),0x8f887c)
-   b.face('solid',c,0x8f887c)
+   // Потолок: только часть проёма внутри контура здания. Прямоугольник проёма
+   // специально длиннее дома (чтобы прорезать стены насквозь) и раньше выходил
+   // плитой наружу перед фасадом: Сатпаева 37 / 43 и остальные арки.
+   for(const kusok of potolokVnutri(ring,poly,spisok)){
+    const c=kusok.map(([x,z])=>[x,h,z])
+    b.face('solid',c.slice().reverse(),0x8f887c)
+    b.face('solid',c,0x8f887c)
+   }
   }
  }
 }

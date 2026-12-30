@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {ARCOS,ARCOS_OSM} from '../dist/arcosDatos.js'
-import {arkiZdaniya,chastiBezArok,vProezdeArki} from '../dist/arcos.js'
+import {arkiZdaniya,chastiBezArok,vProezdeArki,risovatNutroArok} from '../dist/arcos.js'
 
 const dir=new URL('../dist/pavlodar/',import.meta.url)
 const zdaniya=[]
@@ -96,3 +96,34 @@ assert.equal(vProezdeArki(40170.25,42011.97),true,'точка остановки
 assert.equal(vProezdeArki(40226.13,42201.57),true,'точка остановки 1194684611 вне проезда')
 assert.equal(vProezdeArki(40000,40000),false,'точка появления ошибочно считается проездом арки')
 console.log('Pavlodar arcos: коридор проезда закрыт для стоящих машин')
+
+// Потолок проёма не должен выходить за контур здания: прямоугольник проёма
+// длиннее дома и раньше торчал плитой перед фасадом (Сатпаева 37 и 43).
+function ploshadGrani(pts){
+ let s=0
+ for(let i=1;i<pts.length-1;i++)s+=Math.abs((pts[i][0]-pts[0][0])*(pts[i+1][2]-pts[0][2])-(pts[i][2]-pts[0][2])*(pts[i+1][0]-pts[0][0]))
+ return s/2
+}
+let potolkov=0, snaruzhi=0
+for(const z of zdaniya){
+ const arki=arkiZdaniya(z.id,z.ring)
+ if(!arki)continue
+ const grani=[]
+ risovatNutroArok({face(m,pts){grani.push(pts)}},[[z.id,0,0,z.ring]])
+ const vysoty=arki.map(a=>a.h)
+ let ploshad=0
+ for(const pts of grani){
+  if(!pts.every(v=>Math.abs(v[1]-pts[0][1])<1e-6))continue
+  if(!vysoty.some(h=>Math.abs(pts[0][1]-h)<1e-6))continue
+  potolkov++
+  ploshad+=ploshadGrani(pts)
+  const cx=pts.reduce((s,v)=>s+v[0],0)/pts.length, cz=pts.reduce((s,v)=>s+v[2],0)/pts.length
+  for(const [x,zz] of [...pts.map(v=>[v[0],v[2]]),[cx,cz]]){
+   if(!vnutri(z.ring,x,zz)&&doKontura(z.ring,x,zz)>0.03)snaruzhi++
+  }
+ }
+ assert.ok(ploshad>1,'нет потолка проёма у здания '+z.id)
+}
+assert.equal(snaruzhi,0,'потолок арки выходит за контур здания: '+snaruzhi)
+assert.ok(potolkov>=ARCOS.length,'потолков меньше, чем зданий с арками')
+console.log(`Pavlodar arcos: потолки проёмов внутри контура, граней ${potolkov}`)
