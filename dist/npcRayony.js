@@ -379,7 +379,11 @@ export const PUNTOS_RAYONES={
 export function duplicarServicio(lista,tipo){
  if(!esPavlodar)return lista
  const originales=[...lista]
- return [...originales,...PUNTOS_RAYONES[tipo].map(s=>{
+ // У всех таких NPC центра одинаковые товары или услуги: оставляем первый.
+ const cerca=q=>Math.hypot(q.x-39999,q.z-39987)<=300
+ const primero=originales.find(cerca)
+ const centro=originales.filter(q=>!cerca(q)||q===primero)
+ return [...centro,...PUNTOS_RAYONES[tipo].map(s=>{
   const o=originales[s.index]
   return {...o,x:s.x,z:s.z,a:s.a,calle:s.calle,via:s.via,
    nombre:o.nombre+' · '+RAYONES[s.rayon].nombre,rayon:s.rayon,porDistancia:true}

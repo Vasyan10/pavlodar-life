@@ -36,7 +36,12 @@ export function ropa({hud,say,gente,liberar,vestir,alComprar}){
  hud.appendChild(caja)
 
  let actual=null,probada=null
- const tiendasRayones=[...TIENDAS,...(esPavlodar?PUNTOS_RAYONES.ropa:[]).map(s=>{
+ // Оставляем продавца с самым большим ассортиментом одежды.
+ const assortiment=t=>PINTAS.filter(q=>q.tienda===t.id).length
+ const principal=TIENDAS.reduce((a,b)=>assortiment(b)>assortiment(a)?b:a,TIENDAS[0])
+ const indice=TIENDAS.indexOf(principal)
+ const puntosRopa=PUNTOS_RAYONES.ropa.filter(s=>s.index===0).map(s=>({...s,index:indice}))
+ const tiendasRayones=[...(esPavlodar?TIENDAS.filter(t=>t===principal||Math.hypot(t.vendedor.x-39999,t.vendedor.z-39987)>300):TIENDAS),...(esPavlodar?puntosRopa:[]).map(s=>{
   const t=TIENDAS[s.index],nombre=t.nombre+' · '+RAYONES[s.rayon].nombre
   return {...t,nombre,lugar:s.calle,vendedor:{...t.vendedor,x:s.x,z:s.z,a:s.a,calle:s.calle,via:s.via,rayon:s.rayon,porDistancia:true}}
  })]
