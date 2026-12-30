@@ -3,12 +3,15 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
-import {postroitParkovku,enPoligono,distSeg,ploshchad,vnutrenniy} from '../dist/parkovkaGeometriya.js'
+import {postroitParkovku,enPoligono,distSeg,ploshchad,vnutrenniy,polosyTrotuarov} from '../dist/parkovkaGeometriya.js'
 
 const base=new URL('../dist/pavlodar-parking/',import.meta.url)
 const indice=JSON.parse(readFileSync(new URL('indice.json',base),'utf8'))
 assert.equal(indice.version,1)
-assert.ok(indice.lots.length>=5&&indice.lots.length<=10,'нужно 5–10 площадок')
+assert.ok(indice.lots.length>=29&&indice.lots.length<=49,'нужно сохранить первую очередь и добавить 20–40 площадок')
+assert.equal(new Set(indice.lots).size,indice.lots.length,'повторяющиеся площадки')
+for(const id of [355267625,436113607,436114647,842201402,356710982,1175259282,1533313035,1538316838,1533348885])
+ assert.ok(indice.lots.includes(id),'потеряна площадка первой очереди '+id)
 assert.ok(!indice.lots.includes(1173381673),'площадка у City Centre в основном на тротуаре')
 const source=JSON.parse(gunzipSync(readFileSync(new URL('../map-source/pavlodar_osm_parking.json.gz',import.meta.url))))
 const tags=new Map(source.elements.map(e=>[e.id,e.tags||{}]))
@@ -58,13 +61,18 @@ for(const [id,hash] of Object.entries(indice.cells)){
   const B=bounds(lot.poly)
   const roads=[],buildings=[],walks=[]
   const [ci,cj]=id.split('_').map(Number)
-  for(let i=ci-1;i<=cj+1;i++)for(let j=cj-1;j<=cj+1;j++){
+  for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){
    const c=cells.get(i+'_'+j)
    if(!c)continue
    for(const v of c[0]||[])if(v[3]?.length>=2&&overlaps(bounds(v[3]),B,v[0]/100+1))roads.push(v)
    for(const b of c[1]||[])if(b[3]?.length>=3&&overlaps(bounds(b[3]),B,1))buildings.push(b[3])
    for(const w of c[4]||[])if(w.length>=3&&overlaps(bounds(w),B,1))walks.push(w)
    for(const z of c[2]||[])if(z[0]===5&&z[1].length>=3&&overlaps(bounds(z[1]),B,1))walks.push(z[1])
+  }
+  if(lot.bordyury)for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){
+   const c=cells.get(i+'_'+j)
+   for(const line of c?.[4]||[])for(const w of polosyTrotuarov(line))
+    if(overlaps(bounds(w),B,1))walks.push(w)
   }
   const r=postroitParkovku(lot,d)
   const area=r.asfalt.reduce((s,p)=>s+Math.abs(ploshchad(p)),0)
@@ -75,7 +83,8 @@ for(const [id,hash] of Object.entries(indice.cells)){
    for(const p of polys){
     const samples=[centroid(p),...p.slice(0,-2).map((_,i)=>centroid([p[0],p[i+1],p[i+2]]))]
     for(const [x,z] of samples){
-     assert.ok(enPoligono(x,z,lot.poly),layer+' вне площадки '+lot.id)
+     const onEdge=lot.poly.some((a,i)=>{const b=lot.poly[(i+1)%lot.poly.length];return distSeg(x,z,a[0],a[1],b[0],b[1])<.001})
+      assert.ok(enPoligono(x,z,lot.poly)||onEdge,layer+' вне площадки '+lot.id)
      for(const b of buildings)assert.ok(!enPoligono(x,z,b),layer+' в здании '+lot.id)
      for(const w of walks){
       if(layer==='асфальт'&&roads.some(v=>v[2]==='Проезд'&&v[1]<=1&&distance(x,z,v[3])<=(v[0]/100+.2)/Math.cos(Math.PI/12)+.01))continue
@@ -96,6 +105,17 @@ for(const [id,hash] of Object.entries(indice.cells)){
  }
 }
 assert.deepEqual(lots.map(l=>l.id).sort(),indice.lots.slice().sort())
+assert.equal(lots.filter(l=>l.bordyury).length,25,'у второй очереди должны вырезаться тротуары вдоль бордюров')
+
+// Край дороги задаёт полосу тротуара, а не замыкается в многоугольник.
+const curbLot={id:2,bordyury:true,poly:[[0,0],[30,0],[30,30],[0,30]],lines:[[4,0.5,4,8],[20,2,20,7]]}
+const curb=postroitParkovku(curbLot,[[],[],[],[],[[[1,3],[29,3]]]])
+const curbHas=(x,z)=>curb.asfalt.some(p=>enPoligono(x,z,p))
+assert.ok(curbHas(10,1),'до бордюра площадка свободна')
+assert.ok(!curbHas(10,4),'тротуар за бордюром вырезан')
+assert.ok(curbHas(10,6),'после тротуара площадка свободна')
+for(const p of curb.razmetka)for(const [x,z] of p)
+ assert.ok(!(x>1&&x<29&&z>3.01&&z<5.56),'разметка на тротуаре у бордюра')
 
 // Внутренний проезд покрывается асфальтом, но разметка на него не заходит.
 const testLot={id:1,poly:[[0,0],[30,0],[30,30],[0,30]],lines:[[4,2,4,7],[4,14,4,18],[20,2,20,7],[27,20,29,25]]}
