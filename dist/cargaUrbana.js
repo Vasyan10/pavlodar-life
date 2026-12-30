@@ -36,7 +36,11 @@ export const PUNTOS_GRUZ=[
   accessPath:[[41456.1,43918.3],[41456.1,43894.3],[41454.2,43891.0]]},
 ]
 
-export const TARIFA_GRUZ={base:6900,porMetro:2.3,redondeo:50}
+// Ставка ceny.json 6900 + 2,3/м, уменьшенная под цель ~64 556 ₸/ч до аренды.
+// Цикл от площадки: ближайшая погрузка ПластОткос, ближайшая доставка Автобаза, 4427 м по прямой,
+// около 521 с по физике nhr и дорожному графу, плюс остановки на F. Округление до 1 ₸.
+export const TARIFA_GRUZ={base:3773,porMetro:1.258,redondeo:1}
+export const MAX_REIS_GRUZ=6500
 export const ARRIENDO_GRUZ=13800
 // Доля аренды берётся из trabajos.js (#122): 10% с каждой выплаты, без предоплаты.
 export const PEDIDOS_TAXI_GRUZ=20
@@ -49,6 +53,27 @@ export const NIVEL_CAMION=[
 export function pagoGruz(metros,multiplicador=1){
  const bruto=(TARIFA_GRUZ.base+TARIFA_GRUZ.porMetro*Math.max(0,metros))*multiplicador
  return Math.round(bruto/TARIFA_GRUZ.redondeo)*TARIFA_GRUZ.redondeo
+}
+
+const distPuntos=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+
+// Погрузка в ближайшей точке к грузовику. Доставка в ближайшую другую точку не дальше 6,5 км.
+export function elegirPedidoGruz(lista,x,z){
+ if(!lista?.length)return null
+ let origen=lista[0],mejor=Infinity
+ for(const punto of lista){
+  const d=Math.hypot(punto.x-x,punto.z-z)
+  if(d<mejor){mejor=d;origen=punto}
+ }
+ let destino=null,cercaDest=Infinity
+ for(const punto of lista){
+  if(punto===origen)continue
+  const d=distPuntos(origen,punto)
+  if(d>MAX_REIS_GRUZ)continue
+  if(d<cercaDest){cercaDest=d;destino=punto}
+ }
+ if(!destino)return null
+ return {origen,destino,metros:cercaDest}
 }
 
 export function nivelCamion(entregas){
@@ -149,11 +174,16 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  }
 
  function elegirPedido(){
-  const lista=PUNTOS_GRUZ
-  const i=Math.floor(Math.random()*lista.length)
-  let j=Math.floor(Math.random()*(lista.length-1))
-  if(j>=i)j++
-  origen=lista[i];destino=lista[j]
+  const x=camion?.x??p.x, z=camion?.z??p.z
+  const pedido=elegirPedidoGruz(PUNTOS_GRUZ,x,z)
+  if(!pedido){
+   origen=destino=null
+   cargado=false
+   fase='recoger'
+   ponerMarca(null)
+   return
+  }
+  origen=pedido.origen;destino=pedido.destino
   cargado=false
   fase='recoger'
   ponerMarca(origen)
