@@ -15,8 +15,8 @@ export const AUTO_DUENO={
  velocidadMaxMs:97.23,
  // [vMax m/s, potencia, agarre, arrastreAero]
  rendimiento:[97.23,24,18,0.0012],
- base:'mazda3',
- escala:[1.03,0.99,1.07],
+ base:'grandeur2017',
+ escala:[1,1,1],
  exclusivoDueno:true,
  comprable:false,
  transferible:false,

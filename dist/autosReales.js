@@ -3,6 +3,7 @@
 // tráfico. El nivel cercano de cada modelo se pide la primera vez que un
 // carro de ese modelo se acerca; mientras llega se sigue viendo el lejano.
 import {telefono} from './telefono.js'
+import {cargarGrandeur,grandeurListo,grandeurMeta,grandeurReal} from './grandeurModelo.js'
 import {conPlazo} from './turnos.js'
 import {inflar} from './inflar.js'
 import * as T from './three.module.min.js'
@@ -190,7 +191,7 @@ export async function prepararAutos(){
   const version=new URL(import.meta.url).search
   // El nivel medio de los carros quietos es opcional: sin él siguen con la malla lejana.
   const [modelos,datos,medio]=await Promise.all([leer('autos/indice.json'+version,'json'),leer('autos/lejos.bin'+version,'arrayBuffer'),
-   leer('autos/medio.bin'+version,'arrayBuffer').catch(()=>null)])
+   leer('autos/medio.bin'+version,'arrayBuffer').catch(()=>null),cargarGrandeur(leer,version).catch(()=>false)])
   for(const m of Object.values(modelos))comprobar(datos,m.baseLejos,m.lejos)
   indice=modelos;lejos=datos;medios=medio&&repartirMedios(modelos,medio)
  }catch(e){
@@ -225,7 +226,7 @@ export function placasReales(clave,corte=0){
  let g=placasHechas.get(k)
  if(g)return g
  const pos=[],nor=[],uv=[],tri=[]
- for(const [x,y,z,w,h,a] of indice[clave].placas){
+ for(const [x,y,z,w,h,a] of (datosAuto(clave)?.placas||[])){
   const u=Math.cos(a)*w/2,v=-Math.sin(a)*w/2,b=pos.length/3,k=Math.cos(a)
   pos.push(x-u,y-h/2,z-v,x+u,y-h/2,z+v,x+u,y+h/2,z+v,x-u,y+h/2,z-v)
   for(let i=0;i<4;i++)nor.push(0,0,k)
@@ -308,7 +309,7 @@ export function patrullaReal(clave){
  return patrullas.get(clave)
 }
 // Ficha de un modelo: ejes, caja y, en motos y bicicletas, ruedas y montura.
-export const datosAuto=clave=>indice?.[clave]
+export const datosAuto=clave=>clave==='grandeur2017'?grandeurMeta():indice?.[clave]
 // Hasta dos descargas en paralelo. Cada parte se convierte en un turno
 // ocioso, incluso cuando varias respuestas llegan en el mismo cuadro.
 const cola=[],avisos=new Map()
@@ -367,6 +368,7 @@ async function pedir(){
  }
 }
 export function autoListo(clave,solicitar=true){
+ if(clave==='grandeur2017')return grandeurListo()
  if(cercanos.has(clave))return !!cercanos.get(clave)
  if(solicitar&&indice?.[clave]?.cerca){
   const fallo=reintentos.get(clave)
@@ -389,6 +391,7 @@ export function prepararModeloAuto(clave){
 // Mismo contrato que plantilla() en cars.js: piezas por material y los
 // cuatro datos de las ruedas (media vía, radio, eje delantero y trasero).
 export function autoReal(clave,detalle){
+ if(clave==='grandeur2017')return grandeurReal(detalle)
  const meta=indice?.[clave]
  if(!meta?.lejos||!meta?.cerca)return null
  const k=clave+(detalle?'|cerca':'|lejos')
