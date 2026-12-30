@@ -1,5 +1,5 @@
-import {PAVLODAR,PARADAS} from './pavlodarDatos.js'
-export {PAVLODAR,PARADAS}
+import {PAVLODAR,PARADAS,HITOS} from './pavlodarDatos.js'
+export {PAVLODAR,PARADAS,HITOS}
 // El modo de pruebas de Node conserva el mundo original; en el sitio se abre Pavlodar.
 export const esPavlodar=!!globalThis.location?.href&&new URLSearchParams(globalThis.location.search).get('mapa')!=='bogota'
 function dentro(r,x,z){

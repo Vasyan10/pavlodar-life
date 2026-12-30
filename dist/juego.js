@@ -4,7 +4,7 @@ import {R,ritmo,FIJAS,calidadGuardada} from './nivelGrafico.js'
 import {uso,claseVehiculo} from './uso.js'
 import {sereno} from './luzDelDia.js'
 import {precisa} from './profundidad.js'
-import {tr,region} from './idioma.js'
+import {tr,region,idioma} from './idioma.js'
 import {offsetPuente} from './viaductos.js'
 import {paradasUrbanas} from './urbana.js'
 import {nombrePaso} from './desniveles.js'
@@ -28,7 +28,7 @@ import {preparar as prepararMuros} from './edificios.js'
 import {calles} from './calles.js'
 import {parqueados} from './parqueados.js'
 import {crearParqueaderos} from './parqueaderos.js'
-import {tocaVehiculo,calleCercana,estacionar,cabeAuto,patrullas,ejeCercano} from './espacio.js'
+import {tocaVehiculo,calleCercana,edificioCercano,estacionar,cabeAuto,patrullas,ejeCercano} from './espacio.js'
 import {aparicion,zonaAlAzar,puntoEn} from './aparicion.js'
 import {altura,cargarRelieve,cargarPagina,pendiente,asentar} from './relieve.js'
 import {cerros} from './cerros.js'
@@ -1187,17 +1187,42 @@ function orientarMini(a){
 }
 // La Caracas la dibuja TransMilenio y no está en las celdas: gana si es la calzada más cercana.
 const nombreVia=()=>{const [d,via]=calleCercana(p.x,p.z);return nombreTroncal(p.x,p.z,d)??via}
-let revisionMini=-1,zoomMini=0,mapX,mapZ,miniX,miniZ,conJugadores=false
+ const rotuloLugar=()=>{
+  if(esPavlodar){
+   const ed=edificioCercano(p.x,p.z,p.seat?28:22)
+   if(ed){
+    const calle=(idioma==='kk'&&ed.calleKk)||ed.calle||nombreVia()
+    if(ed.numero&&ed.nombre)return tr('{nombre} · {calle}, {numero}',{nombre:ed.nombre,calle,numero:ed.numero})
+    if(ed.numero)return tr('{calle}, {numero}',{calle,numero:ed.numero})
+    if(ed.nombre)return tr('{nombre} · {calle}',{nombre:ed.nombre,calle})
+    if(ed.calle)return calle
+   }
+  }
+  return tr(nombreVia())
+ }
+let revisionMini=-1,zoomMini=0,mapX,mapZ,miniX,miniZ,conJugadores=false,ultimaVersionRuta=-1
+function objetivoRutaActual(){
+ const trabajo=camello.puntos()[0]
+ if(trabajo)return {x:trabajo.x,z:trabajo.z,nombre:trabajo.nombre,color:'#1da51d',fuente:'camello'}
+ if(mision.activa){
+  const clave=mision.puntos().find(q=>q.clave)
+  if(clave)return {x:clave.x,z:clave.z,nombre:clave.nombre,color:'#7c3aed',fuente:'mision'}
+ }
+ return null
+}
+
 function mini(){
  const scale=(p.seat?2.09:3.5)*escalaMini
  const marca=navegacion.marca
+ navegacion.sincronizarRuta(objetivoRutaActual())
+ const versionRuta=navegacion.versionRuta
  const u=cos(rumboMini),v=sin(rumboMini)
  // Repintar también el primer cuadro tras salir de la sala para borrar las marcas.
  if(!p.seat&&!mision.sucio&&!camello.sucio&&!red.activo&&!conJugadores&&!ley.estrellas&&zoomMini===scale&&revisionMini===ciudad.revision&&
-    p.x===miniX&&p.z===miniZ&&marca===ultimaMarca&&
+    p.x===miniX&&p.z===miniZ&&marca===ultimaMarca&&versionRuta===ultimaVersionRuta&&
     !etiquetasMini.some(q=>(q.ux*u+q.uz*v<0)!==q.inverso))return
  conJugadores=red.activo||ley.estrellas>0
- miniX=p.x;miniZ=p.z;ultimaMarca=marca
+ miniX=p.x;miniZ=p.z;ultimaMarca=marca;ultimaVersionRuta=versionRuta
  const xp=Math.round(p.x*scale),zp=Math.round(p.z*scale)
  if(revisionMini!==ciudad.revision||zoomMini!==scale||abs(xp-mapX)>79||abs(zp-mapZ)>79){
   revisionMini=ciudad.revision;zoomMini=scale;mapX=xp;mapZ=zp
@@ -1233,9 +1258,10 @@ function mini(){
   map.restore()
  }
  map.restore()
+ navegacion.dibujarRutaMini(map,scale)
  etiquetasMini=nombresMini(map,tramosMini,p,scale,rumboMini)
  const encargo=enEncargo()
- if(!encargo){tienda.mini(map,p,scale);mecanica.mini(map,p,scale);vestuario.mini(map,p,scale);hogar.mini(map,p,scale)}
+ if(!encargo){navegacion.dibujarPoisMini(map,scale,rumboMini);tienda.mini(map,p,scale);mecanica.mini(map,p,scale);vestuario.mini(map,p,scale);hogar.mini(map,p,scale)}
  if(!encargo||mision.activa)mision.mini(map,scale)
  else mision.sucio=false
  camello.mini(map,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
@@ -1445,7 +1471,7 @@ function tick(now){
     informar('#cota',tr('{n} m s. n. m.',{n:formatoAltura.format(Math.round((esPavlodar?130:2550)+altura(p.x,p.z)+piso.offset))})+'   ·   '+(pct>.05?'↗ +':pct<-.05?'↘ −':'→ ')+tr('{n} %',{n:Math.abs(pct).toFixed(1).replace('.',coma)}))
    }
    tableroBus.mostrar(piso.itinerario)
-   informar('#road',hogar.adentro?hogar.lugar:piso.enMuseo?tr('Estación {nombre}',{nombre:'Museo Nacional'}):piso.enTerminal?tr('Aeropuerto El Dorado · {nivel}',{nivel:tr(piso.offset>9?'Nivel 3':piso.offset>4?'Salidas':'Llegadas')}):piso.enBus?tableroBus.titulo(piso.itinerario):piso.letreroCerro?piso.letreroCerro:piso.estacion?tr('Estación {nombre}',{nombre:piso.estacion.nombre}):tr(piso.offset< -1?nombrePaso(p.x,p.z)||'Deprimido de la 94':nombreVia()))
+   informar('#road',hogar.adentro?hogar.lugar:piso.enMuseo?tr('Estación {nombre}',{nombre:'Museo Nacional'}):piso.enTerminal?tr('Aeropuerto El Dorado · {nivel}',{nivel:tr(piso.offset>9?'Nivel 3':piso.offset>4?'Salidas':'Llegadas')}):piso.enBus?tableroBus.titulo(piso.itinerario):piso.letreroCerro?piso.letreroCerro:piso.estacion?tr('Estación {nombre}',{nombre:piso.estacion.nombre}):piso.offset< -1?tr(nombrePaso(p.x,p.z)||'Deprimido de la 94'):rotuloLugar())
    informar('#place .micro',esPavlodar?tr('Pavlodar / Kazajistán'):abs(p.x)<131&&abs(p.z+115)<150?tr('Bogotá  /  Chicó'):(p.x>345&&p.x<570&&p.z> -253&&p.z< -103?tr('Bogotá  /  Parque de la 93'):tr('Bogotá  /  Distrito Capital')));informar('#km',String(Math.round(abs(p.v)*3.6)))
    const cerca=p.seat?null:vehiculoAccion(piso)
    const charlar=volando||piso.enBus?null:gente.etiqueta(),puesto=volando||charlar?null:puestoCercano(),comida=puesto&&COMIDAS[puesto.tipo]

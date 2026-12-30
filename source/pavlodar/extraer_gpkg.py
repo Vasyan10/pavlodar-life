@@ -86,6 +86,7 @@ def extraer(origen,destino,datos_json,frontera_json,alturas=None):
                     if nombre:tags['name']=nombre
                     elementos.append({'type':'way','id':id_,'tags':tags,'geometry':[{'lon':x,'lat':y} for x,y in parte.exterior.coords]})
             elif tabla=='gis_osm_roads_free':
+                if clase in ('track_grade1','track_grade2','track_grade3','track_grade4','track_grade5'):clase='track'
                 tags={'highway':clase,'name':nombre,'oneway':'yes' if fila['oneway']=='F' else '-1' if fila['oneway']=='T' else 'no'}
                 elementos.append({'type':'way','id':id_,'tags':tags,'geometry':[{'lon':x,'lat':y} for x,y in g.coords]})
             elif tabla in ('gis_osm_water_a_free','gis_osm_landuse_a_free','gis_osm_natural_a_free'):
