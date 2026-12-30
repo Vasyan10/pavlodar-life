@@ -77,14 +77,17 @@ export function modelosAvtopark(){
  return [...MODELOS_AVTOPARK.keys()]
 }
 
+// Слишком повреждённые traffic.glb: не ставить в городской трафик. В автосалоне остаются.
+const ИСКЛЮЧЕНЫ_ИЗ_ТРАФИКА=new Set(['avto01','avto02','avto03','avto08','avto09','avto18','avto20','avto46','avto47','avto50'])
+
 // Машины автопарка, у которых есть traffic.glb: только их можно ставить в трафик.
 export function modelosAvtoparkTrafico(){
- return [...MODELOS_AVTOPARK.values()].filter(m=>m.urlTrafico).map(m=>m.id)
+ return [...MODELOS_AVTOPARK.values()].filter(m=>m.urlTrafico&&!ИСКЛЮЧЕНЫ_ИЗ_ТРАФИКА.has(m.id)).map(m=>m.id)
 }
 
 export function hayTraficoAvtopark(id){
  const m=MODELOS_AVTOPARK.get(id)
- return !!(m&&m.urlTrafico)
+ return !!(m&&m.urlTrafico&&!ИСКЛЮЧЕНЫ_ИЗ_ТРАФИКА.has(id))
 }
 
 export function urlModeloErtis(id,{trafico=false}={}){
@@ -276,4 +279,194 @@ export function aplicarErtis(q,id,{trafico=false}={}){
   console.warn('ERTIS load failed:',id,err)
   return null
  })
+}
+
+// Ближние машины городского трафика и парковок: car.glb вместо traffic.glb.
+// Общий лимит для движущихся и припаркованных; traffic остаётся видимым до загрузки детали.
+export function crearDetalleFlota({T,scene,mobile=false}={}){
+ const записи=new Map(),припаркованные=new Map()
+ const предел=mobile?4:6,вход=30,выход=36
+ const поз=new T.Vector3()
+ let последняя=-Infinity,последнийP=null
+ let загрузок=0
+
+ function вСцене(o){
+  for(;o;o=o.parent){
+   if(!o.visible)return false
+   if(o===scene||o.isScene)return true
+  }
+  return false
+ }
+ function скрытьПарковку(r,скрыть){
+  for(const e of r.части){
+   const a=e.malla.instanceMatrix
+   if(скрыть||r.c.fuera)for(let k=0;k<12;k++)a.array[e.i*16+k]=0
+   else a.array.set(e.m,e.i*16)
+   a.needsUpdate=true
+  }
+ }
+ function снятьДеталь(r){
+  r.нужна=false
+  r.поколение++
+  if(!r.деталь){
+   // Даже если деталь ещё не пришла, исходный трафик не тронут.
+   return
+  }
+  r.деталь.obj.removeFromParent()
+  r.деталь.dispose()
+  for(const m of r.краски)m.dispose()
+  r.деталь=null;r.краски=[]
+  if(r.c)скрытьПарковку(r,false)
+  else for(const o of r.скрытые)o.visible=true
+  r.скрытые=[]
+ }
+ function поставитьДеталь(r,inst){
+  const цвет=new T.Color()
+  if(r.c){
+   const краска=r.части.find(e=>e.краска)
+   if(краска&&краска.malla.instanceColor)краска.malla.getColorAt(краска.i,цвет)
+   else цвет.setRGB(1,1,1)
+  }else if(r.краска)цвет.copy(r.краска.color)
+  else цвет.setRGB(1,1,1)
+  primenitPokrytie({ertis:inst,pokrytie:r.q?.pokrytie})
+  const замены=new Map()
+  inst.obj.traverse(o=>{
+   if(!o.isMesh||!o.material)return
+   const заменить=m=>{
+    if(!m||!/^car_paint/i.test(m.name||''))return m
+    if(!замены.has(m)){
+     // traffic запекает цвет краски модели и умножает его на цвет конкретной машины.
+     let c=m
+     if(!m.userData?.kraskaVariant)c=m.clone()
+     c.color.multiply(цвет)
+     замены.set(m,c)
+    }
+    return замены.get(m)
+   }
+   o.material=Array.isArray(o.material)?o.material.map(заменить):заменить(o.material)
+  })
+  r.краски=[...new Set(замены.values())]
+  if(r.c){
+   const e=r.части[0]
+   const m=new T.Matrix4().fromArray(e.m)
+   m.decompose(inst.obj.position,inst.obj.quaternion,inst.obj.scale)
+   e.malla.parent.add(inst.obj)
+   скрытьПарковку(r,true)
+  }else{
+   for(const o of r.группа.children){
+    if(o.visible&&o!==r.знак){o.visible=false;r.скрытые.push(o)}
+   }
+   r.группа.add(inst.obj)
+  }
+  r.деталь=inst
+ }
+ function загрузить(r){
+  if(r.деталь||r.грузится||r.ошибка)return
+  r.нужна=true
+  r.грузится=true
+  const gen=r.поколение
+  загрузок++
+  cargarErtis(r.id,{trafico:false}).then(inst=>{
+   if(!inst){r.ошибка=true;return}
+   const жива=записи.has(r.ключ)&&записи.get(r.ключ)===r
+   if(!жива||!r.нужна||gen!==r.поколение||!доступна(r)){
+    inst.dispose()
+    return
+   }
+   поставитьДеталь(r,inst)
+  }).catch(err=>{
+   r.ошибка=true
+   console.warn('ERTIS detail load failed:',r.id,err)
+  }).finally(()=>{
+   загрузок--
+   r.грузится=false
+  })
+ }
+ function доступна(r){
+  if(r.c)return !r.c.fuera&&r.части.length>0&&вСцене(r.части[0].malla)
+  return вСцене(r.группа)
+ }
+ function позиция(r){
+  if(r.c){
+   const e=r.части[0],parent=e.malla.parent
+   поз.set(e.m[12],e.m[13],e.m[14])
+   return parent.localToWorld(поз)
+  }
+  return r.группа.getWorldPosition(поз)
+ }
+ function создать(данные){
+  const r={...данные,деталь:null,нужна:false,грузится:false,ошибка:false,поколение:0,скрытые:[],краски:[]}
+  записи.set(r.ключ,r)
+  return r
+ }
+
+ return {
+  добавитьМашину(q,id,группа,краска){
+   const знак=q.taxi?группа.children.find(o=>o.isMesh&&o.geometry?.type==='BoxGeometry'&&o.position.y>0):null
+   создать({ключ:q,q,id,группа,краска,знак})
+  },
+  убратьМашину(q){
+   const r=записи.get(q)
+   if(!r)return
+   снятьДеталь(r)
+   записи.delete(q)
+  },
+  добавитьПарковку(c,id,части){
+   if(!части.length)return
+   const r=создать({ключ:c,c,id,части})
+   припаркованные.set(c,r)
+  },
+  обновить(p,presion=false){
+   if(!p)return
+   const t=performance.now()
+   // Припаркованную машину могли забрать: сразу скрыть её детальную копию.
+   for(const r of припаркованные.values()){
+    if(r.деталь){
+     if(r.c.fuera){снятьДеталь(r);continue}
+     // sacar() мог вернуть матрицы трафика; держим их скрытыми, пока стоит деталь.
+     const e=r.части[0],a=e.malla.instanceMatrix.array,o=e.i*16
+     let есть=false
+     for(let k=0;k<12;k++)if(a[o+k]!==0){есть=true;break}
+     if(есть)скрытьПарковку(r,true)
+    }
+   }
+   if(t-последняя<500)return
+   последняя=t;последнийP=p
+   const лимит=presion&&mobile?4:предел
+   const кандидаты=[]
+   const родители=new Map()
+   for(const r of записи.values()){
+    if(r.c){
+     if(r.c.fuera)continue
+     const e=r.части[0],parent=e.malla.parent
+     if(!parent)continue
+     // Большинство парковочных секторов не сдвинуты; быстро отсекаем далёкие.
+    }
+    if(!доступна(r))continue
+    let x,z
+    if(r.c){
+     const e=r.части[0],parent=e.malla.parent
+     let mw=родители.get(parent)
+     if(!mw){parent.updateWorldMatrix(true,false);mw=parent.matrixWorld;родители.set(parent,mw)}
+     поз.set(e.m[12],e.m[13],e.m[14]).applyMatrix4(mw)
+    }else r.группа.getWorldPosition(поз)
+    x=поз.x;z=поз.z
+    const d=Math.hypot(x-p.x,z-p.z)
+    const активна=r.нужна||!!r.деталь
+    if(d>(активна?выход:вход))continue
+    кандидаты.push({r,d,score:активна?d-5:d})
+   }
+   кандидаты.sort((a,b)=>a.score-b.score)
+   const выбраны=new Set(кандидаты.slice(0,лимит).map(c=>c.r))
+   for(const r of записи.values()){
+    if(!выбраны.has(r)&&(r.нужна||r.деталь))снятьДеталь(r)
+   }
+   for(const c of кандидаты.slice(0,лимит))загрузить(c.r)
+  },
+  состояние(){
+   return {детальные:[...записи.values()].filter(r=>r.деталь).length,
+    загрузок,припаркованных:припаркованные.size,
+    машины:[...записи.values()].filter(r=>r.деталь).map(r=>({id:r.id,парковка:!!r.c}))}
+  }
+ }
 }
