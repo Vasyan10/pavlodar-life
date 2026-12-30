@@ -112,6 +112,16 @@ assert.deepEqual(
  [45231,16,13,2757]
 )
 
+// Проспект Нурсултана Назарбаева (прежнее название Кутузова): три полосы в каждом направлении.
+{
+ const anchos=new Map()
+ for(const d of datos.values())for(const v of d[0])if(v[2]==='проспект Нурсултана Назарбаева'){
+  const k=[v[0],v[4],v[7]].join('/')
+  anchos.set(k,(anchos.get(k)||0)+1)
+ }
+ assert.deepEqual(Object.fromEntries([...anchos].sort()),{'1056/0/6':28,'528/1/3':98},'anchura y carriles del проспект Нурсултана Назарбаева')
+}
+
 // Destinos, misiones, tiendas y paradas conservados de main 3ff2841.
 const huella=x=>sha(JSON.stringify(x))
 assert.equal(huella(SERVICIOS),'c3c3c7eefcbbc6b57bf57b34341a9adf97e72dd813bb5c6eb73463d9532d5930','los destinos existentes han cambiado')
