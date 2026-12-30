@@ -220,7 +220,7 @@ const POR_MODELO={
 }
 const POR_MOTO={'Honda PCX 160':[18.5,5.9,6.6],'Motoneta':[18.5,5.9,6.6],'Yamaha YBR 125':[17.5,5.4,6.6],'Street 150':[17.5,5.4,6.6],'Trail':[20,6.2,6.9],
  'Honda Super Cub':[15.5,4.7,6.3],'Motoneta clásica':[15.5,4.7,6.3],'Naked 200':[21,6.6,6.9],'Naked 150':[23,7.2,7.1],
- 'Rappi reparto en moto':[17.5,5.3,6.4],'Bajaj Pulsar 135':[21,6.6,6.9],'Yamaha FZ16':[23,7.2,7.1]}
+ 'Rappi reparto en moto':[17.5,5.3,6.4],'Moto de reparto':[17.5,5.3,6.4],'Bajaj Pulsar 135':[21,6.6,6.9],'Yamaha FZ16':[23,7.2,7.1]}
 const DEPORTIVO=[31,10.4,9.2],TAXI=[17.5,5.6,7.2]
 // El de carretera pesa 16 toneladas: arranca despacio y sólo corre en recta larga.
 const POR_BUS={intermunicipal:[22,2.4,3.4]}

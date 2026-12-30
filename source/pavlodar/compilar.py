@@ -196,6 +196,7 @@ OSM_EDIFICIOS=MAPA/'pavlodar_osm_tags.json.gz'
 OSM_DIRECCIONES=MAPA/'pavlodar_osm_addr_nodes.json.gz'
 OSM_CALLES=MAPA/'pavlodar_osm_road_names.json.gz'
 BASE_MAIN=MAPA/'pavlodar_base_main.json'
+OSM_GEOMETRIA=MAPA/'pavlodar_osm_road_geometry.json'
 
 def orientado(parte,origen):
     # Comprueba que el recorte conserva el sentido de la línea original.
@@ -210,6 +211,62 @@ def orientado(parte,origen):
             delta+= -origen.length if delta>0 else origen.length
         voto+=1 if delta>0 else -1 if delta<0 else 0
     return voto>=0
+
+def cortar_via(puntos,cajas):
+    """Reparte un trazado entre celdas que se solapan sin romper la red.
+
+    Todos los cortes se insertan como vértices del trazado completo, una sola vez y ya
+    redondeados: las celdas vecinas comparten así los mismos nodos en la zona de solape.
+    puntos: vértices en metros. cajas: [(clave,x0,z0,x1,z1)]. Devuelve [(clave,camino)].
+    """
+    def tramo_en_caja(a,b,caja):
+        t0,t1=0.,1.
+        for p,q,lo,hi in ((a[0],b[0],caja[1],caja[3]),(a[1],b[1],caja[2],caja[4])):
+            d=q-p
+            if abs(d)<1e-12:
+                if p<lo or p>hi:return None
+                continue
+            u,v=(lo-p)/d,(hi-p)/d
+            if u>v:u,v=v,u
+            t0=max(t0,u);t1=min(t1,v)
+        return (t0,t1) if t1-t0>1e-12 else None
+    nudos=[];intervalos={c[0]:[] for c in cajas}
+    for i,(a,b) in enumerate(zip(puntos,puntos[1:])):
+        l=math.dist(a,b)
+        if l<1e-9:continue
+        # Un corte pegado a un vértice usa ese vértice: transito.js une nodos cada 0,1 m.
+        margen=.3/l
+        def ajustar(t):return 0. if t<margen and t<=.5 else 1. if t>1-margen else t
+        cortes={0.,1.}
+        for caja in cajas:
+            r=tramo_en_caja(a,b,caja)
+            if not r:continue
+            r=(ajustar(r[0]),ajustar(r[1]))
+            if r[1]>r[0]:cortes.update(r);intervalos[caja[0]].append((i,)+r)
+        cortes=sorted(cortes);unidos=[cortes[0]]
+        for t in cortes[1:-1]:
+            if (t-unidos[-1])*l>=.3:unidos.append(t)
+        unidos.append(1.)
+        for t,u in zip(unidos,unidos[1:]):nudos.append((i,t,u))
+    def punto(i,t):
+        a,b=puntos[i],puntos[i+1]
+        return [round(a[0]+(b[0]-a[0])*t,2),round(a[1]+(b[1]-a[1])*t,2)] if 0<t<1 else [round(v,2) for v in (b if t else a)]
+    salida=[]
+    for clave,partes_ in intervalos.items():
+        dentro=defaultdict(list)
+        for i,t,u in partes_:dentro[i].append((t,u))
+        camino=[]
+        def cerrar():
+            if len(camino)>1 and sum(math.dist(p,q) for p,q in zip(camino,camino[1:]))>=.15:salida.append((clave,list(camino)))
+            camino.clear()
+        for i,t,u in nudos:
+            m=(t+u)/2
+            if any(p<=m<=q for p,q in dentro[i]):
+                if not camino:camino.append(punto(i,t))
+                camino.append(punto(i,u))
+            else:cerrar()
+        cerrar()
+    return salida
 
 def nombre_kazajo(t):
     if t.get('name:kk'):return t['name:kk'].strip()
@@ -235,6 +292,19 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 for k in ('name:ru','name:kk','alt_name'):
                     if o.get(k):t[k]=o[k]
                 if o.get('name'):t['_nombre_osm']=o['name']
+        # GeoPackage оставил от некоторых проездов только кольцо, потеряв начало линии до улицы.
+        if OSM_GEOMETRIA.exists():
+            complemento_vias=json.loads(OSM_GEOMETRIA.read_text(encoding='utf-8'))
+            completas={e['id']:e for e in complemento_vias['elements']}
+            carriles_enlaces=complemento_vias.get('link_lanes',{})
+            for e in datos['elements']:
+                t=e['tags']
+                if 'highway' not in t:continue
+                if str(e['id']) in carriles_enlaces and t['highway'].endswith('_link'):
+                    t['lanes']=carriles_enlaces[str(e['id'])]
+                if e['id'] in completas:
+                    e['_geometria_anterior']=e['geometry']
+                    e['geometry']=completas[e['id']]['geometry']
         conservados={}
         for m in base.get('place_names',[]):
             for id_ in m['osm_ids']:conservados[(id_,m['from'])]=m['to']
@@ -275,15 +345,25 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
     alturas_reales=0;huellas=0;vias=0;ids=set();poligonos=[];caminos=[]
     dir_reales=0;dir_calle_derivada=0;dir_solo_calle=0;dir_sin_datos=0
     hitos=[]
-    anchuras={'motorway':7,'trunk':7,'primary':7,'secondary':7,'tertiary':3.5,'residential':3.5,'unclassified':3.5,'living_street':3.5,'service':3.5,'track':3.5}
+    anchuras={'motorway':7,'trunk':7,'primary':7,'secondary':7,'tertiary':3.5,'residential':3.5,'unclassified':3.5,'living_street':3.5,'service':3.5,'track':3.5,
+                'motorway_link':3.5,'trunk_link':3.5,'primary_link':3.5,'secondary_link':3.5,'tertiary_link':3.5}
     def ficha_via(t):
         via=t.get('highway');unica=t.get('oneway') in ('yes','1','true','-1')
         # El antiguo Кутузова es ahora el проспект Нурсултана Назарбаева (Нұрсұлтан Назарбаев даңғылы).
         kutuzov=bool(re.search('кутуз|kutuz|назарбаев|nazarbaye?v', ' '.join(t.get(k,'') or '' for k in ('name','old_name','name:ru','name:kk','_nombre_osm')),re.I))
         carriles=3 if kutuzov and unica else 6 if kutuzov else (2 if numero(t.get('lanes'),0)>=2 or via in ('motorway','trunk','primary','secondary') else 1) if unica else 4 if numero(t.get('lanes'),0)>=4 or via in ('motorway','trunk','primary','secondary') else 2
+        if via.endswith('_link'):
+            # Съезды не получают ширину всей главной улицы из-за общего названия.
+            indicados=int(numero(t.get('lanes'),0))
+            carriles=indicados if indicados>0 else 2
         return carriles*1.76,unica,carriles
     # La unión completa evita bordillos transversales en cruces y costuras de celdas.
     superficies=[];ejes=[];ejes_nom=[];nombres_ejes=[]
+    # Фасады и адреса зданий сохраняют привязку к прежней сети: добавляются только дороги.
+    ejes_edificios=[]
+    def anterior(e):
+        t=e.get('tags',{})
+        return not (t.get('highway') or '').endswith('_link')
     for e in elementos:
         t=e.get('tags',{});g=e.get('geometry',[])
         if e['type']=='way' and t.get('highway') in anchuras and len(g)>1:
@@ -292,14 +372,19 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             nom_via=(t.get('name:ru') or t.get('name') or '').strip()
             for tramo in partes(linea,'LineString'):
                 superficies.append(tramo.buffer(mitad,cap_style=2,join_style=2));ejes.append(tramo)
-                if nom_via and nom_via not in ('Проезд','Дорога'):
-                    ejes_nom.append(tramo);nombres_ejes.append(nom_via)
-    calzadas=unary_union(superficies);reserva_calzadas=calzadas.buffer(.12);indice_vias=STRtree(ejes)
+            if anterior(e):
+                previa=LineString([proyectar(p['lon'],p['lat']) for p in e.get('_geometria_anterior',g)]).intersection(limite)
+                for tramo in partes(previa,'LineString'):
+                    ejes_edificios.append(tramo)
+                    if nom_via and nom_via not in ('Проезд','Дорога'):
+                        ejes_nom.append(tramo);nombres_ejes.append(nom_via)
+    calzadas=unary_union(superficies);reserva_calzadas=calzadas.buffer(.12);indice_vias=STRtree(ejes_edificios)
     vias_idiomas=[]
     if base is not None:
         for e in elementos:
             t=e.get('tags',{});g=e.get('geometry',[])
-            if e['type']!='way' or t.get('highway') not in anchuras or len(g)<2:continue
+            if e['type']!='way' or t.get('highway') not in anchuras or len(g)<2 or not anterior(e):continue
+            g=e.get('_geometria_anterior',g)
             nom=(t.get('name:ru') or t.get('name') or '').strip()
             if not nom or nom in ('Проезд','Дорога'):continue
             linea=LineString([proyectar(p['lon'],p['lat']) for p in g]).intersection(limite)
@@ -374,7 +459,7 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 for k,(x,z) in enumerate(ring):
                     X,Z=ring[(k+1)%len(ring)];l=math.hypot(X-x,Z-z)
                     if l<2.1:continue
-                    medio=Point((x+X)/2,(z+Z)/2);via_cerca=ejes[indice_vias.nearest(medio)]
+                    medio=Point((x+X)/2,(z+Z)/2);via_cerca=ejes_edificios[indice_vias.nearest(medio)]
                     q=via_cerca.interpolate(via_cerca.project(medio))
                     if medio.distance(q)<65 and (q.x-medio.x)*(Z-z)-(q.y-medio.y)*(X-x)>l:
                         frentes.append(k)
@@ -436,7 +521,8 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             mitad,unica,carriles=ficha_via(t)
             origen=LineString(list(reversed(puntos)) if t.get('oneway')=='-1' else puntos)
             if t.get('oneway')=='-1':linea=origen.intersection(limite)
-            tipo=3 if via in ('motorway','trunk','primary') else 2 if via in ('secondary','tertiary') else 1
+            clase_via=via[:-5] if via.endswith('_link') else via
+            tipo=3 if clase_via in ('motorway','trunk','primary') else 2 if clase_via in ('secondary','tertiary') else 1
             nombre_via=nombre or ('Проезд' if via=='service' else 'Дорога')
             for tramo in partes(linea,'LineString'):
                 if tramo.length<.1:continue
@@ -447,13 +533,10 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 entrada=[tipo,nombre_via,[[round(x,2),round(z,2)] for x,z in tramo.coords]]
                 if unica:entrada.append(1)
                 vias_atlas.append(entrada)
-                for i,j,caja in casillas(tramo,mitad+3):
-                    for pieza in partes(tramo.intersection(caja.buffer(mitad+3,join_style=2)),'LineString'):
-                        if pieza.length<.15:continue
-                        if unica and not orientado(pieza,tramo):
-                            pieza=LineString(list(pieza.coords)[::-1])
-                        camino=[[round(x,2),round(z,2)] for x,z in pieza.coords]
-                        celdas[f'{i}_{j}'][0].append([round(mitad*100),tipo,nombre_via,camino,int(unica),None,0,carriles])
+                margen=mitad+3
+                cajas=[(f'{i}_{j}',i*256-128-margen,j*256-243-margen,i*256+128+margen,j*256+13+margen) for i,j,_ in casillas(tramo,margen)]
+                for clave,camino in cortar_via(list(tramo.coords),cajas):
+                    celdas[clave][0].append([round(mitad*100),tipo,nombre_via,camino,int(unica),None,0,carriles])
         elif via in ('footway','pedestrian','path','cycleway'):
             zona(LineString(puntos).buffer(1.2,cap_style=2),5)
         if len(puntos)>=4 and puntos[0]==puntos[-1] and 'building' not in t:

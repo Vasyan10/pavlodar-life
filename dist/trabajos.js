@@ -11,8 +11,9 @@
 // ya está cargado. Los viajes se encadenan y la racha sube la paga.
 import {cierre} from './calzadaCerrada.js'
 import {puntoMini} from './personajes.js'
+import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
-import {calleCercana,bloqueo} from './espacio.js'
+import {calleCercana,bloqueo,SIN_CALLE} from './espacio.js'
 import {interiorMapa} from './cobertura.js'
 import {tr} from './idioma.js'
 import {distancia} from './cartografia.js'
@@ -53,7 +54,7 @@ const azar=l=>l[Math.floor(Math.random()*l.length)]
 
 export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>false,buscado=()=>0}){
  let registro={}
- try{registro=JSON.parse(localStorage.getItem(CLAVE))||{}}catch{}
+ try{registro=JSON.parse(leerPartida('trabajos'))||{}}catch{}
  const totales={viajes:registro.viajes|0,ganado:registro.ganado||0,racha:registro.racha|0}
  // t: tipo; fase: 'recoger' | 'llevar' | 'pausa'
  let t=null,fase='',origen=null,destino=null,racha=0,turno={viajes:0,ganado:0},reloj=0,limite=0,golpes=0,fuera=0,pausa=0,ajuste=0,carro=null,recorrido=0,encomienda=false
@@ -101,7 +102,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  marca.add(columna,aro);marca.visible=false;scene.add(marca)
 
  const tipoDe=c=>c.ride?'domicilio':c.taxi?'taxi':c.real==='ambulancia'?'ambulancia':'app'
- const guardar=()=>{try{localStorage.setItem(CLAVE,JSON.stringify(totales))}catch{}}
+ const guardar=()=>{guardarPartida('trabajos',JSON.stringify(totales))}
 
  // Punto de calzada libre entre rmin y rmax metros de (cx, cz).
  function puntoVia(cx,cz,rmin,rmax,intentos=60){
@@ -112,7 +113,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    const [d,nombre,a]=calleCercana(x,z)
    // d es la distancia al borde de la vía: negativa dentro de la calzada
    if(!(d<-1.6)||!Number.isFinite(a)||bloqueo(x,z,1.2,null,false))continue
-   return {x,z,a,nombre:typeof nombre==='string'&&nombre!=='Bogotá'?nombre:''}
+   return {x,z,a,nombre:typeof nombre==='string'&&nombre!==SIN_CALLE?nombre:''}
   }
   return null
  }

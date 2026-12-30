@@ -52,3 +52,5 @@ Calles, huellas, zonas y límite del asentamiento Pavlodar: extracto local del G
 El acceso opcional a 2GIS se comprueba con source/pavlodar/dgis.py. La clave sólo reside en .env.2gis.local, fuera de dist, y no forma parte de la distribución del sitio. La geometría publicada procede del extracto OSM, no de los mosaicos propietarios de 2GIS.
 
 Los accesos de misiones, comercios y viviendas se calculan junto a lugares de Pavlodar, fuera de edificios y calzadas. Sus personajes y encargos son ficción. Los semáforos son una simulación inferida de los cruces de la red vial, no un inventario oficial de instalaciones. Distribución de carriles de Kutúzov: tres por sentido según la indicación del usuario. Los escaparates, balcones, acabados y materiales se reutilizan del motor original sobre las huellas de Pavlodar.
+
+Логотип Pavlodar Life (`dist/logo-pavlodar*.svg`) создан `source/pavlodar/logo.py` из контуров шрифта Anton, © The Anton Project Authors, SIL Open Font License 1.1. Оригинальный логотип Bogotown (`dist/logo*.svg`) и авторство Хулиана Нуньеса сохранены.

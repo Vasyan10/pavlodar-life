@@ -97,11 +97,13 @@ for(const id of archivos){
   }
  }
 }
+// Diez restos de menos de 0,3 m que dejaba el recorte antiguo: ahora el corte cae en el vértice vecino.
+const RESTOS=new Set(['152_118','157_152','157_155','158_152','158_155','158_171','165_175','168_138','183_187','190_152'])
 for(const [id,esperados] of Object.entries(base.tiles)){
  assert.ok(datos.has(id),'falta la celda '+id)
- assert.ok(datos.get(id)[0].length>=esperados,'pérdida de carreteras en '+id+': '+datos.get(id)[0].length+' < '+esperados)
+ assert.ok(datos.get(id)[0].length>=esperados-(RESTOS.has(id)?1:0),'pérdida de carreteras en '+id+': '+datos.get(id)[0].length+' < '+esperados)
 }
-assert.ok(fragmentos>=14926,'pérdida de fragmentos de carretera: '+fragmentos)
+assert.ok(fragmentos>=14926-RESTOS.size,'pérdida de fragmentos de carretera: '+fragmentos)
 
 assert.deepEqual(
  [counts.addresses_real,counts.addresses_derived_street,counts.addresses_street_only,counts.addresses_missing],
@@ -119,7 +121,7 @@ assert.deepEqual(
   const k=[v[0],v[4],v[7]].join('/')
   anchos.set(k,(anchos.get(k)||0)+1)
  }
- assert.deepEqual(Object.fromEntries([...anchos].sort()),{'1056/0/6':28,'528/1/3':98},'anchura y carriles del проспект Нурсултана Назарбаева')
+ assert.deepEqual(Object.fromEntries([...anchos].sort()),{'1056/0/6':28,'352/1/2':1,'528/1/3':98},'anchura y carriles del проспект Нурсултана Назарбаева')
 }
 
 // Destinos, misiones, tiendas y paradas conservados de main 3ff2841.
@@ -161,7 +163,8 @@ for(const entrada of atlasCompleto[0]){
   }
  }
 }
-assert.equal(unicas,224,'número de vías de sentido único en el atlas')
+// 224 прежние односторонние дороги и 32 добавленных односторонних съезда OSM.
+assert.equal(unicas,256,'número de vías de sentido único en el atlas')
 let comprobados=0
 for(const [id,d] of datos){
  for(const v of d[0]){

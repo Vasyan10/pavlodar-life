@@ -7,6 +7,7 @@ import {adaptarTiendas} from './pavlodarJugable.js'
 // (casas.js) y accion.js, que dibuja al jugador con la pinta puesta.
 import {arsenal,pesos} from './arsenal.js'
 import {PERSONA} from './protagonista.js'
+import {leerPartida,guardarPartida} from './almacenCuenta.js'
 
 // tienda: en cuál almacén se consigue (ver TIENDAS). grupo: título dentro del catálogo.
 export const PINTAS=[
@@ -44,13 +45,13 @@ export const pinta=id=>PINTAS.find(q=>q.id===id)
 
 function crear(){
  let d={}
- try{d=JSON.parse(localStorage.getItem(CLAVE))||{}}catch{}
+ try{d=JSON.parse(leerPartida('ropero'))||{}}catch{}
  const propias=new Set((Array.isArray(d.pintas)?d.pintas:[]).filter(pinta))
  propias.add(PERSONA)
  let puesta=propias.has(d.puesta)?d.puesta:PERSONA
  const oyentes=new Set()
  function guardar(){
-  try{localStorage.setItem(CLAVE,JSON.stringify({pintas:[...propias],puesta}))}catch{}
+  guardarPartida('ropero',JSON.stringify({pintas:[...propias],puesta}))
   for(const f of oyentes)f(puesta)
  }
  return {

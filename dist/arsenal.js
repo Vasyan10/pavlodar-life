@@ -7,6 +7,7 @@
 // cadencia: segundos por disparo. auto: dispara mientras se mantiene el clic.
 // retroceso: sacudida de la cámara en radianes.
 import {tr,region} from './idioma.js'
+import {leerPartida,guardarPartida} from './almacenCuenta.js'
 export const CALIBRES={
  '.38':{nombre:'.38 Special',paquete:12,precio:1500},
  '9mm':{nombre:'9 mm',paquete:30,precio:2000},
@@ -36,16 +37,16 @@ const faltan=n=>tr('Te faltan {plata}',{plata:pesos(n)})
 
 function crear(){
  let d={}
- try{d=JSON.parse(localStorage.getItem(CLAVE))||{}}catch{}
+ try{d=JSON.parse(leerPartida('arsenal'))||{}}catch{}
  if(d.plata==null){
   // La plata de antes de la armería vivía con las misiones
-  try{d.plata=JSON.parse(localStorage.getItem('bogotown.misiones'))?.plata||0}catch{d.plata=0}
+  try{d.plata=JSON.parse(leerPartida('misiones'))?.plata||0}catch{d.plata=0}
  }
  const estado={plata:d.plata||0,armas:new Set(d.armas||['punos']),balas:d.balas||{},chaleco:Math.max(0,Math.min(100,+d.chaleco||0))}
  estado.armas.add('punos')
  const oyentes=new Set()
  function guardar(){
-  try{localStorage.setItem(CLAVE,JSON.stringify({plata:estado.plata,armas:[...estado.armas],balas:estado.balas,chaleco:Math.round(estado.chaleco)}))}catch{}
+  guardarPartida('arsenal',JSON.stringify({plata:estado.plata,armas:[...estado.armas],balas:estado.balas,chaleco:Math.round(estado.chaleco)}))
   for(const f of oyentes)f()
  }
  return {

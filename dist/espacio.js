@@ -1,5 +1,6 @@
 import {esPavlodar,interiorPavlodar} from './pavlodarMundo.js'
 import {chastiBezArok} from './arcos.js'
+import {tr} from './idioma.js'
 import {cierre,tocaSolido} from './calzadaCerrada.js'
 import {obstaculosAutoNorte} from './autoNorte.js'
 import {obstaculosAutoSur} from './autoSur.js'
@@ -18,6 +19,8 @@ import {hueco94,offset94,permite94} from './hundido.js'
 import {obstaculosMetro} from './metro.js'
 import {excavado,offsetPaso,permitePaso} from './desniveles.js'
 export {ubicarAuto}
+// Lo que se lee cuando no hay una calle cerca o su sector no ha cargado.
+export const SIN_CALLE=esPavlodar?tr('Pavlodar'):'Bogotá'
 
 const {abs,cos,sin,atan2,sqrt,min,max,floor}=Math
 const bicis=carriles()
@@ -216,7 +219,7 @@ function buscarCalle(x,z,auto,nivel=0){
  // a ras durante unos metros. El resto del tablero es sólo para el nivel alto.
  const bajoT1=auto&&x< -9300&&nivel<=.02&&
   (x+9346.4)**2+(z-2523.7)**2>18**2&&(x+9643.6)**2+(z-2625.6)**2>18**2
- let d=Infinity,nombre='Bogotá',a=0
+ let d=Infinity,nombre=SIN_CALLE,a=0
  const centro=nucleo(x,z)
  if(centro){
   const calle=nearRoad(x,z)
@@ -521,6 +524,78 @@ function distanciaPoligono(o,x,z,limite){
   if((sz>z)!==(sz+dz>z)&&x<sx+dx*(z-sz)/dz)dentro=!dentro
  }
  return dentro?0:d2<limite*limite?sqrt(d2):Infinity
+}
+// Edificio al que mira el jugador en Pavlodar. Un rayo corto (y dos pares de rayos
+// vecinos, ±3° y ±6°, para no fallar por el borde) sale del jugador en la dirección
+// de la vista y se queda con el primer contorno de edificio que cruza dentro del radio.
+// Devuelve {edificio}: edificio es la ficha del edificio mirado, o null si ese edificio
+// no tiene dirección (entonces no se muestra el número de otro edificio).
+// Devuelve null si delante no hay ningún edificio: quien llama vuelve al más cercano.
+const CONO=[0,-.052,.052,-.105,.105],MARGEN_GIRO=.14
+let mirado=null
+function dentroContorno(o,x,z){
+ const p=o.lados
+ let dentro=false
+ for(let k=o.desde+4,j=o.hasta-2;k<o.hasta;j=k,k+=2){
+  const sz=p[k+1],pz=p[j+1]
+  if((sz>z)!==(pz>z)&&x<p[k]+(p[j]-p[k])*(z-sz)/(pz-sz))dentro=!dentro
+ }
+ return dentro
+}
+// Distancia por el rayo hasta el contorno; 0 si el punto está dentro, Infinity si no lo cruza.
+function alcanceRayo(o,x,z,dx,dz,radio){
+ if(!o.lados||o.agua||lejosDeCaja(o,x,z,radio))return Infinity
+ if(dentroContorno(o,x,z))return 0
+ const p=o.lados
+ let mejor=Infinity
+ for(let k=o.desde+4,j=o.hasta-2;k<o.hasta;j=k,k+=2){
+  const sx=p[k],sz=p[k+1],ex=p[j]-sx,ez=p[j+1]-sz
+  const den=dx*ez-dz*ex
+  if(abs(den)<1e-12)continue
+  const wx=sx-x,wz=sz-z
+  const t=(wx*ez-wz*ex)/den,u=(wx*dz-wz*dx)/den
+  if(t>=0&&t<=radio&&u>=0&&u<=1&&t<mejor)mejor=t
+ }
+ return mejor
+}
+function primerEdificio(x,z,dx,dz,radio){
+ let mejor=null,tMejor=radio,vistos
+ for(let i=floor((x-radio)/16);i<=floor((x+radio)/16);i++)
+ for(let j=floor((z-radio)/16);j<=floor((z+radio)/16);j++){
+  const bucket=solidos.get(i*8192+j)
+  if(!bucket)continue
+  for(const o of bucket){
+   if(!o.lados||o.agua)continue
+   if(!vistos)vistos=new Set()
+   if(vistos.has(o))continue
+   vistos.add(o)
+   const t=alcanceRayo(o,x,z,dx,dz,radio)
+   if(t<tMejor||(t===tMejor&&!mejor)){tMejor=t;mejor=o}
+  }
+ }
+ return mejor
+}
+const conDireccion=o=>{const f=o?.ficha;return !!f&&!!(f[0]||f[1]||f[2])}
+export function edificioEnfrente(x,z,radio=22,rumbo=0){
+ let elegido=null
+ for(const giro of CONO){
+  const a=rumbo+giro
+  elegido=primerEdificio(x,z,sin(a),-cos(a),radio)
+  if(elegido)break
+ }
+ // Histéresis: al girar despacio el rótulo no salta entre dos casas vecinas en el borde.
+ // El edificio anterior se conserva mientras siga delante dentro de un margen pequeño.
+ if(mirado&&elegido!==mirado){
+  for(const giro of [0,-MARGEN_GIRO,MARGEN_GIRO]){
+   const a=rumbo+giro
+   if(primerEdificio(x,z,sin(a),-cos(a),radio)===mirado){elegido=mirado;break}
+  }
+ }
+ mirado=elegido
+ if(!elegido)return null
+ if(!conDireccion(elegido))return {edificio:null}
+ const [calle='',numero='',nombre='',flags=0,calleKk='']=elegido.ficha
+ return {edificio:{calle,numero,nombre,derivado:!!(flags&1),distancia:distanciaPoligono(elegido,x,z,radio+3),calleKk}}
 }
 // Busca la fachada con dirección más cercana usando la misma rejilla de 16 m.
 export function edificioCercano(x,z,radio=22){

@@ -15,6 +15,8 @@ import {entornoNorteVia} from './fachadasNorte.js'
 import {semaforo} from './semaforos.js'
 import {haySemaforo,sobraSemaforo} from './semaforosDatos.js'
 import {control63} from './glorieta63.js'
+import {esPavlodar} from './pavlodarMundo.js'
+import {pintarAtlasKz,tableroKz,dorsosKz,nombreViaKz} from './senalesKz.js'
 
 // One shared atlas. Reuse the existing branch images at different scales so
 // even the two intersecting distant planes retain individual leaf silhouettes.
@@ -599,11 +601,20 @@ function viaSitp(via){
 // letras con su avance, para componer cualquier nombre de vía.
 const altoVia=832 // Tableros, fondo verde y cinco filas de letras.
 const fichaVia=(i,j)=>uv(256*i,256*j,256,256,altoVia)
-const tableroVia={pare:fichaVia(0,0),parquear:fichaVia(1,0),v30:fichaVia(2,0),v50:fichaVia(3,0)}
-const dorsoOcho=fichaVia(0,1),dorsoCirculo=fichaVia(1,1),fondoVerde=uv(520,264,496,104,altoVia)
+// В Павлодаре те же места занимают знаки Казахстана из senalesKz.js; Богота не меняется.
+const tableroVia=esPavlodar?tableroKz:{pare:fichaVia(0,0),parquear:fichaVia(1,0),v30:fichaVia(2,0),v50:fichaVia(3,0)}
+const dorsoOcho=esPavlodar?dorsosKz.ocho:fichaVia(0,1),dorsoCirculo=esPavlodar?dorsosKz.circulo:fichaVia(1,1),fondoVerde=uv(520,264,496,104,altoVia)
 const letrasVia=new Map()
 function materialesVia(){
  if(mats.senalVia)return
+ if(esPavlodar){
+  const lienzo=document.createElement('canvas')
+  pintarAtlasKz(lienzo)
+  const mapa=new T.CanvasTexture(lienzo)
+  mapa.colorSpace=T.SRGBColorSpace;mapa.anisotropy=4
+  addMat('senalVia',null,{map:mapa,emissiveMap:mapa,emissive:0x3a3a3a,alphaTest:.5,side:T.FrontSide})
+  return
+ }
  const lienzo=document.createElement('canvas')
  lienzo.width=1024;lienzo.height=altoVia
  const g=lienzo.getContext('2d'),rojo='#c4161c',tinta='#141414',zinc='#a3a9aa'
@@ -655,6 +666,7 @@ function senalVial(b,x,y,z,fx,fz,ficha,dorso,nivel){
 }
 // SI-26: fondo verde por las dos caras y el nombre compuesto con letras.
 function nombreVia(b,C,fx,fz,texto){
+ if(esPavlodar){nombreViaKz(b,C,fx,fz,texto,placaVia);return}
  const nombre=texto.replace(/^Avenida /,'Av. ')
  let ancho=0
  for(const c of nombre)ancho+=letrasVia.get(c)?.[1]??.3
