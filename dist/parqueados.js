@@ -198,7 +198,7 @@ export function parqueados(crear,mobile) {
   let revision = 0, datos = [], red = preparar([]), espera = 0, anteriorX = Infinity, anteriorZ = Infinity
 
   // Nadie lo ha tocado: puede volver a ser un carro quieto.
-  const intacto=q=>!q.garaje&&!q.desplazado&&!q.guiado&&!q.tomado&&(q.salud??100)===100
+  const intacto=q=>!q.garaje&&!q.deTrabajo&&!q.desplazado&&!q.guiado&&!q.tomado&&(q.salud??100)===100
   function quitar(q) {
     const c=enCupo.get(q)
     if(c){
@@ -207,7 +207,7 @@ export function parqueados(crear,mobile) {
     }
     ocupados.delete(posiciones.get(q))
     posiciones.delete(q)
-    q.garaje=null
+    q.garaje=null;q.deTrabajo=null
     q.obj.visible=false
     q.x=q.z=1e5
     q.salud=100
@@ -226,7 +226,7 @@ export function parqueados(crear,mobile) {
       revestirAuto(q,s.modelo,s.color,s.placa,s.taxi,s.publico)
     }
     // El que hizo de bus o de ambulancia vuelve a ser carro antes de parquear en la calle.
-    else if(q.bus||q.real==='ambulancia'&&q.propio)revestirAuto(q,...q.propio)
+    else if((q.bus||q.real==='ambulancia'||q.taxi&&!q.propio?.[3])&&q.propio)revestirAuto(q,...q.propio)
     const d=s.centrado?q.centroZ||0:0
     ubicarAuto(q,s.x+d*sin(s.a),s.z-d*cos(s.a),s.a)
     q.obj.visible=true
@@ -321,7 +321,7 @@ export function parqueados(crear,mobile) {
     const libres = []
     for (const q of pool) {
       // El viaje o tránsito devuelve el carro cuando acaba. No reasignarlo en marcha.
-      if (p.seat===q||q.guiado) continue
+      if (p.seat===q||q.guiado||q.deTrabajo) continue
       if (posiciones.has(q)) {
         const distancia2=(q.x-p.x)**2+(q.z-p.z)**2,c=enCupo.get(q),relevado=c?.modelo&&!c.lejano&&c.ocupado&&intacto(q)
         // Al abrir la ciclovía se van los que estaban parqueados en esa calzada.
@@ -392,8 +392,14 @@ export function parqueados(crear,mobile) {
   const disponible=q=>q.real&&!q.taxi&&!q.bus&&q.real!=='ambulancia'&&!posiciones.has(q)
   function prestar(c) {
     const libres=pool.filter(disponible)
+    if(!libres.length){
+      const lejano=pool.filter(q=>q.real&&!q.bus&&q.real!=='ambulancia'&&intacto(q)&&!enCupo.get(q)?.modelo)
+        .sort((a,b)=>((b.x-anteriorX)**2+(b.z-anteriorZ)**2)-((a.x-anteriorX)**2+(a.z-anteriorZ)**2))[0]
+      if(lejano){quitar(lejano);libres.push(lejano)}
+    }
     const q=c.modelo?relevar(libres,c):libres.find(q=>q.detalles)||libres[0]
     if(!q)return null
+    if(c.modelo&&!q.propio)q.propio=[q.real,q.pintura.color.getHex(),q.num,!!q.taxi]
     if(c.modelo&&!revestirAuto(q,c.modelo,c.color,c.placa,c.taxi,c.publico))return null
     posiciones.set(q,'viaje');q.salud=100
     return q
