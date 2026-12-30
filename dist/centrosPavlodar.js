@@ -31,7 +31,7 @@ const BAJO=-.4
 // ---------- вывески: один атлас 1024×512 на все здания модуля ----------
 const ATLAS={
  tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72],
- batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70]
+ batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70]
 }
 function letreros(){
  if(mats.centrosLetreros||typeof document==='undefined')return
@@ -71,6 +71,15 @@ function letreros(){
  }
  texto('гипермаркет',ATLAS.super,'700','#f28a1e','#a8500a',2)
  texto('Greenwich',ATLAS.green,'800','#f28a1e','#a8500a',3)
+ // Ice Arena: серый блок на юге западного фасада Батыра (ba03). Овал и надпись нарисованы здесь.
+ {
+  const [x,y,w,h]=ATLAS.ice
+  g.save()
+  g.strokeStyle='#f4f5f6';g.lineWidth=5
+  g.beginPath();g.ellipse(x+w/2,y+h/2,w/2-6,h/2-5,0,0,Math.PI*2);g.stroke()
+  g.restore()
+  texto('ICE ARENA',ATLAS.ice,'900','#f4f5f6','#8a8f95',2)
+ }
  const t=new T.CanvasTexture(c)
  t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  // Как у остальных вывесок (locales.js): освещается солнцем, ночью слегка светится.
@@ -336,7 +345,7 @@ function azul(b,id,ring,nivel){
 // Предположения: высоты (коробка Greenwich — 4 этажа, 15.03 м, коробка
 // Батыра — 2 этажа, 7.73 м; крыши подняты до 15.4 и 14.6 м), северный,
 // восточный и южные фасады, вход Greenwich с севера.
-const ALTO_BATYR=14.6,ALTO_GREEN=15.4
+const ALTO_BATYR=17.2,ALTO_GREEN=15.4
 const ROJO=0xb3121f,ROJO_OSC=0x7c0d16,GRIS=0x9a9ea3,GRIS_OSC=0x6d7176,PANTALLA=0x2a2d31
 const VERDE=0x2f9a3c,VERDE_OSC=0x237a2e,BLANCO=0xe9ece8,VIDRIO=0x6f8ea3,MARCO=0xd5d9dc
 
@@ -361,39 +370,68 @@ function batyr(b,id,ring,nivel){
  letreros()
  techo(b,fuera,H,0x8d9094)
  muros(b,F,H,ROJO,0x4a4d52)
- // Западные фасады к пруду: рёбра 25 и 0 (север → юг).
- const oeste=F.filter(f=>f.nx<-.9&&f.L>40&&f.p(0,0)[0]<43260)
- for(const f of oeste){
-  const q=pincel(b,f),L=f.L,norte=f.p(0,0)[2]<41050
-  if(norte){
-   // Серая вставка у стыка с Greenwich.
-   q.lamina(0,Math.min(7,L),BAJO,H,.08,GRIS)
-   if(!lejos)for(let y=2;y<H;y+=2.2)q.lamina(0,Math.min(7,L),y,y+.06,.15,GRIS_OSC)
-  }else{
-   // Тёмный экран и надпись.
-   const e0=L*.12,e1=L*.42
-   q.pieza(e0,e1,H*.42,H*.86,.02,.25,PANTALLA)
-   const s0=L*.55,s1=Math.min(L-3,s0+24)
-   q.letrero(s0,s1,H*.5,H*.5+7,.18,ATLAS.batyr)
-  }
-  if(detalle)for(let y=3.2;y<H-.4;y+=3.2)q.lamina(0,L,y,y+.05,.08,ROJO_OSC)
- }
- // Вход: южная ниша, точка доступа. Стеклянная башня — по ba03, сторона не подтверждена.
+ zapadBatyr(b,F,H,nivel)
+ // Точка входа из HITOS в южной нише: дверь на ближайшей стене.
  const entrada=frenteDe(F,ACCESO[id])
- if(entrada){
-  const f=entrada.f,q=pincel(b,f),s=entrada.s
-  q.L=f.L
-  puerta(q,s,2.4)
-  if(!lejos){
-   const a=Math.max(.5,s-7),e=Math.min(f.L-.5,s+7)
-   q.pieza(a,e,BAJO,H+.6,0,.9,MARCO)
-   q.lamina(a+.4,e-.4,1.2,H+.2,.98,VIDRIO,'glass')
+ if(entrada){const q=pincel(b,entrada.f);q.L=entrada.f.L;puerta(q,entrada.s,2.4)}
+}
+
+// Западный фасад Батыра к пруду, от севера к югу (ba03, ba11):
+// серая вставка у Greenwich, красный блок с экраном и «Batyr mall»,
+// стеклянная башня входа, стеклянная галерея с красной полосой, серый Ice Arena.
+// Границы участков в метрах от северного угла (ребро 63 м + ребро 83 м).
+const BATYR_Z=[0,9,62,84,110,146.1]
+function zapadBatyr(b,F,H,nivel,tolkoDaleko=false){
+ const detalle=nivel===2&&!tolkoDaleko
+ const oeste=F.filter(f=>f.nx<-.9&&f.L>40&&f.p(0,0)[0]<43260).sort((a,c)=>a.p(0,0)[2]-c.p(0,0)[2])
+ let g0=0
+ const [Z0,Z1,Z2,Z3,Z4,Z5]=BATYR_Z
+ for(const f of oeste){
+  const q=pincel(b,f),L=f.L
+  // Отрезок участка [a,c] на этом ребре; cb — отступ слоёв.
+  const kusok=(a,c,fn)=>{const s0=Math.max(a,g0)-g0,s1=Math.min(c,g0+L)-g0;if(s1-s0>.3)fn(s0,s1)}
+  // Серая вставка.
+  kusok(Z0,Z1,(s0,s1)=>{
+   q.lamina(s0,s1,BAJO,H,.08,GRIS)
+   if(detalle)for(let y=2.4;y<H;y+=2.4)q.lamina(s0,s1,y,y+.07,.15,GRIS_OSC)
+  })
+  // Красный блок: тёмный экран слева (север), надпись справа.
+  kusok(Z1,Z2,(s0,s1)=>{})
+  kusok(Z1+4,Z1+24,(s0,s1)=>q.pieza(s0,s1,5.2,H-2.2,.02,.26,PANTALLA))
+  kusok(Z1+31,Z1+50,(s0,s1)=>q.letrero(s0,s1,6.4,6.4+19*(140/520),.34,ATLAS.batyr))
+  if(detalle)kusok(Z1,Z2,(s0,s1)=>{for(let y=3.4;y<H-.4;y+=3.4)q.lamina(s0,s1,y,y+.06,.08,ROJO_OSC)})
+  // Стеклянная башня входа, чуть выше и выступает вперёд.
+  kusok(Z2,Z3,(s0,s1)=>{
+   q.pieza(s0,s1,BAJO,H+.5,0,.8,MARCO)
+   q.lamina(s0+.5,s1-.5,.3,H+.1,.88,VIDRIO,'glass')
    if(detalle){
-    for(let y=4;y<H;y+=3.4)q.lamina(a+.4,e-.4,y,y+.12,1.05,MARCO)
-    for(let x=a+3;x<e-1;x+=3)q.lamina(x,x+.12,1.2,H+.2,1.05,MARCO)
+    for(let y=3.6;y<H;y+=3.6)q.lamina(s0+.5,s1-.5,y,y+.14,.96,MARCO)
+    for(let x=s0+3.2;x<s1-.6;x+=3.2)q.lamina(x,x+.14,.3,H+.1,.96,MARCO)
    }
-   q.lamina(a,e,H-2.2,H-.6,1.13,ROJO)
-  }
+   // Вход в башне.
+   const m=(s0+s1)/2
+   if(s1-s0>6){q.pieza(m-2.4,m+2.4,BAJO,3.4,.88,1.12,0x2b2f33);q.lamina(m-2.1,m+2.1,.05,3.1,1.2,0x8fb0c4,'glass')}
+  })
+  // Стеклянная галерея с красной полосой и светлыми зонтиками над ней.
+  kusok(Z3,Z4,(s0,s1)=>{
+   q.lamina(s0,s1,.2,H-4.2,.08,VIDRIO,'glass')
+   if(detalle){
+    for(let y=3.6;y<H-4.2;y+=3.6)q.lamina(s0,s1,y,y+.12,.15,MARCO)
+    for(let x=s0+2.6;x<s1-.4;x+=2.6)q.lamina(x,x+.12,.2,H-4.2,.15,MARCO)
+   }
+   q.pieza(s0,s1,H-4.2,H-1.6,.02,.4,0x8e1420)
+   if(!tolkoDaleko&&nivel>0){
+    const n=Math.max(1,Math.round((s1-s0)/5.2)),w=(s1-s0)/n
+    for(let k=0;k<n;k++){const m=s0+(k+.5)*w;q.pieza(m-1.5,m+1.5,H-1.6,H-.7,.1,.9,0xe8dcc0)}
+   }
+  })
+  // Серый Ice Arena.
+  kusok(Z4,Z5,(s0,s1)=>{
+   q.lamina(s0,s1,BAJO,H,.08,0x8d9196)
+   if(detalle)for(let y=2.6;y<H;y+=2.6)q.lamina(s0,s1,y,y+.06,.15,0x74787d)
+  })
+  kusok(Z4+7,Z4+29,(s0,s1)=>q.letrero(s0,s1,H-8.2,H-8.2+22*(70/174),.24,ATLAS.ice))
+  g0+=L
  }
 }
 
@@ -466,13 +504,8 @@ function lejosMall(b,id,ring){
  letreros()
  techo(b,cont,H,0x8d9094)
  for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,batyr?ROJO:VERDE)
- if(batyr){
-  for(const f of F.filter(f=>f.nx<-.9&&f.L>40&&f.p(0,0)[0]<43260)){
-   const q=pincel(b,f),L=f.L
-   if(f.p(0,0)[2]<41050)q.lamina(0,Math.min(7,L),BAJO,H,.08,GRIS)
-   else q.letrero(L*.55,Math.min(L-3,L*.55+24),H*.5,H*.5+7,.1,ATLAS.batyr)
-  }
- }else{
+ if(batyr)zapadBatyr(b,F,H,0,true)
+ else{
   const oeste=hacia(F,-1,0)
   if(oeste){
    const q=pincel(b,oeste),L=oeste.L
