@@ -1,4 +1,5 @@
 import {esPavlodar,interiorPavlodar} from './pavlodarMundo.js'
+import {местоДляГотовойМашины,приЗагрузкеМест,защищённаяМашина} from './parkovkaMesta.js'
 import {chastiBezArok,vProezdeArki} from './arcos.js'
 import {tr} from './idioma.js'
 import {cierre,tocaSolido} from './calzadaCerrada.js'
@@ -489,7 +490,34 @@ export function ejeCercano(x,z){
 }
 // Cruces entre el eje vial y una circunferencia alrededor del jugador. Así un
 // giro, una división de celda o un cruce de calles no deja el carro en el andén.
+let отменитьОжидание=null
 export function estacionar(p){
+ if(esPavlodar){
+  отменитьОжидание?.();отменитьОжидание=null
+  if(!cars.length||p.seat||nucleo(p.x,p.z))return null
+  const c=cars.at(-1)
+  if(защищённаяМашина(c))return null
+  const поставить=()=>{
+   if(p.seat||защищённаяМашина(c))return null
+   const q=местоДляГотовойМашины(c,p,q=>!vProezdeArki(q.x,q.z)&&!cierre.dentro?.(q.x,q.z)&&!cabeAuto(q.x,q.z,q.a,c,0))
+   if(!q)return null
+   c.desplazado=false;c.salud=100;c.apoyo=0;c.inclinacionVial=undefined;c.contacto=0
+   ubicarAuto(c,q.x,q.z,q.a);c.obj.visible=true
+   return c
+  }
+  c.obj.visible=false
+  const готовая=поставить()
+  if(готовая)return готовая
+  // Разметка может загрузиться чуть позже самой клетки города.
+  const x=p.x,z=p.z,начало=Date.now()
+  отменитьОжидание=приЗагрузкеМест(()=>{
+   if(Date.now()-начало>15000||Math.hypot(p.x-x,p.z-z)>20||p.seat||защищённаяМашина(c)){
+    отменитьОжидание?.();отменитьОжидание=null;return
+   }
+   if(c.obj.visible||поставить()){отменитьОжидание?.();отменитьОжидание=null}
+  })
+  return null
+ }
  if(!cars.length||p.seat||nucleo(p.x,p.z))return null
  const c=cars.at(-1),key=tile(p.x,p.z)
  if(c.garaje)return null

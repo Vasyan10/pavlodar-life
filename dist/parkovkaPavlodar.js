@@ -4,6 +4,7 @@
 import {T} from './render.js'
 import {altura} from './relieve.js'
 import {postroitParkovku} from './parkovkaGeometriya.js'
+import {зарегистрироватьПарковки} from './parkovkaMesta.js'
 
 const cache=new Map(),peticiones=new Map()
 let indice=null,promesaIndice=null
@@ -81,16 +82,19 @@ function sobrat(datos,d,g){
 }
 
 export function montirovatParkovku(t,d,n,g){
- if(n<1)return
  if(cache.has(t.id)){
   const datos=cache.get(t.id)
-  if(datos)sobrat(datos,d,g)
+  if(datos){
+   зарегистрироватьПарковки(t.id,datos,d)
+   if(n>=1)sobrat(datos,d,g)
+  }
   return
  }
  prepararParkovku(t.id)
  const p=peticiones.get(t.id)
  if(p)p.then(datos=>{
-  if(!datos||!g.parent)return
-  sobrat(datos,d,g)
+  if(!datos)return
+  зарегистрироватьПарковки(t.id,datos,d)
+  if(n>=1&&g.parent)sobrat(datos,d,g)
  })
 }

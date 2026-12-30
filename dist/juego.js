@@ -30,6 +30,7 @@ import {sectores} from './ciudad.js'
 import {preparar as prepararMuros} from './edificios.js'
 import {calles} from './calles.js'
 import {parqueados} from './parqueados.js'
+import {местоДляГотовойМашины as lugarCupe} from './parkovkaMesta.js'
 import {crearParqueaderos} from './parqueaderos.js'
 import {tocaVehiculo,calleCercana,edificioCercano,edificioEnfrente,estacionar,cabeAuto,patrullas,ejeCercano} from './espacio.js'
 import {aparicion,zonaAlAzar,puntoEn} from './aparicion.js'
@@ -453,6 +454,11 @@ const llegada=aparicion({calle:(x,z)=>calleCercana(x,z)[0],eje:ejeCercano,bloque
 // El cupé espera junto a quien empieza, salvo que esté guardado en un garaje.
 function traerCupe(q=llegada.cupe(p.x,p.z)){
  const c=cars[0]
+ if(esPavlodar){
+  if(c.garaje||c.deGaraje||c.personalId||c.deTrabajo||p.seat===c)return false
+  q=lugarCupe(c,p,s=>!cabeAuto(s.x,s.z,s.a,c,0))
+  if(!q)return false
+ }
  if(!q||c.garaje||p.seat===c)return false
  Object.assign(c,{desplazado:false,bahia:false,salud:100,apoyo:0,inclinacionVial:undefined,contacto:0})
  ubicarAuto(c,q.x,q.z,q.a);c.obj.visible=true

@@ -31,6 +31,7 @@ const crear=n=>carros.length?carros:Array.from({length:n},()=>{
  const q={obj:{visible:false},x:1e5,z:1e5,salud:100,real:'logan2'};carros.push(q);return q
 })
 const ctx={
+ esPavlodar:false,влезает:()=>true,служебноеМесто:()=>false,
  cierre:{revision:0,dentro:()=>false},sinParqueoAutodromo,R:{parqueados:164},
  cars:carros,traffic:[],ubicarAuto:(q,x,z,a)=>Object.assign(q,{x,z,a}),revestirAuto(){},
  registrarLote(){},cuposCerca,ocuparCupo(){},dejarCupo(){},reponer(){},reponerTodo(){},
