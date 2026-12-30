@@ -46,6 +46,8 @@ function crear(){
  const estado={plata:d.plata||0,armas:new Set(d.armas||['punos']),balas:d.balas||{},chaleco:Math.max(0,Math.min(100,+d.chaleco||0))}
  estado.armas.add('punos')
  const oyentes=new Set()
+ const oyentesMov=new Set()
+ function avisarMov(tipo,monto){if(!(monto>0))return;for(const f of oyentesMov){try{f({tipo,monto})}catch{}}}
  function guardar(){
   guardarPartida('arsenal',JSON.stringify({plata:estado.plata,armas:[...estado.armas],balas:estado.balas,chaleco:Math.round(estado.chaleco)}))
   for(const f of oyentes)f()
@@ -58,15 +60,25 @@ function crear(){
    return r
   },
   alCambiar(f){oyentes.add(f)},
-  sumar(n){estado.plata+=n;guardar()},
+  alMovimiento(f){oyentesMov.add(f);return ()=>oyentesMov.delete(f)},
+  sincronizarSaldo(n){
+   const limpio=Math.max(0,Math.floor(Number(n)||0))
+   if(limpio===estado.plata)return
+   estado.plata=limpio;guardar()
+  },
+  sumar(n){estado.plata+=n;guardar();if(n>0)avisarMov('ingreso',n);else if(n<0)avisarMov('gasto',-n)},
   // Cobra si alcanza. Devuelve false cuando falta plata.
-  pagar(n){if(estado.plata<n)return false;estado.plata-=n;guardar();return true},
+  pagar(n){if(estado.plata<n)return false;estado.plata-=n;guardar();if(n>0)avisarMov('gasto',n);return true},
   // El cobro y la entrega se guardan juntos; la memoria cambia sólo si se guardó.
   cobrarGuardando(transaccion){
+   const antes=estado.plata
    const r=transaccion({plata:estado.plata,armas:[...estado.armas],balas:estado.balas,chaleco:Math.round(estado.chaleco)})
    if(r.ok){
     estado.plata=r.saldo
     for(const f of oyentes){try{f()}catch(e){console.warn(e)}}
+    const delta=estado.plata-antes
+    if(delta>0)avisarMov('ingreso',delta)
+    else if(delta<0)avisarMov('gasto',-delta)
    }
    return r
   },
@@ -76,7 +88,7 @@ function crear(){
    if(estado.chaleco>=100)return tr('Ya lo tienes puesto')
    if(estado.plata<CHALECO)return faltan(CHALECO-estado.plata)
    estado.plata-=CHALECO;estado.chaleco=100
-   guardar();return null
+   guardar();avisarMov('gasto',CHALECO);return null
   },
   gastarChaleco(n){
    const usado=Math.min(estado.chaleco,n)
@@ -94,13 +106,13 @@ function crear(){
    estado.plata-=a.precio;estado.armas.add(id)
    // Cada arma trae un paquete de su munición
    estado.balas[a.calibre]=(estado.balas[a.calibre]||0)+CALIBRES[a.calibre].paquete
-   guardar();return null
+   guardar();avisarMov('gasto',a.precio);return null
   },
   comprarBalas(cal){
    const c=CALIBRES[cal]
    if(estado.plata<c.precio)return faltan(c.precio-estado.plata)
    estado.plata-=c.precio;estado.balas[cal]=(estado.balas[cal]||0)+c.paquete
-   guardar();return null
+   guardar();avisarMov('gasto',c.precio);return null
   },
   // Gasta una bala. Devuelve false si no quedan.
   usar(cal){

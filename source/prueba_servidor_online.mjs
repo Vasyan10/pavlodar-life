@@ -65,7 +65,7 @@ assert.match(wranglerSrc,/"new_sqlite_classes"\s*:\s*\[\s*"Plaza"\s*\]/,'Debe us
 assert.match(wranglerSrc,/"workers_dev"\s*:\s*true/,'Debe habilitar workers.dev')
 assert.equal(wranglerSrc.includes('bogo.town'),false,'wrangler.jsonc no debe contener bogo.town')
 assert.match(indexSrc,/locationHint\s*:\s*'eeur'/,'Debe usar locationHint eeur')
-assert.equal(indexSrc.includes('ctx.storage'),false,'No debe escribir en storage del Durable Object')
+assert.equal(leer('../servidor/src/plaza.js').includes('storage.put'),false,'plaza.js no debe escribir posiciones en storage del Durable Object')
 
 // 5. Pruebas de Mesa (núcleo independiente de runtime)
 function crearWs(){
