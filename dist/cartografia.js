@@ -1,4 +1,5 @@
 import {region,tr} from './idioma.js'
+import {esPavlodar} from './pavlodarMundo.js'
 // Nombres abreviados compartidos por el atlas y el plano del HUD.
 export function abreviar(via){
  return tr(via.replace(/^Avenida Carrera /,'Cra. ').replace(/^Avenida Calle /,'Cl. ')
@@ -32,7 +33,7 @@ export function nombresMini(ctx,ejes,p,s,rumbo){
  const etiquetas=[]
  ctx.save()
  ctx.font='700 24px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
- ctx.lineJoin='round';ctx.lineWidth=6;ctx.strokeStyle='#15272ff5';ctx.fillStyle='#f6f9fa'
+ ctx.lineJoin='round';ctx.lineWidth=6;ctx.strokeStyle=esPavlodar?'#ffffffef':'#15272ff5';ctx.fillStyle=esPavlodar?'#263038':'#f6f9fa'
  const c=Math.cos(rumbo),d=Math.sin(rumbo)
  for(const e of ejes){
   const {a,b,ux,uz,l,angulo,texto}=e
@@ -86,8 +87,8 @@ export function rotular(ctx,tramos,proyectar,w,h,s,ocupados){
   if(!reservar(ocupados,X,Y,rx,ry,w,h))continue
   nombres.add(via)
   ctx.save();ctx.translate(X,Y);ctx.rotate(Math.cos(a)<0?a+Math.PI:a)
-  ctx.lineWidth=3.4;ctx.strokeStyle='#14242d';ctx.strokeText(texto,0,0)
-  ctx.fillStyle=tipo>1?'#f5fcff':'#d6e6ee';ctx.fillText(texto,0,0);ctx.restore()
+  ctx.lineWidth=3.6;ctx.strokeStyle=esPavlodar?'#ffffffef':'#14242d';ctx.strokeText(texto,0,0)
+  ctx.fillStyle=esPavlodar?(tipo>1?'#1e293b':'#475569'):(tipo>1?'#f5fcff':'#d6e6ee');ctx.fillText(texto,0,0);ctx.restore()
   if(nombres.size>=w*h/7700)break
  }
  ctx.restore()

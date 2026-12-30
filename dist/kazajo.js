@@ -348,5 +348,18 @@ export default {
   "Saliste de la sala": "Бөлмеден шықтың",
   "Alguien": "Біреу",
   "alguien": "біреу",
-  "Se desconectó el mando": "Контроллер ажыратылды"
+  "Se desconectó el mando": "Контроллер ажыратылды",
+ "Ruta":"Бағыт",
+ "Quitar ruta":"Бағытты өшіру",
+ "Cerca de {via}":"{via} маңында",
+ "{distancia} por carretera · ~{min} min":"Жолмен {distancia} · ~{min} мин",
+ "Sin ruta vial · {distancia} en línea recta":"Жол бағыты жоқ · тура {distancia}",
+ "Comercio":"Сауда",
+ "Salud":"Медицина",
+ "Comida":"Дәмхана мен тағам",
+ "Parque":"Саябақ",
+ "Cultura y educación":"Мәдениет және білім",
+ "Servicios viales":"Автосервис және ЖҚС",
+ "Alojamiento":"Тұрғын үй және қонақүй",
+ "Lugar":"Орын"
 };

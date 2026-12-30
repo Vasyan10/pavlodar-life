@@ -974,4 +974,17 @@ export default {
 "Ropa para pasear y trabajar en Pavlodar.":"Одежда для работы и прогулок по Павлодару.",
 "Vivienda en Pavlodar":"Жильё в Павлодаре",
 "Vivienda con garaje junto a una calle de Pavlodar.":"Жильё с гаражом у городской улицы Павлодара.",
+ "Ruta":"Маршрут",
+ "Quitar ruta":"Убрать маршрут",
+ "Cerca de {via}":"Рядом с {via}",
+ "{distancia} por carretera · ~{min} min":"{distancia} по дорогам · ~{min} мин",
+ "Sin ruta vial · {distancia} en línea recta":"Нет проезда · {distancia} по прямой",
+ "Comercio":"Торговля",
+ "Salud":"Медицина",
+ "Comida":"Кафе и еда",
+ "Parque":"Парк",
+ "Cultura y educación":"Культура и образование",
+ "Servicios viales":"Автосервис и АЗС",
+ "Alojamiento":"Жильё и отели",
+ "Lugar":"Место"
 };

@@ -810,4 +810,17 @@ export default {
 "Ropa para pasear y trabajar en Pavlodar.":"Clothing for work and walks in Pavlodar.",
 "Vivienda en Pavlodar":"Home in Pavlodar",
 "Vivienda con garaje junto a una calle de Pavlodar.":"Home with a garage on a street in Pavlodar.",
+ "Ruta":"Route",
+ "Quitar ruta":"Clear route",
+ "Cerca de {via}":"Near {via}",
+ "{distancia} por carretera · ~{min} min":"{distancia} by road · ~{min} min",
+ "Sin ruta vial · {distancia} en línea recta":"No road route · {distancia} straight line",
+ "Comercio":"Shopping",
+ "Salud":"Healthcare",
+ "Comida":"Food & cafes",
+ "Parque":"Park",
+ "Cultura y educación":"Culture & education",
+ "Servicios viales":"Auto services",
+ "Alojamiento":"Housing & hotels",
+ "Lugar":"Place"
 }
