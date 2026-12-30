@@ -8,6 +8,7 @@
 // retroceso: sacudida de la cámara en radianes.
 import {tr,region} from './idioma.js'
 import {leerPartida,guardarPartida} from './almacenCuenta.js'
+import {otorgarSaldoInicial} from './inicio.js'
 export const CALIBRES={
  '.38':{nombre:'.38 Special',paquete:12,precio:1500},
  '9mm':{nombre:'9 mm',paquete:30,precio:2000},
@@ -51,6 +52,11 @@ function crear(){
  }
  return {
   get plata(){return estado.plata},
+  darSaldoInicial(){
+   const r=otorgarSaldoInicial()
+   if(r.ok&&r.cambiado){estado.plata=r.plata;for(const f of oyentes)f()}
+   return r
+  },
   alCambiar(f){oyentes.add(f)},
   sumar(n){estado.plata+=n;guardar()},
   // Cobra si alcanza. Devuelve false cuando falta plata.
