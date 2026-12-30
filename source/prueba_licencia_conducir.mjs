@@ -128,7 +128,11 @@ assert.equal((juego.match(/\benter\(/g)||[]).length,1)
 const uso=fragmento(juego,'function use(){','\n// Interior del bus')
 assert.ok(uso.includes('enter(piso,bajarConductor)'))
 assert.ok(juego.includes("$('#action').onclick=use"))
-assert.ok(juego.includes("if(e.code==='KeyE'||e.code==='KeyF')use()"))
+// Привязка клавиши на текущем main (E или F) и после перехода только на F.
+assert.ok([
+"if(e.code==='KeyE'||e.code==='KeyF')use()",
+" if(e.code==='KeyF'&&!e.isComposing){\n  const t=e.composedPath?.()[0]||e.target\n  const campo=t?.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(t?.tagName)||t?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=\"false\"]),[role=\"textbox\"]')\n  if(!campo)use()",
+].some(forma=>juego.includes(forma)),'Клавиша взаимодействия должна вызывать use()')
 assert.ok(juego.includes('usar:use,'))
 assert.ok(juego.includes('if(inicioActivo)configurarAccesoVehiculo(crearAccesoVehiculo({tieneLicencia:()=>escuela.tieneLicencia()}))'))
 
