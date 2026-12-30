@@ -223,6 +223,25 @@ const largo='Республиканский научно-практически�
  console.log('Средний и дальний вид ЦУМ (id/nivel): '+resumen.join(', '))
 }
 
+// Батыр молл и Greenwich вдали (edificios.js, уровни 1 и 0): цвет фасада и надпись к пруду.
+{
+ const e=entorno(true),resumen=[]
+ for(const [id,celda,color,rotulos] of [[2039298150,'169_161',0xb3121f,1],[2023431775,'169_160',0x2f9a3c,1]]){
+  const ring=tile(celda)[1].find(p=>p[0]===id)[3]
+  for(const nivel of [1,0]){
+   const caras=[],b={face(m,p,c,uv){caras.push({m,p,c,uv})}}
+   assert.equal(e.ctx.dibujarCentroLejos(b,id,ring,nivel),true)
+   assert.equal(caras.filter(f=>f.m==='solid'&&f.c===color).length,ring.length,'цвет фасада вдали '+id)
+   const letras=caras.filter(f=>f.m==='centrosLetreros')
+   assert.equal(letras.length,rotulos)
+   for(const f of letras)assert.ok(f.p[0][2]<f.p[1][2]&&f.uv[0]<f.uv[2],'текст отражён')
+   assert.ok(caras.length<60)
+   resumen.push(id+'/'+nivel+': '+caras.length)
+  }
+ }
+ assert.equal(e.ctx.dibujarCentroLejos({face(){}},2039298150,tile('169_161')[1].find(p=>p[0]===2039298150)[3],2),false)
+ console.log('Батыр/Greenwich вдали (id/nivel): '+resumen.join(', '))
+}
 // Todos los centros comerciales seleccionados producen geometría finita.
 {
  const e=entorno(true),pendientes=datos.HITOS.filter(h=>e.ctx.centroComercialPavlodar(h.id))
