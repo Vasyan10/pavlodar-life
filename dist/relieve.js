@@ -76,8 +76,43 @@ function margen(x,z){
   if(d)return cotaPagina(d,u,v,x,z)
  }
 }
+// Пробный участок рельефа центральной набережной Иртыша в Павлодаре (z = 39850..39950).
+// Источники: геометрия аллей и лестниц OSM (way 390862903, 390862924, 1175113464, 436113615,
+// 390862909, 390862905, 390862908), перепад по NASA SRTMGL1 30m (Public Domain; ~116 м на верхней
+// аллее, ~104 м у велодорожки пляжа, ~98–100 м у воды Иртыша). Уровни террас приблизительные.
+function suave(t){return t<=0?0:t>=1?1:t*t*(3-2*t)}
+export function alturaPavlodar(x,z){
+ if(z<=39850||z>=39950||x>=39716||x<=39280)return 0
+ const xTop=39711.9+0.06*(z-39896.4)
+ if(x>=xTop)return 0
+ const wz=z<39872?suave((z-39850)/22):z>39923?suave((39950-z)/27):1
+ const xMid=39692.46+0.0491*(z-39897.26)
+ const xLow=39670.03+0.0572*(z-39898.3)
+ const xPlaya=39642+0.0572*(z-39898.3)
+ let h
+ if(x>=xMid+2.6){
+  h=-4*suave((xTop-x)/(xTop-(xMid+2.6)))
+ }else if(x>=xMid-2.6){
+  h=-4
+ }else if(x>=xLow+3.5){
+  h=-4-4*suave((xMid-2.6-x)/((xMid-2.6)-(xLow+3.5)))
+ }else if(x>=xLow-4){
+  h=-8
+ }else if(x>=xPlaya){
+  h=-8-2.5*suave((xLow-4-x)/((xLow-4)-xPlaya))
+ }else if(x>=39610){
+  h=-10.5
+ }else if(x>=39548){
+  h=-10.5-1.5*suave((39610-x)/62)
+ }else if(x>=39340){
+  h=-12
+ }else{
+  h=-12*suave((x-39280)/60)
+ }
+ return h*wz
+}
 export function altura(x,z){
- if(esPavlodar)return 0
+ if(esPavlodar)return alturaPavlodar(x,z)
  const u=Math.round(x/768),v=Math.round((z+115)/768)
  const d=filas.get(u*256+v)
  return d?cotaPagina(d,u,v,x,z):margen(x,z)??lejana(x,z)

@@ -615,7 +615,7 @@ function* fasesSuelo(b,i,j,[red,predios,zonas,arboles,bordes,,,pasos=[]],nivel,o
   // Las dos caras de una arista deben seguir la misma pendiente. En
   // laderas el refinado adaptativo puede cortar sólo una de las dos.
   const corredor=j===2&&i>=-2&&i<=2&&r.some(([x,z])=>z>=425&&z<=525&&x>=-525)
-  const unir=(fina||corredor)&&nivel===2&&m==='grass',medios=unir?new Map():null,caras=[]
+  const unir=(fina||corredor)&&nivel===2&&(m==='grass'||esPavlodar&&(m==='pavers'||m==='estanque')),medios=unir?new Map():null,caras=[]
   const puntos=r.map(([x,z],i)=>[x,z,undefined,i])
   const lados=orilla
   const tenir=(p,q)=>{
