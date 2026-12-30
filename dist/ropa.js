@@ -57,7 +57,7 @@ export function ropa({hud,say,gente,liberar,vestir,alComprar}){
   if(!actual)return
   const t=actual.tienda,plata=arsenal.plata,vista=probada||ropero.puesta
   let grupo='',filas=''
-  for(const q of PINTAS.filter(q=>q.tienda===t.id)){
+  for(const q of PINTAS.filter(q=>esPavlodar?!!q.tienda:q.tienda===t.id)){
    if(q.grupo!==grupo){grupo=q.grupo;filas+=`<h4>${tr(grupo)}</h4>`}
    const tiene=ropero.tiene(q.id),puesta=ropero.puesta===q.id
    filas+=`<div class="fila${vista===q.id?' vista':''}"><div><b>${tr(q.nombre)}</b><small>${tiene?(puesta?tr('La llevas puesta'):tr('En tu ropero')):pesos(q.precio)}</small></div>
