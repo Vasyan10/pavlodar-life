@@ -25,11 +25,30 @@ function prizma(poly,h){
  }
  return {pl,h,poly:p}
 }
-const proemy=new Map()
-for(const [id,a] of Object.entries(ARCOS))proemy.set(+id,a.p.map(q=>prizma(q.poly,a.h)))
-
-export const estArka=id=>proemy.has(id)
-export function arkiZdaniya(id){return proemy.get(id)}
+// Привязка к зданию: полный osm id и точка проёма. Игровой id = 2e9 + osm % 1e8 (+1, +2… при совпадении),
+// поэтому подходят id от базового до базового+СDVIG. Арка применяется, только если её точка лежит внутри контура здания.
+const SDVIG=20
+const poOstatku=new Map()
+for(const a of ARCOS){
+ const k=a.osm%100000000
+ if(!poOstatku.has(k))poOstatku.set(k,[])
+ poOstatku.get(k).push(a)
+}
+function kandidaty(id){
+ const out=[]
+ for(let s=0;s<=SDVIG;s++){const l=poOstatku.get(id-2000000000-s);if(l)out.push(...l)}
+ return out
+}
+// Проёмы здания {id, ring}: только те, что совпали с этим зданием.
+export function arkiZdaniya(id,ring){
+ if(!ring||ring.length<3)return null
+ const ks=kandidaty(id)
+ if(!ks.length)return null
+ const out=[]
+ for(const a of ks)for(const q of a.p)if(vnutri(ring,q.centrum[0],q.centrum[1]))out.push(prizma(q.poly,a.h))
+ return out.length?out:null
+}
+export const estArka=(id,ring)=>!!arkiZdaniya(id,ring)
 
 function znach(pl,v){return (v[0]-pl.ax)*pl.nx+(v[2]-pl.az)*pl.nz}
 
@@ -114,7 +133,7 @@ export function obrezatArki(b,spisok){
 
 export function arkiDlya(predios){
  const s=[]
- for(const pr of predios){const a=proemy.get(pr[0]);if(a)s.push(a)}
+ for(const pr of predios){const a=arkiZdaniya(pr[0],pr[3]);if(a)s.push(a)}
  return s
 }
 
@@ -174,8 +193,9 @@ function ploshad2(p){return Math.abs(ploschady(p))}
 
 // Части контура здания без проёмов. null — если у здания нет арок.
 export function chastiBezArok(id,ring){
- const pr=proemy.get(id)
- if(!pr||ring.length<3)return null
+ if(!ring||ring.length<3)return null
+ const pr=arkiZdaniya(id,ring)
+ if(!pr)return null
  let kuski=triangulyaciya(ring)
  for(const q of pr){
   const sled=[]
@@ -223,10 +243,10 @@ function vnutriOtrezki(ring,a,b){
 
 export function risovatNutroArok(b,predios){
  for(const pr of predios){
-  const a=ARCOS[pr[0]]
-  if(!a)continue
-  const ring=pr[3],h=a.h
-  for(const q of a.p){
+  const spisok=arkiZdaniya(pr[0],pr[3])
+  if(!spisok)continue
+  const ring=pr[3]
+  for(const {poly,h} of spisok){const q={poly}
    const poly=q.poly
    // стороны проёма: две длинные стороны прямоугольника
    const storony=[]

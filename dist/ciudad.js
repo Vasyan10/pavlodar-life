@@ -1542,7 +1542,7 @@ function* construir(t,d,n,locales,g,prepararProgramas,cortar,calle,catalogo){
    medio=(alto+bajo)*.5;ultimoX=Infinity
    planta=max(3.4,min(predio[1]*2.9,alto-bajo+1.4))
    if(fotos?.datos.edificios[predio[0]]){yield* catalogo.dibujarFoto(local,fotos,predio[0],n,prepararProgramas?.aviso,b);yield;continue}
-   const arka=arkiZdaniya(predio[0])
+   const arka=arkiZdaniya(predio[0],predio[3])
    const pasos=edificios(arka?obrezatArki(local,[arka]):local,[predio],n,d[6],d,b,true)
    if(pasos)yield* pasos
    if(arka)risovatNutroArok(b,[predio])
