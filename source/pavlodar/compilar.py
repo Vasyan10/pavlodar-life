@@ -354,7 +354,15 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
     hitos=[]
     anchuras={'motorway':7,'trunk':7,'primary':7,'secondary':7,'tertiary':3.5,'residential':3.5,'unclassified':3.5,'living_street':3.5,'service':3.5,'track':3.5,
                 'motorway_link':3.5,'trunk_link':3.5,'primary_link':3.5,'secondary_link':3.5,'tertiary_link':3.5}
-    def ficha_via(t):
+    # Anchura de las calles del centro por identificador OSM (map-source/pavlodar_center_width.csv).
+    ancho_centro={}
+    tabla_centro=MAPA/'pavlodar_center_width.csv'
+    if tabla_centro.exists():
+        import csv
+        with tabla_centro.open(encoding='utf-8',newline='') as f:
+            for fila in csv.DictReader(f):
+                ancho_centro[int(fila['osm_way_id'])]=int(fila['lanes'])
+    def ficha_via(t,id_via=None):
         via=t.get('highway');unica=t.get('oneway') in ('yes','1','true','-1')
         # El antiguo Кутузова es ahora el проспект Нурсултана Назарбаева (Нұрсұлтан Назарбаев даңғылы).
         kutuzov=bool(re.search('кутуз|kutuz|назарбаев|nazarbaye?v', ' '.join(t.get(k,'') or '' for k in ('name','old_name','name:ru','name:kk','_nombre_osm')),re.I))
@@ -363,6 +371,9 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             # Съезды не получают ширину всей главной улицы из-за общего названия.
             indicados=int(numero(t.get('lanes'),0))
             carriles=indicados if indicados>0 else 2
+        # La tabla sólo ensancha respecto a la regla general; Назарбаева no cambia.
+        if id_via in ancho_centro and not kutuzov and ancho_centro[id_via]>carriles:
+            carriles=ancho_centro[id_via]
         return carriles*1.76,unica,carriles
     # La unión completa evita bordillos transversales en cruces y costuras de celdas.
     superficies=[];ejes=[];ejes_nom=[];nombres_ejes=[]
@@ -375,7 +386,7 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
         t=e.get('tags',{});g=e.get('geometry',[])
         if e['type']=='way' and t.get('highway') in anchuras and len(g)>1:
             linea=LineString([proyectar(p['lon'],p['lat']) for p in g]).intersection(limite)
-            mitad,_,_=ficha_via(t)
+            mitad,_,_=ficha_via(t,e['id'])
             nom_via=(t.get('name:ru') or t.get('name') or '').strip()
             for tramo in partes(linea,'LineString'):
                 superficies.append(tramo.buffer(mitad,cap_style=2,join_style=2));ejes.append(tramo)
@@ -525,7 +536,7 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
         via=t.get('highway')
         if via in anchuras:
             linea=LineString(puntos).intersection(limite)
-            mitad,unica,carriles=ficha_via(t)
+            mitad,unica,carriles=ficha_via(t,e['id'])
             origen=LineString(list(reversed(puntos)) if t.get('oneway')=='-1' else puntos)
             if t.get('oneway')=='-1':linea=origen.intersection(limite)
             clase_via=via[:-5] if via.endswith('_link') else via

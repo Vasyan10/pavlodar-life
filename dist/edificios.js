@@ -17,6 +17,7 @@ import {perfilNorte,vestirNorte} from './fachadasNorte.js'
 import {altura as terreno} from './relieve.js'
 import {fachadasNuevas,patinaActiva} from './patina.js'
 import {esPavlodar} from './pavlodarMundo.js'
+import {dibujarSpawn} from './pavlodarSpawn.js'
 import {centroComercialPavlodar} from './comerciosPavlodar.js'
 
 // Cobertura del píxel por una línea aislada o por franjas que se repiten.
@@ -981,6 +982,7 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
  preparar()
  for(const [id,pisos,perfil,ring,frentes] of datos){
    if(ring.length<3)continue
+   if(esPavlodar&&dibujarSpawn(b,id,ring,nivel))continue
    if(id>=54597533&&id<=54618125){
      const colegio=dibujarLiceo(b,id,pisos,ring,nivel,T,diferir&&datos.length===1)
      if(colegio===true)continue
