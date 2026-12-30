@@ -240,7 +240,7 @@ export function taxiNpc({
  hud,p,say,gente,liberar,parqueo,ubicarAuto,puntoMini,
  obtenerGrafo,ciudad,piso,blocked,traffic=[],
  enOcupado=()=>false,enPolicia=()=>false,enMuerto=()=>false,
- alSubir,alBajar,abrirMapa,activo=true,
+ alSubir,alBajar,abrirMapa,iniciarCargaTaxi,activo=true,
 }){
  if(!activo){
   return {
@@ -355,8 +355,29 @@ export function taxiNpc({
   alBajar?.(q)
  }
 
+ // На время загрузки места назначения останавливаем игровой цикл, как при телепорте по карте.
+ let cargaActiva=null
+ function iniciarCarga(dest){
+  const carga={fin:null,cancelada:false}
+  cargaActiva=carga
+  carga.fin=iniciarCargaTaxi?.(dest.nombre)||null
+  return carga
+ }
+ function cerrarCarga(carga){
+  if(!carga)return
+  if(cargaActiva===carga)cargaActiva=null
+  const fin=carga.fin
+  carga.fin=null
+  fin?.()
+ }
+
  function limpiar(motivo,{soltarYa=true,bajar=false,bajada=null}={}){
   const q=auto
+  if(cargaActiva){
+   const carga=cargaActiva
+   carga.cancelada=true
+   cerrarCarga(carga)
+  }
   if(bajar&&q&&p.seat===q)bajarSeguro(q,bajada)
   fase='';destino=null;ruta=null;control=null;espera=0;completando=false
   if(q)soltarAuto(soltarYa)
@@ -384,14 +405,35 @@ export function taxiNpc({
   const q=auto,dest=destino
   const finPt=ruta?.puntos?.at(-1)||[dest.x,dest.z]
   const dx=dest.bajada?.x??finPt[0],dz=dest.bajada?.z??finPt[1]
+  return terminarConCarga(q,dest,dx,dz,()=>{
+   if(q){
+    ubicarAuto(q,finPt[0],finPt[1],dest.a??q.a)
+   }
+   limpiar(tr('Llegaste a {d} (ruta completada por atasco)',{d:tr(dest.nombre)}),{soltarYa:false,bajar:true,bajada:dest.bajada||{x:dx,z:dz}})
+  })
+ }
+
+ async function terminarConCarga(q,dest,x,z,finalizar){
+  let carga=null
   try{
-   if(ciudad?.centrar)await ciudad.centrar(dx,dz)
-   if(piso?.preparar)await piso.preparar(dx,dz)
-  }catch{}
-  if(q){
-   ubicarAuto(q,finPt[0],finPt[1],dest.a??q.a)
+   carga=iniciarCarga(dest)
+   try{
+    if(ciudad?.centrar)await ciudad.centrar(x,z)
+    if(!carga.cancelada&&piso?.preparar)await piso.preparar(x,z)
+   }catch{}
+   if(carga.cancelada||fase!=='viajando'||auto!==q){
+    if(cargaActiva===carga)completando=false
+    return false
+   }
+   finalizar()
+   return true
+  }catch(e){
+   if(carga&&!carga.cancelada)completando=false
+   else if(!carga)completando=false
+   throw e
+  }finally{
+   cerrarCarga(carga)
   }
-  limpiar(tr('Llegaste a {d} (ruta completada por atasco)',{d:tr(dest.nombre)}),{soltarYa:false,bajar:true,bajada:dest.bajada||{x:dx,z:dz}})
  }
 
 let grafoLocal=null,cargandoGrafo=null
@@ -508,16 +550,12 @@ let grafoLocal=null,cargandoGrafo=null
   completando=true
   const q=auto,dest=destino
   const finPt=ruta?.puntos?.at(-1)||[dest.x,dest.z]
-  try{
-   if(ciudad?.centrar)await ciudad.centrar(finPt[0],finPt[1])
-   if(piso?.preparar)await piso.preparar(finPt[0],finPt[1])
-  }catch{}
-  if(fase!=='viajando'||auto!==q)return false
-  if(q)ubicarAuto(q,finPt[0],finPt[1],dest.a??q.a)
-  const distM=Math.round(recorridoTotal)
-  limpiar(tr('Llegaste a {d}',{d:tr(dest.nombre)}),{soltarYa:false,bajar:true,bajada:dest.bajada})
-  api.ultimoViaje={destino:dest.nombre,distanciaM:distM,duracionS:Math.round((performance.now()-inicioMs)/1000),respaldo:false,saltado:true}
-  return true
+  return terminarConCarga(q,dest,finPt[0],finPt[1],()=>{
+   if(q)ubicarAuto(q,finPt[0],finPt[1],dest.a??q.a)
+   const distM=Math.round(recorridoTotal)
+   limpiar(tr('Llegaste a {d}',{d:tr(dest.nombre)}),{soltarYa:false,bajar:true,bajada:dest.bajada})
+   api.ultimoViaje={destino:dest.nombre,distanciaM:distM,duracionS:Math.round((performance.now()-inicioMs)/1000),respaldo:false,saltado:true}
+  })
  }
 
  function bajarTemprano(){
