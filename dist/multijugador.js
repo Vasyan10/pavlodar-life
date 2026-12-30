@@ -991,7 +991,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
     a.pie=a.s?m.n:alturaRemota(a.pie,m.n,apoyo,m.sa,k)
     const volando=a.s&&o.ve==='a'
     const pie=volando?suelo+(m.h||0):a.s?suelo:suelo-a.n+a.pie
-    o.g.visible=o.lejos<LEJOS*(volando?4:1)
+    const otroInt=!a.s&&a.n>6,miInt=!p.seat&&piso.offset>6,mismoPlano=volando||(otroInt===miInt&&(!miInt||Math.abs(a.n-piso.offset)<4));o.g.visible=mismoPlano&&o.lejos<LEJOS*(volando?4:1)
     o.g.position.set(a.x,pie,a.z)
     const movil=vehiculoDe(o)
     if(movil){movil.visible=o.lejos<530;movil.obj.visible=movil.visible;if(movil.visible)movil.mover(a.x,a.z,a.a,a.n)}

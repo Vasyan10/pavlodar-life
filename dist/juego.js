@@ -75,6 +75,8 @@ import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {taxiNpc as crearTaxiNpc} from './taxiNpc.js'
 import {autoescuela} from './autoescuela.js'
 import {autoescuelaLugar} from './autoescuelaLugar.js'
+import {crearKabinety} from './kabinety.js'
+import {regionLugar} from './regionLugar.js'
 import {avtosalonAster} from './avtosalonAster.js'
 import {COMIDAS,taller} from './economia.js'
 import {arsenal,pesos} from './arsenal.js'
@@ -651,6 +653,7 @@ if(inicioActivo){
 }
 const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>uso.encargo(id),inicio:inicioActivo})
 const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
+const lugarRegion=regionLugar({activo:esPavlodar})
 const площадкаАвтосалона=avtosalonAster({activo:esPavlodar})
 const gruz=gruzchik({p,altura,say,hud:$('#hud'),activo:esPavlodar,ocupado:()=>mision.activa||camello.activo||!!escuela?.activa})
 let centro=null,escuela=null
@@ -660,6 +663,7 @@ escuela=autoescuela({T,scene,p,altura,say,hud:$('#hud'),gente,liberar:()=>raton?
  ocupado:()=>mision.activa||camello.activo,buscado:()=>ley.estrellas,activo:esPavlodar,requerida:inicioActivo,
  prepararLugar:(x,z)=>Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)]),
  subirAuto:q=>{
+  if(typeof kabinety!=="undefined")kabinety?.salir()
   Object.assign(p,{seat:q,x:q.x,z:q.z,a:q.a,pitch:0,steer:0,aim:0,v:0})
   ubicarAuto(q,q.x,q.z,q.a);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
  },
@@ -756,12 +760,13 @@ const jugador=accion({T,scene,camera,p,contacto,altura,bloqueo:blocked,piso,say,
  habilitado:()=>!paused&&!viajando&&!hogar.ocupado&&!escuela.ocupado&&!clean&&!jugadorSalud.muerto&&cargaInicial.hidden&&!document.hidden,
  activar:soltarVista,invalidar:()=>suavizado.invalidar(),tercera:tercera&&!soloVista,estatica:soloVista,alDisparar:disparoJugador,persona:personaDe(ropero.puesta)})
 const vestuario=ropa({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),vestir:id=>jugador.vestir(id),alComprar:()=>ruidos.compra()})
+const kabinety=crearKabinety({T,scene,mats,altura,piso,p,camera,renderer,jugador,invalidar:()=>suavizado.invalidar(),gente,activo:esPavlodar})
 const hogar=casas({parqueo,hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),p,auto:()=>ultimoAuto,curar:n=>jugadorSalud.curar(n),alPagar:()=>ruidos.compra(),
  mundo:{T,scene,mats,altura,piso,camera,renderer,jugador,invalidar:()=>suavizado.invalidar(),
   puede:()=>viajando||jugadorSalud.muerto?tr('Espera a llegar'):ley.estrellas?tr('Con la policía detrás no te dejan subir'):null}})
 async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false){
  if(viajando)return
- hogar.cancelar();if(p.seat?.pasajeroOnline){if(p.seat.autoPropioDueno)red.bajarAutoPropio(true);else red.bajarPasajero(true)}else if(p.seat?.deGarajeAjeno)red.bajarAutoPropio(true);if(typeof taxiNpc!=="undefined")taxiNpc?.cancelar()
+ if(typeof kabinety!=="undefined")kabinety?.salir();hogar.cancelar();if(p.seat?.pasajeroOnline){if(p.seat.autoPropioDueno)red.bajarAutoPropio(true);else red.bajarPasajero(true)}else if(p.seat?.deGarajeAjeno)red.bajarAutoPropio(true);if(typeof taxiNpc!=="undefined")taxiNpc?.cancelar()
  soltarVista();viajando=true;stop();sincronizarAudio()
  $('#status').textContent=tr('Preparando {nombre}…',{nombre:tr(nombre)});$('#loading').hidden=false
  try{
@@ -1110,7 +1115,7 @@ $('#chatMando').onclick=()=>{pause();$('#chat .abrir').click()}
 $('#cancelarMando').onclick=()=>{pause();$('#mision').click()}
 for(const cuando of ['cambio-idioma','guardar-lugar'])addEventListener(cuando,()=>{
  // En la avioneta o dentro de una casa no hay punto de calle al cual volver.
- if(p.seat?.avion||hogar.adentro||viajando)return
+ if(p.seat?.avion||hogar.adentro||kabinety.adentro||viajando)return
  try{sessionStorage.setItem('bogotown.regreso',[p.x,p.z,Math.atan2(Math.sin(p.a),Math.cos(p.a)),.09].map(n=>n.toFixed(3)).join())}catch{}
 })
 function use(){
@@ -1119,6 +1124,7 @@ function use(){
  if(gruzPerevozka?.usar()){uiTime=-1e4;return}
  // Adentro de la casa F solo sirve para lo de la casa.
  if(hogar.usar()){uiTime=-1e4;return}
+ if(kabinety.usar()){uiTime=-1e4;return}
  if(p.seat?.pasajeroOnline){if(p.seat.autoPropioDueno)red.bajarAutoPropio();else red.bajarPasajero();uiTime=-1e4;return}
  if(taxiNpc?.enViaje){taxiNpc.bajarTemprano();return}
  if(taxiNpc?.abordar()){uiTime=-1e4;return}
@@ -1652,7 +1658,7 @@ function tick(now){
     informar('#cota',tr('{n} m s. n. m.',{n:formatoAltura.format(Math.round((esPavlodar?130:2550)+altura(p.x,p.z)+piso.offset))})+'   ·   '+(pct>.05?'↗ +':pct<-.05?'↘ −':'→ ')+tr('{n} %',{n:Math.abs(pct).toFixed(1).replace('.',coma)}))
    }
    tableroBus.mostrar(piso.itinerario)
-   informar('#road',hogar.adentro?hogar.lugar:piso.enMuseo?tr('Estación {nombre}',{nombre:'Museo Nacional'}):piso.enTerminal?tr('Aeropuerto El Dorado · {nivel}',{nivel:tr(piso.offset>9?'Nivel 3':piso.offset>4?'Salidas':'Llegadas')}):piso.enBus?tableroBus.titulo(piso.itinerario):piso.letreroCerro?piso.letreroCerro:piso.estacion?tr('Estación {nombre}',{nombre:piso.estacion.nombre}):piso.offset< -1?tr(nombrePaso(p.x,p.z)||'Deprimido de la 94'):rotuloLugar())
+   informar('#road',kabinety.adentro?kabinety.adentro.nombre:hogar.adentro?hogar.lugar:piso.enMuseo?tr('Estación {nombre}',{nombre:'Museo Nacional'}):piso.enTerminal?tr('Aeropuerto El Dorado · {nivel}',{nivel:tr(piso.offset>9?'Nivel 3':piso.offset>4?'Salidas':'Llegadas')}):piso.enBus?tableroBus.titulo(piso.itinerario):piso.letreroCerro?piso.letreroCerro:piso.estacion?tr('Estación {nombre}',{nombre:piso.estacion.nombre}):piso.offset< -1?tr(nombrePaso(p.x,p.z)||'Deprimido de la 94'):rotuloLugar())
    informar('#place .micro',esPavlodar?tr('Pavlodar / Kazajistán'):abs(p.x)<131&&abs(p.z+115)<150?tr('Bogotá  /  Chicó'):(p.x>345&&p.x<570&&p.z> -253&&p.z< -103?tr('Bogotá  /  Parque de la 93'):tr('Bogotá  /  Distrito Capital')));informar('#km',String(Math.round(abs(p.v)*3.6)))
    const cerca=p.seat?null:vehiculoAccion(piso)
    const cercaAp=p.seat||piso.enBus?null:red.candidatoAutoPropio()
@@ -1660,10 +1666,12 @@ function tick(now){
    const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=2.8||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+1.2||!escuela.tieneLicencia())
    const usarPas=!usarAp&&!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
    const charlar=volando||piso.enBus?null:gente.etiqueta(),puesto=volando||charlar?null:puestoCercano(),comida=puesto&&COMIDAS[puesto.tipo]
-   const cabina=volando?null:elevador(),casa=hogar.adentro?hogar.etiqueta():null
-   $('#action').hidden=hogar.adentro?!casa:volando?!p.seat.puedeBajar():p.seat?.pasajeroOnline?false:p.seat?abs(p.v)>1.05:!(cabina||usarAp||usarPas||cerca||charlar||comida)
+   const cabina=volando?null:elevador(),casa=hogar.adentro?hogar.etiqueta():null,kab=kabinety.etiqueta()
+   $('#action').hidden=hogar.adentro?!casa:kabinety.adentro?!kab:volando?!p.seat.puedeBajar():p.seat?.pasajeroOnline?false:p.seat?abs(p.v)>1.05:!(kab||cabina||usarAp||usarPas||cerca||charlar||comida)
    if(casa)informar('#action span',casa)
-   else if(hogar.adentro){} // adentro no se ofrece nada de la calle
+   else if(hogar.adentro){}
+   else if(kab)informar('#action span',kab)
+   else if(kabinety.adentro){} // adentro no se ofrece nada de la calle
    else if(cabina)informar('#action span',tr(cabina.texto))
    else if(charlar)informar('#action span',charlar)
    else if(comida&&(jugadorSalud.vida<100||(!cerca&&!usarAp&&!usarPas)))informar('#action span',tr('Comprar {comida} · {precio}',{comida:tr(comida.nombre),precio:pesos(comida.precio)}))
