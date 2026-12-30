@@ -1,6 +1,6 @@
 // Работа грузчика в торговых центрах Павлодара. Без водительских прав.
 // Точки взяты из /workspace/shared/obekty.json: loaderFrom и три loaderTargets.
-import {T,scene} from './render.js'
+import {T,scene,camera} from './render.js'
 import {altura} from './relieve.js'
 import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
 import {MALLS_GRUZCHIK,PAGO_GRUZCHIK,pagoCaja,cicloMinimo,mallGruzchikCercano} from './datosGruzchik.js'
@@ -189,8 +189,15 @@ export function gruzchik({p,altura:alto=altura,say,hud,activo=true,ocupado=()=>f
   enManos.visible=lleva&&!p.seat
   if(enManos.visible){
    const u=Math.sin(p.a),w=-Math.cos(p.a)
-   enManos.position.set(p.x+.48*u,alto(p.x,p.z)+.95,p.z+.48*w)
-   enManos.rotation.y=p.a
+   if(Math.hypot(camera.position.x-p.x,camera.position.z-p.z)<.8){
+    // De frente: la caja queda en la parte inferior de la vista.
+    const v=new T.Vector3(.16,-.62,-1.45).applyQuaternion(camera.quaternion)
+    enManos.position.copy(camera.position).add(v)
+    enManos.rotation.y=-p.a
+   }else{
+    enManos.position.set(p.x+.48*u,alto(p.x,p.z)+.95,p.z+.48*w)
+    enManos.rotation.y=-p.a
+   }
   }
   for(let i=0;i<suelo.length;i++){
    const m=MALLS_GRUZCHIK[i]
