@@ -19,7 +19,7 @@ let sumaPagos=0,sumaCiclos=0
 for(const m0 of MALLS_GRUZCHIK)for(const t of m0.destinos){
  const recta=Math.hypot(t.x-m0.desde.x,t.z-m0.desde.z)
  const pago=pagoCaja(t.d)
- assert.ok(pago>=300&&pago<=350,m0.id+' оплата вне диапазона')
+ assert.ok(pago>=143&&pago<=164,m0.id+' оплата вне диапазона')
  const ciclo=t.d/PAGO_GRUZCHIK.velocidadCarga+Math.max(0,t.d-6.4)/5.25
  assert.ok(pago*3600/ciclo<horaCourier,m0.id+' доход выше курьерского')
  const masRapido=Math.max(0,recta-2*3.2)/PAGO_GRUZCHIK.velocidadCarga
@@ -27,8 +27,8 @@ for(const m0 of MALLS_GRUZCHIK)for(const t of m0.destinos){
  sumaPagos+=pago;sumaCiclos+=ciclo
 }
 const hora=sumaPagos/sumaCiclos*3600
-assert.ok(hora>=47000&&hora<=55000,'расчётный доход в час: '+hora)
-assert.deepEqual([42,50,58].map(pagoCaja),[300,320,340])
+assert.ok(hora>=22500&&hora<=25000,'расчётный доход в час: '+hora)
+assert.deepEqual([42,50,58].map(pagoCaja),[143,152,161])
 assert.equal(cicloMinimo(2),0)
 
 const dentro=(r,x,z)=>{
@@ -78,7 +78,7 @@ for(const m of MALLS_GRUZCHIK){
 assert.deepEqual(malos.filter(s=>!s.includes('gruzchik-tsum')),[])
 
 for(const d of [34,42,50,58,100]){
- assert.ok(pagoCaja(d)>=300&&pagoCaja(d)<=350)
+ assert.ok(pagoCaja(d)>=143&&pagoCaja(d)<=164)
 }
 assert.ok(pagoCaja(42)<pagoCaja(50)&&pagoCaja(50)<pagoCaja(58))
 
