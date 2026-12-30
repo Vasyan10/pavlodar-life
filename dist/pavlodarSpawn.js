@@ -168,8 +168,8 @@ function techo(b,r,y,color){
 // ---------- City Centre ----------
 const GRIS=0xdfe1e2,GRIS_T=0xcfd2d4,BLANCO=0xe9e9e6,VIDRIO=0x2a3a48,MARCO=0x2b2f33,PIEDRA=0x8d8f90
 
-function muroLiso(b,f,alto,color=GRIS){
- panel(b,f,0,f.L,BAJO,alto,0,color)
+function muroLiso(b,f,alto,color=GRIS,mat='solid'){
+ panel(b,f,0,f.L,BAJO,alto,0,color,mat)
 }
 
 function cityCentre(b,ring,nivel){
@@ -195,9 +195,9 @@ function cityCentre(b,ring,nivel){
   // FIX price
   if(mats.spawnLetreros)letrero(b,f,sD+1.2,L-3.0,3.0,4.3,.09,A.fix)
   // серая нижняя часть под экраном
-  panel(b,f,sD+.6,L-2.4,BAJO,2.9,.05,0x8f9294)
+  panel(b,f,sD+.6,L-2.4,BAJO,2.9,.05,0xd5d7d8,'solid')
   // рамка светло-серая по краям уже есть как стена; верхняя перемычка
-  panel(b,f,sD,L,11.8,H,.05,GRIS)
+  panel(b,f,sD,L,11.8,H,.05,0xe6e8e9,'solid')
   if(mats.spawnLetreros)letrero(b,f,sD+1.6,L-3.4,H-.1,H+2.3,.12,A.dns)
   // --- YAYA PARK: южная часть ребра 5, скруглённая ---
   const N=detalle?14:6
@@ -300,7 +300,12 @@ function cityCentre(b,ring,nivel){
   muroLiso(b,f,i===2?HC:H,i===2?0x2a3640:GRIS)
   if(i===2)panel(b,f,0,f.L,BAJO,HC,.04,0x1f2c36,'glass')
   if((i===6||i===7)&&detalle){
-   for(let y=4.6;y<H-1;y+=3.6)panel(b,f,.6,f.L-.6,y,y+2.2,.04,0x5d6c76,'glass')
+   for(let y=4.6;y<H-1;y+=3.6)panel(b,f,.6,f.L-.6,y,y+2.2,.04,0x8fa0aa,'glass')
+  }
+  if(i===6){
+   // Южный фасад: пока ровная светлая стена. Скруглённое стекло и вывеска CITY CENTRE по 07.jpg — следующая часть.
+   panel(b,f,0,f.L,BAJO,3.4,.03,0xc9cbcc,'solid')
+   panel(b,f,0,f.L,H-.9,H,.05,0xe6e8e9,'solid')
   }
  }
 }
@@ -310,3 +315,41 @@ export function dibujarSpawn(b,id,ring,nivel){
  if(id===CITY_CENTRE)return cityCentre(b,ring,nivel)
  return false
 }
+
+// ---------- карточка City Centre на карте ----------
+// Карточка здания рисует mapa.js (из №12). Её файлы не трогаем: для одного здания
+// дописываем в уже открытую карточку тип, этажность и арендаторов.
+// Арендаторы только те, что видны на фото 2GIS или стоят точками внутри контура.
+const АРЕНДАТОРЫ=['DNS','FIX price','YAYA PARK','Nike','SAVAGE','Гардероб','ELIS','O’STIN','Крендель','Toy Joy','Lusso Jewellery','ВТБ Банк']
+function карточкаCityCentre(){
+ if(typeof document==='undefined'||typeof MutationObserver==='undefined')return
+ const применить=()=>{
+  const ficha=document.querySelector('.fichaAtlas')
+  if(!ficha||ficha.hidden)return
+  const titulo=ficha.querySelector('.fichaInfo b')
+  if(!titulo||titulo.textContent.trim()!=='City Centre')return
+  const tipo=ficha.querySelector('.fichaTipo')
+  if(tipo&&tipo.textContent!=='Торговый дом')tipo.textContent='Торговый дом'
+  const dir=ficha.querySelector('.fichaDir')
+  if(dir){
+   const текст='улица Академика Сатпаева, 130 · 1–3 этаж'
+   if(dir.textContent!==текст)dir.textContent=текст
+   dir.hidden=false
+  }
+  let список=ficha.querySelector('.spawnArendatory')
+  if(!список){
+   список=document.createElement('small')
+   список.className='spawnArendatory'
+   список.style.display='block'
+   ;(dir||titulo).after(список)
+  }
+  const t='Арендаторы: '+АРЕНДАТОРЫ.join(', ')
+  if(список.textContent!==t)список.textContent=t
+ }
+ const старт=()=>{
+  new MutationObserver(применить).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['hidden']})
+  применить()
+ }
+ if(document.body)старт();else document.addEventListener('DOMContentLoaded',старт)
+}
+карточкаCityCentre()
