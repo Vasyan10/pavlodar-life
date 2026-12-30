@@ -1252,4 +1252,12 @@ export default {
  "viajes: {n}":"trips: {n}",
  "El camión se averió, terminó el turno":"The truck broke down, the shift ended",
  "Pedido: {km} km por carretera · {plata} después del alquiler":"Order: {km} km by road · {plata} after rental",
+ "Ya tienes este vehículo en el garaje":"You already own this car in your garage",
+ "No se pudo entregar el vehículo ahora":"Could not deliver the car right now",
+ "{auto} comprada y entregada en la zona de entrega ({lugar}, {direccion})":"{auto} purchased and delivered to the delivery spot ({lugar}, {direccion})",
+ "Para comprar y conducir un vehículo necesitas licencia de conducir (АвтоЦОН, ул. Космонавтов, 2)":"A driver's license is required to buy and drive a car (AvtoTsON, Kosmonavtov St, 2)",
+ "En el garaje":"In garage",
+ "Usado":"Used",
+ "Comprar {auto} ({precio})":"Buy {auto} ({precio})",
+ "Abrir concesionario {lugar}":"Open {lugar}",
 };

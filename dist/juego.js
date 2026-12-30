@@ -50,7 +50,7 @@ import {iniciar,montarThree} from './chico.js'
 import {T,mats,Batch,scene,camera,renderer,setup,iniciarEncuadre,iniciarReflejos,adelantarRecortes,anticiparActores,texturasListas,draw,adjust,fijarResolucion,ahorrarPixeles,$,V,PI,mobile,clamp} from './render.js'
 import {build} from './barrio.js'
 import {arborizacion} from './arborizacion.js'
-import {circuitosCerrados,createCars,programasAutos,mallasAutos,ubicarAuto,decorarGrandeur,cars,traffic,moveTraffic,mostrarAutos,autosPorVer,enlazarManiobra,circuitoLigero} from './cars.js'
+import {circuitosCerrados,createCars,programasAutos,mallasAutos,ubicarAuto,decorarGrandeur,autoInvitado,revestirAuto,cars,traffic,moveTraffic,mostrarAutos,autosPorVer,enlazarManiobra,circuitoLigero} from './cars.js'
 import {crearCiclovia} from './ciclovia.js'
 import {calidadInicial,limiteAhorro,quiereReconstruccion} from './escala.js'
 import {modeloPersona,realistas} from './modelosPersonas.js'
@@ -90,7 +90,8 @@ import {casas,llegadaCasa,puertaVisita} from './casas.js'
 import {salud} from './salud.js'
 import {multijugador} from './multijugador.js'
 import {garaje} from './garaje.js'
-import {AUTO_DUENO} from './garajeConfig.js'
+import {AUTO_DUENO,rendimientoPersonal} from './garajeConfig.js'
+import {concesionario} from './concesionario.js'
 import {iniciarCuentaServidor} from './cuentaServidor.js'
 import {conectarLicenciasTrabajo} from './licenciasTrabajo.js'
 import {crearTrabajoAutoczon} from './avtoczonTrabajo.js'
@@ -718,7 +719,7 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
   const placa=partes[3]||'697 AKJ 14'
   const q=parqueo?.prestar?.({modelo,color:Number.isFinite(color)?color:0x0d0e11,placa,taxi:false,publico:false})
   if(!q)return null
-  q.deGaraje=false;q.personalId=null;q.rendimiento=esGr?AUTO_DUENO.rendimiento:null
+  q.deGaraje=false;q.personalId=null;q.rendimiento=esGr?AUTO_DUENO.rendimiento:rendimientoPersonal(auto.pid,auto.ve)
   q.salud=100;q.desplazado=false;q.tomado=false;q.apoyo=0;q.vuelco=null;q.bahia=false;q.inclinacionVial=undefined;q.contacto=0
   decorarGrandeur(q,esGr)
   q.nivel=auto.n||0;ubicarAuto(q,auto.x,auto.z,auto.a);q.obj.visible=true
@@ -747,6 +748,15 @@ const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:sto
   p.x=bx;p.z=bz;piso.bajar(q);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()
  }
 }})
+
+const salon=concesionario({p,hud:$('#hud'),say,arsenal,garaje:garajeJuego,liberar:stop,activo:esPavlodar,
+ tieneLicencia:()=>escuela.tieneLicencia(),
+ crearExhibicion:(auto,spot)=>{
+  const q=autoInvitado();if(!q)return null
+  revestirAuto(q,auto.base,auto.color,auto.placaSalon,false)
+  q.nivel=0;ubicarAuto(q,spot.x,spot.z,spot.heading);q.obj.visible=true
+  return {q,mostrar(v){q.obj.visible=!!v}}
+ }})
 
 const adminJuego=esPavlodar?panelAdmin({hud:$('#hud'),red,say,
  liberar:()=>{garajeJuego.cerrar();stop()},
@@ -1167,6 +1177,7 @@ function use(){
  if(paused||viajando||jugador.marcha.enVuelo||jugador.salto>.025)return
  if(gruz?.usar()){uiTime=-1e4;return}
  if(gruzPerevozka?.usar()){uiTime=-1e4;return}
+ if(salon?.usar()){uiTime=-1e4;return}
  // Adentro de la casa F solo sirve para lo de la casa.
  if(hogar.usar()){uiTime=-1e4;return}
  if(kabinety.usar()){uiTime=-1e4;return}
@@ -1695,7 +1706,7 @@ function tick(now){
    scene.userData.vidaZonaG?.(dt)
    gente.actualizar(dt,now)
   }
-  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);taxiNpc?.actualizar(dt,now);escuela.actualizar(dt,now);gruz.actualizar(dt);gruzPerevozka.actualizar(dt);carga.lenta=!!gruz.lleva;jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
+  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);taxiNpc?.actualizar(dt,now);escuela.actualizar(dt,now);gruz.actualizar(dt);gruzPerevozka.actualizar(dt);salon.actualizar();carga.lenta=!!gruz.lleva;jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
   fachadas.actualizar({x:p.x,z:p.z,vx:p.v*sin(p.a),vz:-p.v*cos(p.a),dx:sin(p.a+p.aim),dz:-cos(p.a+p.aim)})
   if(now-uiTime>90){
    const volando=p.seat?.avion
@@ -1713,13 +1724,14 @@ function tick(now){
    const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=2.8||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+1.2||!escuela.tieneLicencia())
    const usarPas=!usarAp&&!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
    const charlar=volando||piso.enBus||(!p.seat&&gruzPerevozka?.camionCercano?.())?null:gente.etiqueta(),puesto=volando||charlar?null:puestoCercano(),comida=puesto&&COMIDAS[puesto.tipo]
-   const cabina=volando?null:elevador(),casa=hogar.adentro?hogar.etiqueta():null,kab=kabinety.etiqueta()
-   $('#action').hidden=hogar.adentro?!casa:kabinety.adentro?!kab:volando?!p.seat.puedeBajar():p.seat?.pasajeroOnline?false:p.seat?abs(p.v)>1.05:!(kab||cabina||usarAp||usarPas||cerca||charlar||comida)
+   const cabina=volando?null:elevador(),casa=hogar.adentro?hogar.etiqueta():null,kab=kabinety.etiqueta(),etSalon=volando||p.seat||piso.enBus||kabinety.adentro?'':salon.etiqueta()
+   $('#action').hidden=hogar.adentro?!casa:kabinety.adentro?!kab:volando?!p.seat.puedeBajar():p.seat?.pasajeroOnline?false:p.seat?abs(p.v)>1.05:!(kab||cabina||etSalon||usarAp||usarPas||cerca||charlar||comida)
    if(casa)informar('#action span',casa)
    else if(hogar.adentro){}
    else if(kab)informar('#action span',kab)
    else if(kabinety.adentro){} // adentro no se ofrece nada de la calle
    else if(cabina)informar('#action span',tr(cabina.texto))
+   else if(etSalon)informar('#action span',etSalon)
    else if(charlar)informar('#action span',charlar)
    else if(comida&&(jugadorSalud.vida<100||(!cerca&&!usarAp&&!usarPas)))informar('#action span',tr('Comprar {comida} · {precio}',{comida:tr(comida.nombre),precio:pesos(comida.precio)}))
    else if(usarAp)informar('#action span',red.etiquetaAutoPropio(cercaAp))

@@ -1,5 +1,4 @@
-// Конфигурация гаража и эксклюзивной машины владельца игры.
-// Расширяется под купленные машины из автосалона (поле autos в сохранении 'garaje').
+// Конфигурация гаража, каталога автосалона Aster.kz и эксклюзивной машины владельца игры.
 import {normalizarApodo} from './cuentas.js'
 
 // Логин владельца игры (сравнение без учёта регистра через normalizarApodo).
@@ -20,6 +19,131 @@ export const AUTO_DUENO={
  exclusivoDueno:true,
  comprable:false,
  transferible:false,
+}
+
+// Каталог автосалона Aster.kz (ул. Торговая, 1): 5 машин из ceny.json + 1 дешёвая подержанная за 250 000 ₸.
+// Кузова взяты из существующих седанов игры (dist/cars.js); Grandeur в продаже отсутствует.
+export const AUTOS_SALON=[
+ {
+  id:'dealer_cobalt_15',
+  nombre:'Chevrolet Cobalt 1.5',
+  motor:'1.5 L',
+  velocidadMaxKmh:150,
+  precio:2450000,
+  usado:false,
+  base:'symbol',
+  color:0xe6e8eb,
+  placaSalon:'215 BKB 14',
+  rendimiento:[41.7,7.2,8.2],
+  puestoIdx:0,
+ },
+ {
+  id:'dealer_sonata_20',
+  nombre:'Hyundai Sonata 2.0',
+  motor:'2.0 L',
+  velocidadMaxKmh:150,
+  precio:4950000,
+  usado:false,
+  base:'logan2',
+  color:0x2f3b4a,
+  placaSalon:'328 BKC 14',
+  rendimiento:[41.7,7.8,8.5],
+  puestoIdx:1,
+ },
+ {
+  id:'dealer_k5_25',
+  nombre:'Kia K5 2.5',
+  motor:'2.5 L',
+  velocidadMaxKmh:180,
+  precio:6000000,
+  usado:false,
+  base:'mazda3',
+  color:0x9b1c24,
+  placaSalon:'451 BKD 14',
+  rendimiento:[50.0,9.5,9.2],
+  puestoIdx:2,
+ },
+ {
+  id:'dealer_camry_25',
+  nombre:'Toyota Camry 2.5',
+  motor:'2.5 L',
+  velocidadMaxKmh:180,
+  precio:6900000,
+  usado:false,
+  base:'mazda3',
+  color:0xd9dde2,
+  placaSalon:'562 BKE 14',
+  rendimiento:[50.0,9.8,9.4],
+  puestoIdx:3,
+ },
+ {
+  id:'dealer_camry_35',
+  nombre:'Toyota Camry 3.5',
+  motor:'3.5 L',
+  velocidadMaxKmh:220,
+  precio:8250000,
+  usado:false,
+  base:'mazda3',
+  color:0x171a20,
+  placaSalon:'777 BKF 14',
+  rendimiento:[61.1,12.2,10.4],
+  puestoIdx:4,
+ },
+ {
+  id:'dealer_used_nexia_15',
+  nombre:'Daewoo Nexia 1.5 (2007)',
+  motor:'1.5 L',
+  velocidadMaxKmh:140,
+  precio:250000,
+  usado:true,
+  base:'corsa',
+  color:0x6b7c8a,
+  placaSalon:'104 BKA 14',
+  rendimiento:[38.9,6.2,7.6],
+  puestoIdx:5,
+ },
+]
+
+export function buscarAutoCatalogo(id){
+ if(!id||typeof id!=='string')return null
+ return AUTOS_SALON.find(a=>a.id===id)||null
+}
+
+export function rendimientoPersonal(pid,ve=''){
+ if(pid===AUTO_DUENO.id||esVehiculoDueno(ve))return AUTO_DUENO.rendimiento
+ const cat=buscarAutoCatalogo(pid)
+ return cat?.rendimiento||null
+}
+
+export function generarPlacaKz(semilla=''){
+ let h=2166136261
+ const s=String(semilla||'pvl')
+ for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}
+ const letras='ABCEHKMOPTXY'
+ const num=String(100+(h%900))
+ const l1=letras[(h>>>8)%letras.length]
+ const l2=letras[(h>>>14)%letras.length]
+ const l3=letras[(h>>>20)%letras.length]
+ return num+' '+l1+l2+l3+' 14'
+}
+
+export function normalizarAutoGuardado(raw){
+ if(!raw||typeof raw!=='object'||typeof raw.id!=='string'||raw.id===AUTO_DUENO.id)return null
+ const cat=buscarAutoCatalogo(raw.id)
+ if(!cat&&!raw.base)return null
+ const base=cat?.base||raw.base||'logan2'
+ return {
+  id:raw.id,
+  nombre:cat?.nombre||raw.nombre||raw.id,
+  motor:cat?.motor||raw.motor||'1.5 L',
+  color:Number.isFinite(raw.color)?raw.color:(cat?.color??0xd8d8d5),
+  placa:esPlacaKz(raw.placa)?raw.placa:(cat?.placaSalon||generarPlacaKz(raw.id)),
+  velocidadMaxKmh:cat?.velocidadMaxKmh||raw.velocidadMaxKmh||150,
+  rendimiento:cat?.rendimiento||raw.rendimiento||null,
+  base,
+  usado:!!(cat?.usado??raw.usado),
+  compradoEn:raw.compradoEn||null,
+ }
 }
 
 export function claveVehiculoDueno(){

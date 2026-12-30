@@ -1077,4 +1077,12 @@ export default {
  "viajes: {n}":"рейс: {n}",
  "El camión se averió, terminó el turno":"Жүк көлігі бұзылды, ауысым аяқталды",
  "Pedido: {km} km por carretera · {plata} después del alquiler":"Тапсырыс: жолмен {km} км · жалдау ақысынан кейін {plata}",
+ "Ya tienes este vehículo en el garaje":"Бұл көлік гаражыңызда бар",
+ "No se pudo entregar el vehículo ahora":"Қазір көлікті беру мүмкін болмады",
+ "{auto} comprada y entregada en la zona de entrega ({lugar}, {direccion})":"{auto} сатып алынды және беру алаңына қойылды ({lugar}, {direccion})",
+ "Para comprar y conducir un vehículo necesitas licencia de conducir (АвтоЦОН, ул. Космонавтов, 2)":"Көлік сатып алу және жүргізу үшін жүргізуші куәлігі қажет (АвтоЦОН, Космонавтов к-сі, 2)",
+ "En el garaje":"Гаражда",
+ "Usado":"Жүрісі бар",
+ "Comprar {auto} ({precio})":"{auto} сатып алу ({precio})",
+ "Abrir concesionario {lugar}":"{lugar} ашу",
 };
