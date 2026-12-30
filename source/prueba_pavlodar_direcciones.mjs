@@ -121,7 +121,7 @@ assert.deepEqual(
   const k=[v[0],v[4],v[7]].join('/')
   anchos.set(k,(anchos.get(k)||0)+1)
  }
- assert.deepEqual(Object.fromEntries([...anchos].sort()),{'1056/0/6':28,'528/1/3':98},'anchura y carriles del проспект Нурсултана Назарбаева')
+ assert.deepEqual(Object.fromEntries([...anchos].sort()),{'1056/0/6':28,'352/1/2':1,'528/1/3':98},'anchura y carriles del проспект Нурсултана Назарбаева')
 }
 
 // Destinos, misiones, tiendas y paradas conservados de main 3ff2841.
@@ -163,7 +163,8 @@ for(const entrada of atlasCompleto[0]){
   }
  }
 }
-assert.equal(unicas,224,'número de vías de sentido único en el atlas')
+// 224 прежние односторонние дороги и 32 добавленных односторонних съезда OSM.
+assert.equal(unicas,256,'número de vías de sentido único en el atlas')
 let comprobados=0
 for(const [id,d] of datos){
  for(const v of d[0]){
