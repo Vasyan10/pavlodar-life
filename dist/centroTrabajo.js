@@ -71,7 +71,7 @@ export const OFICIOS=[
  },
 ]
 
-export const SOLO_CENTRO=new Set([...OFICIOS.filter(o=>o.disponible).map(o=>o.id),'app'])
+export const SOLO_CENTRO=new Set([...OFICIOS.filter(o=>o.disponible).map(o=>o.id),'app','ambulancia'])
 export const oficioDe=id=>OFICIOS.find(o=>o.id===id)||null
 export const puestoDe=oficio=>CENTRO_TRABAJO.puestos[oficio?.puesto||0]||CENTRO_TRABAJO.puestos[0]
 

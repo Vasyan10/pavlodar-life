@@ -23,13 +23,16 @@ import {distancia} from './cartografia.js'
 import {segun} from './leyendas.js'
 import {hospitalPara} from './urgencias.js'
 
-// Ставки такси из ceny.json (designSuggestion.jobs.taxi.formula): base + perMetre × расстояние.
-export const TARIFA_TAXI={base:3000,metro:2.5,referencia:800}
+// Ставки ceny.json включают бонусы. Такси: 800 м с чаевыми и средним бонусом серии за 20 заказов — около 5 000 ₸.
+export const TARIFA_TAXI={base:1730,metro:1.5,referencia:800}
+// Мотокурьер: нужны права и маршруты длиннее. По той же оценке около 100 000 ₸/ч,
+// больше велокурьера и меньше такси.
+export const PAGO_REPARTO_MOTO=Object.freeze({base:600,metro:1,multaTarde:.5,propina:150})
 // Аренда служебной машины: 10% удерживается с каждой выплаты, без предоплаты (рекомендация ceny.json,
 // потому что смену можно закончить в любое время). На своей машине аренды нет.
 export const ARRIENDO_VEHICULO=.1
-export function tarifaTexto(tipo){
- const c=tipo==='taxi'?TARIFA_TAXI:tipo==='domicilio'?PAGO_REPARTO:null
+export function tarifaTexto(tipo,vehiculo=null){
+ const c=tipo==='taxi'?TARIFA_TAXI:tipo==='domicilio'?(vehiculo&&!esBici(vehiculo)?PAGO_REPARTO_MOTO:PAGO_REPARTO):null
  if(!c)return ''
  return tr('Pago: {base} + {metro} por km',{base:pesos(c.base),metro:pesos(c.metro*1000)})
 }
@@ -38,7 +41,7 @@ const TIPOS={
   recoger:'Recoge al pasajero',llevar:'Lleva al pasajero',
   sube:['Buenas, ¿me lleva a {d}?','Hágale pues, a {d}, por favor.','Voy para {d}, pero sin afán.','A {d}. ¿Usted sí conoce la ruta?'],
   llega:['Por aquí está bien, gracias.','Listo, vecino. Que le rinda.','Quédese con las vueltas.']},
- domicilio:{nombre:'Domiciliario',base:PAGO_REPARTO.base,metro:PAGO_REPARTO.metro,min:260,max:950,reloj:true,
+ domicilio:{nombre:'Domiciliario',base:PAGO_REPARTO_MOTO.base,metro:PAGO_REPARTO_MOTO.metro,min:260,max:950,reloj:true,
   recoger:'Recoge el pedido',llevar:'Entrega el pedido',
   sube:['Pedido listo: va para {d}. ¡Que llegue caliente!','Sale un corrientazo para {d}.','Dos hamburguesas para {d}. ¡Vuele!'],
   llega:['¡Qué rapidez! Gracias.','Por fin, tenía un hambre…','Gracias, parce.']},
@@ -74,7 +77,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  // t: tipo; fase: 'recoger' | 'llevar' | 'pausa'
  let t=null,fase='',origen=null,destino=null,racha=0,turno={viajes:0,ganado:0},reloj=0,limite=0,golpes=0,fuera=0,pausa=0,ajuste=0,carro=null,recorrido=0,encomienda=false,asignado=false,confirmar=0,reintentos=0
  const enBici=(tipo,c)=>repartoBici&&tipo==='domicilio'&&esBici(c)
- const repartoBicicleta={...TIPOS.domicilio,nombre:'Mensajero en bicicleta',desde:DISTANCIAS_BICI.desde,min:DISTANCIAS_BICI.min,max:DISTANCIAS_BICI.max,
+ const repartoBicicleta={...TIPOS.domicilio,base:PAGO_REPARTO.base,metro:PAGO_REPARTO.metro,nombre:'Mensajero en bicicleta',desde:DISTANCIAS_BICI.desde,min:DISTANCIAS_BICI.min,max:DISTANCIAS_BICI.max,
   sube:['Recogiste el pedido. Detente en el punto de entrega: {d}'],llevar:'Entrega el pedido'}
  const oficio=()=>encomienda?ENCOMIENDA:enBici(t,carro)?repartoBicicleta:TIPOS[t]
  const esReparto=()=>repartoBici&&t==='domicilio'
@@ -234,11 +237,12 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(!t||fase!=='llevar'||!destino||destino.pagado)return
   destino.pagado=true
   const cfg=oficio()
-  let pago=cfg.base+cfg.metro*recorrido,nota=''
+  const tarifaReparto=t==='domicilio'?(esBici(carro)?PAGO_REPARTO:PAGO_REPARTO_MOTO):null
+  let pago=tarifaReparto?tarifaReparto.base+tarifaReparto.metro*recorrido:cfg.base+cfg.metro*recorrido,nota=''
   if(t==='app'&&carro.sport){pago*=1.5;nota=' · '+tr('viaje de lujo')}
   if(cfg.reloj){
-   if(reloj>limite){pago*=t==='domicilio'?PAGO_REPARTO.multaTarde:.5;nota=' · '+tr(cfg.tarde||'llegó frío: media paga')}
-   else if(reloj<limite*.7){pago+=t==='domicilio'?PAGO_REPARTO.propina:3000;nota=' · '+tr(cfg.rapido||'propina por rápido')}
+   if(reloj>limite){pago*=tarifaReparto?tarifaReparto.multaTarde:.5;nota=' · '+tr(cfg.tarde||'llegó frío: media paga')}
+   else if(reloj<limite*.7){pago+=tarifaReparto?tarifaReparto.propina:3000;nota=' · '+tr(cfg.rapido||'propina por rápido')}
   }else{
    if(golpes){pago*=Math.max(.4,1-.15*golpes);nota=' · '+tr('menos por los golpes')}
    else if(reloj<12+recorrido/9){pago*=1.2;nota=' · '+tr('propina')}
@@ -391,11 +395,11 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    const obj=fase==='abordar'?tr('Sube al vehículo asignado ({n} s)',{n:Math.max(1,Math.ceil(45-fuera))}):fase==='pausa'?tr('Buscando el siguiente viaje…'):fuera>0?tr('Vuelve al vehículo ({n} s)',{n:Math.ceil(15-fuera)}):
     llevar?tr('{tarea} a {d}',{tarea:tr(cfg.llevar),d:nombreDe(destino)}):tr(cfg.recoger)
    const aviso=confirmar>0?`<div class="aviso">${tr(esReparto()?'Pulsa de nuevo para terminar el reparto. El pedido sin entregar no se paga.':'Pulsa de nuevo para terminar el turno')}</div>`:''
-   html=`<b>${propio?'🚕 '+tr('Taxi en tu auto'):tr(cfg.nombre)}${racha?' · '+tr('racha {n}',{n:racha}):''}</b><div class="obj">${obj}</div>${aviso}<div class="meta"><span>${dist!=null?distancia(dist):''}</span>${tiempo}<span>${pesos(turno.ganado)}</span></div>${vehiculoAlquilado()?`<div class="meta"><span>${tr('Alquiler 10%: retenido {plata}',{plata:pesos(turno.alquiler||0)})}</span></div>`:(t==='taxi'||t==='domicilio')&&!turno.viajes?`<div class="meta"><span>${tarifaTexto(t)}</span></div>`:''}`
+   html=`<b>${propio?'🚕 '+tr('Taxi en tu auto'):tr(cfg.nombre)}${racha?' · '+tr('racha {n}',{n:racha}):''}</b><div class="obj">${obj}</div>${aviso}<div class="meta"><span>${dist!=null?distancia(dist):''}</span>${tiempo}<span>${pesos(turno.ganado)}</span></div>${vehiculoAlquilado()?`<div class="meta"><span>${tr('Alquiler 10%: retenido {plata}',{plata:pesos(turno.alquiler||0)})}</span></div>`:(t==='taxi'||t==='domicilio')&&!turno.viajes?`<div class="meta"><span>${tarifaTexto(t,carro)}</span></div>`:''}`
   }
   if(!t&&ver&&html&&p.seat&&!p.seat.pasajeroOnline&&(alVolantePropio()&&soloCentro||tipoDe(p.seat)==='domicilio'||tipoDe(p.seat)==='taxi'&&!soloCentro)){
    const tipoTarifa=alVolantePropio()&&soloCentro?'taxi':tipoDe(p.seat)
-   html+=`<div class="meta"><span>${tarifaTexto(tipoTarifa)}</span></div>`
+   html+=`<div class="meta"><span>${tarifaTexto(tipoTarifa,p.seat)}</span></div>`
   }
   if(panel.hidden===ver)panel.hidden=!ver
   if(html!==ultimo){panel.classList.toggle('activo',!!t);panel.classList.toggle('confirmar',!!t&&confirmar>0);panel.innerHTML=html;ultimo=html}
