@@ -108,8 +108,8 @@ function materialLetreros(){
  if(typeof document==='undefined')return
  const c=lienzoLetreros(),t=new T.CanvasTexture(c)
  t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
- mats.spawnLetreros=new T.MeshPhongMaterial({map:t,vertexColors:true,side:T.DoubleSide,specular:0x111111})
- mats.spawnLuz=new T.MeshBasicMaterial({map:t,vertexColors:true,side:T.DoubleSide})
+ mats.spawnLetreros=new T.MeshPhongMaterial({map:t,vertexColors:true,side:T.DoubleSide,specular:0x111111,transparent:true,alphaTest:.35})
+ mats.spawnLuz=new T.MeshBasicMaterial({map:t,vertexColors:true,side:T.DoubleSide,transparent:true,alphaTest:.35})
 }
 function uv(rect,espejo=false){
  const [x,y,w,h]=rect,u0=x/2048,u1=(x+w)/2048,v1=1-y/1024,v0=1-(y+h)/1024
@@ -281,7 +281,7 @@ function cityCentre(b,ring,nivel){
   panel(b,f,L-16,L-12.5,.0,3.0,.08,0x1d262c,'glass')
   for(let k=0;k<4;k++)cajaEje(b,f,L-14.2,.12+k*.0,1.0+k*.45,6,.25+ (3-k)*.0,.45,0xa3a5a6,'cement')
   // куб
-  panel(b,f,0,sC,BAJO,HC,.04,0x1a2630,'solid')
+  panel(b,f,0,sC,BAJO,HC,.04,0x3d5568,'glass')
   for(let y=3.4;y<HC-.4;y+=3.1)cajaEje(b,f,sC/2,y,.07,sC,.12,.1,0x0d1318,'solid')
   for(let s=1.8;s<sC-.5;s+=2.2)cajaEje(b,f,s,HC/2,.07,.1,HC,.1,0x0d1318,'solid')
   if(detalle)for(let y=3.2;y<HC-.5;y+=3.1)cajaEje(b,f,sC/2,y,.08,sC,.1,.12,0x11181d,'solid')
@@ -297,8 +297,8 @@ function cityCentre(b,ring,nivel){
  // остальные стороны
  for(const i of [0,1,2,6,7]){
   const f=F[i]
-  muroLiso(b,f,i===2?HC:H,i===2?0x2a3640:GRIS)
-  if(i===2)panel(b,f,0,f.L,BAJO,HC,.04,0x1f2c36,'glass')
+  muroLiso(b,f,i===2?HC:H,i===2?0x3d5568:GRIS,i===2?'glass':'solid')
+  if(i===2)panel(b,f,0,f.L,BAJO,HC,.04,0x3d5568,'glass')
   if((i===6||i===7)&&detalle){
    for(let y=4.6;y<H-1;y+=3.6)panel(b,f,.6,f.L-.6,y,y+2.2,.04,0x8fa0aa,'glass')
   }
