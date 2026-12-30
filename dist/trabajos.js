@@ -230,6 +230,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  }
  function recoger(){
   const cfg=oficio()
+  // Оплата фиксируется при посадке по расстоянию между точками посадки и назначения, не по одометру.
   fase='llevar';reloj=0;recorrido=Math.hypot(destino.x-origen.x,destino.z-origen.z)
   // Domicilios: el tiempo sale de la distancia y de lo que corre el vehículo.
   limite=cfg.reloj?(cfg===repartoBicicleta?DISTANCIAS_BICI.tiempoBase+recorrido/DISTANCIAS_BICI.velocidad:24+recorrido/(carro.tipo==='moto'||t==='ambulancia'?7.5:4.2)):0
@@ -313,6 +314,8 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
     return say(repartoBici?avisoLic+' '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)}):avisoLic)
    }
    const lugar=etiquetaLugar('centroTrabajo')
+   if(totales.taxista&&(tipo==='app'||tipo==='taxi'))
+    return say(tr('Ya trabajas en Region. En este carro no se puede empezar un turno de taxi. Usa tu propio auto (/car) o el del taxipark: {lugar}.',{lugar}))
    const marcado=marcarLugar('centroTrabajo')
    const aviso=tr(marcado?'Para trabajar de taxista, postúlate aquí: {lugar}. Ruta marcada.':'Para trabajar de taxista, postúlate aquí: {lugar}.',{lugar})
    return say(repartoBici&&!tieneLicencia()?aviso+' '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)}):aviso)
@@ -398,7 +401,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    const cfg=oficio(),llevar=fase==='llevar'
    const resta=llevar&&limite?Math.ceil(limite-reloj):null
    const tiempo=resta===null?'':`<span class="tiempo${resta<=12?' apurado':''}">⏱ ${resta<0?tr('tarde'):Math.floor(resta/60)+':'+String(resta%60).padStart(2,'0')}</span>`
-   const obj=fase==='abordar'?tr('Sube al vehículo asignado ({n} s)',{n:Math.max(1,Math.ceil(45-fuera))}):fase==='pausa'?tr('Buscando el siguiente viaje…'):fuera>0?tr('Vuelve al vehículo ({n} s)',{n:Math.ceil(15-fuera)}):
+   const obj=fase==='abordar'?tr(propio?'Sube a tu propio auto ({n} s)':'Sube al vehículo asignado ({n} s)',{n:Math.max(1,Math.ceil(45-fuera))}):fase==='pausa'?tr('Buscando el siguiente viaje…'):fuera>0?tr('Vuelve al vehículo ({n} s)',{n:Math.ceil(15-fuera)}):
     llevar?tr('{tarea} a {d}',{tarea:tr(cfg.llevar),d:nombreDe(destino)}):tr(cfg.recoger)
    const aviso=confirmar>0?`<div class="aviso">${tr(esReparto()?'Pulsa de nuevo para terminar el reparto. El pedido sin entregar no se paga.':'Pulsa de nuevo para terminar el turno')}</div>`:''
    html=`<b>${propio?'🚕 '+tr('Taxi en tu auto'):tr(cfg.nombre)}${racha&&t!=='taxi'?' · '+tr('racha {n}',{n:racha}):''}</b><div class="obj">${obj}</div>${aviso}<div class="meta"><span>${dist!=null?distancia(dist):''}</span>${tiempo}<span>${pesos(turno.ganado)}</span></div>${t==='taxi'&&destino&&(fase==='recoger'||fase==='llevar')?`<div class="meta"><span>${tarifaTexto(t,carro,destino.tarifaKm)}</span></div>`:''}${vehiculoAlquilado()?`<div class="meta"><span>${tr('Alquiler 10%: retenido {plata}',{plata:pesos(turno.alquiler||0)})}</span></div>`:t==='domicilio'&&!turno.viajes?`<div class="meta"><span>${tarifaTexto(t,carro)}</span></div>`:''}`
@@ -424,7 +427,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
    if(p.seat===carro){fuera=0;nuevoViaje();if(t)pintar();return}
    fuera+=dt
    const dist=Math.hypot(carro.x-p.x,carro.z-p.z)
-   if(fuera>45||dist>65)return terminar(tr('No subiste al vehículo asignado'))
+   if(fuera>45||dist>65)return terminar(tr(propio?'No subiste a tu propio auto':'No subiste al vehículo asignado'))
    colocar({x:carro.x,z:carro.z})
    pintar(dist)
    return
@@ -515,7 +518,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  api.totales=totales
  // Para pruebas: en qué va el turno.
  api.contratadoTaxi=()=>!!totales.taxista
- api.estado=()=>({tipo:t,tarifaKm:t==='taxi'?destino?.tarifaKm??null:null,propio,asignado,confirmar:confirmar>0,reintentos,encomienda,fase,origen,destino,racha,turno,limite,reloj,carro:carro?{x:carro.x,z:carro.z,deTrabajo:carro.deTrabajo||null,salud:carro.salud}:null,cliente:cliente?.ver?[cliente.x,cliente.z]:null})
+ api.estado=()=>({tipo:t,recorrido,tarifaKm:t==='taxi'?destino?.tarifaKm??null:null,propio,asignado,confirmar:confirmar>0,reintentos,encomienda,fase,origen,destino,racha,turno,limite,reloj,carro:carro?{x:carro.x,z:carro.z,deTrabajo:carro.deTrabajo||null,salud:carro.salud}:null,cliente:cliente?.ver?[cliente.x,cliente.z]:null})
  globalThis.__camello=api
  return api
 }
