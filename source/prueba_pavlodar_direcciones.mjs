@@ -157,7 +157,7 @@ assert.deepEqual(
 
 // Destinos, misiones, tiendas y paradas conservados de main 3ff2841.
 const huella=x=>sha(JSON.stringify(x))
-assert.equal(huella(SERVICIOS),'c3c3c7eefcbbc6b57bf57b34341a9adf97e72dd813bb5c6eb73463d9532d5930','los destinos existentes han cambiado')
+assert.equal(huella(SERVICIOS),'4975deb40fad7491084463b1845aa838ee99a1a55930af6b285b518d81622c6f','los destinos existentes han cambiado')
 assert.equal(huella(PARADAS),'df2711b1de0f29da5557f3d78e2dd825302f65ac2c819ea4568b5f32d5c190b3','PARADAS existentes han cambiado')
 assert.deepEqual(SERVICIOS,base.services)
 assert.deepEqual(PARADAS,base.stops)

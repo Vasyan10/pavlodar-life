@@ -27,3 +27,38 @@ const antes=new Set(base.pisados),nuevos=[...pisados(datos)].filter(b=>!antes.ha
 assert.deepEqual(nuevos,[],'calzada sobre edificios fuera de la base')
 assert.ok(anchas>0,'la tabla de anchuras no se aplicó')
 console.log('Anchura Pavlodar: '+anchas+' tramos más anchos, ninguno más estrecho; carriles coherentes; '+naz+' tramos de Назарбаева sin cambios; '+antes.size+' edificios pisados ya en main, 0 nuevos')
+// Переходы через улицу Академика Сатпаева у Кривенко: только узлы OSM 14048805657 и 6623534557.
+{
+ 
+ const leerCelda=id=>JSON.parse(gunzipSync(readFileSync(new URL('../dist/pavlodar/'+id+'.bin',import.meta.url))))
+ const celda=leerCelda('156_157')
+ const pasos=celda[7]||[]
+ assert.equal(pasos.length,2,'на Сатпаева у Кривенко должно быть два перехода OSM')
+ const osm=[[39974.4,39980.6],[39975.9,40009.2]]
+ for(const [x,z] of osm)assert.ok(pasos.some(([px,pz])=>Math.hypot(px-x,pz-z)<.3),'нет перехода OSM у '+x+', '+z)
+ const via=celda[0].find(v=>v[2]&&v[2].includes('Сатпаева'))
+ for(const [x,z,a,w] of pasos){
+  assert.ok(Math.abs(a)<=3.15,'угол перехода должен быть в радианах')
+  assert.ok(w>2&&w<15,'полуширина перехода должна быть в метрах')
+  assert.equal(w,via[0]/100,'полуширина перехода должна совпадать с дорогой')
+  let mejor=null
+  const r=via[3]
+  for(let i=1;i<r.length;i++){
+   const p=r[i-1],q=r[i],dx=q[0]-p[0],dz=q[1]-p[1]
+   const t=Math.max(0,Math.min(1,((x-p[0])*dx+(z-p[1])*dz)/(dx*dx+dz*dz||1)))
+   const dist=Math.hypot(x-p[0]-t*dx,z-p[1]-t*dz)
+   if(!mejor||dist<mejor.dist)mejor={dist,ang:Math.atan2(dz,dx)}
+  }
+  assert.ok(mejor.dist<.2,'переход не на оси Сатпаева')
+  assert.ok(Math.abs(a-mejor.ang)<=0.03,'угол перехода не вдоль оси дороги')
+ }
+ for(const id of ['156_156','156_158'])assert.equal((leerCelda(id)[7]||[]).length,0,'лишний переход в '+id)
+}
+// Сатпаева от Кривенко до Естая: полуширина 9,68 м и 6 полос.
+{
+ const leerCelda=id=>JSON.parse(gunzipSync(readFileSync(new URL('../dist/pavlodar/'+id+'.bin',import.meta.url))))
+ let n=0
+ for(const id of ['156_157','156_158'])for(const v of leerCelda(id)[0])if(v[2]&&v[2].includes('Сатпаева')&&v[0]===968){assert.equal(v[7],6,'Сатпаева: ожидается 6 полос');n++}
+ assert.equal(n,2,'участок Сатпаева Кривенко–Естай не расширен')
+ for(const id of ['156_156','156_158'])for(const v of leerCelda(id)[0])if(v[2]&&v[2].includes('Сатпаева')&&v[0]!==968)assert.equal(v[7],4,'соседний участок Сатпаева изменился')
+}
