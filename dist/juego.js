@@ -85,6 +85,7 @@ import {salud} from './salud.js'
 import {multijugador} from './multijugador.js'
 import {garaje} from './garaje.js'
 import {iniciarCuentaServidor} from './cuentaServidor.js'
+import {crearTrabajoAutoczon} from './avtoczonTrabajo.js'
 import {enemigos} from './enemigos.js'
 import {sonidos} from './sonidos.js'
 import {tableroTM} from './tableroBus.js'
@@ -654,7 +655,7 @@ let centro=null,escuela=null
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa||!!escuela?.activa,buscado:()=>ley.estrellas,
  soloCentro:esPavlodar?SOLO_CENTRO:null,repartoBici:inicioActivo,tieneLicencia:()=>escuela?escuela.tieneLicencia():true,alTerminar:()=>centro?.liberarAuto()})
 escuela=autoescuela({T,scene,p,altura,say,hud:$('#hud'),gente,liberar:()=>raton?.soltar(),detenerControles:stop,parqueo,ubicarAuto,puntoMini,
- ocupado:()=>mision.activa||camello.activo,buscado:()=>ley.estrellas,activo:esPavlodar,requerida:inicioActivo,alLicenciaExamen:()=>cuentaRemota?.notificarExamen?.(),
+ ocupado:()=>mision.activa||camello.activo,buscado:()=>ley.estrellas,activo:esPavlodar,requerida:inicioActivo,alLicenciaExamen:()=>cuentaRemota?.notificarExamen?.(),trabajo:trabajoAutoczon,
  prepararLugar:(x,z)=>Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)]),
  subirAuto:q=>{
   Object.assign(p,{seat:q,x:q.x,z:q.z,a:q.a,pitch:0,steer:0,aim:0,v:0})
@@ -682,6 +683,7 @@ const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSal
  alPasajero:(subio,q)=>{ruidos.puerta(q,subio);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()},
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||escuela.ocupado||escuela.activa||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
 const cuentaRemota=esPavlodar?iniciarCuentaServidor({red}):null
+let trabajoAutoczon=esPavlodar?crearTrabajoAutoczon({red,cuenta:cuentaRemota,say,liberar:()=>raton?.soltar(),alCambiar:()=>escuela?.refrescar?.()}):null
 const garajeJuego=garaje({p,hud:$('#hud'),say,parqueo,red,ubicarAuto,liberar:stop,activo:esPavlodar,soltarAuto:q=>{
  if(ultimoAuto===q)ultimoAuto=null
  if(p.seat===q){

@@ -213,7 +213,7 @@ export class Empresas{
     mandar(j,JSON.stringify({t:'empresa_config',ok:false,empresa:empresaId,codigo:'solo_dueno'}))
     return
    }
-   cfg.requiereAprobacionDueno=!!m.requiereAprobacion
+   cfg.requiereAprobacionDueno=!!(m.requiereAprobacionDueno??m.requiereAprobacion)
    await this.guardarConfig(empresaId,cfg)
    mandar(j,JSON.stringify({t:'empresa_config',ok:true,empresa:empresaId,requiereAprobacionDueno:cfg.requiereAprobacionDueno}))
    this.difundirEstadoSync(empresaId,todos,mandar,buscarJugador)
@@ -346,6 +346,10 @@ export class Empresas{
    const cuentaComp=await this.economia.leerCuenta(objetivo.apodoNorm)
    if(cuentaComp?.licencia){
     mandar(j,JSON.stringify({t:'avtoczon_oferta_enviada',ok:false,codigo:'ya_tiene'}))
+    return
+   }
+   if((cuentaComp?.saldo??0)<precio){
+    mandar(j,JSON.stringify({t:'avtoczon_oferta_enviada',ok:false,codigo:'sin_saldo'}))
     return
    }
    if(esJefe)sAuto.jefe.precioLicencia=precio
