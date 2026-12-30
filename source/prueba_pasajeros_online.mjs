@@ -1,3 +1,7 @@
+import fs from 'node:fs'
+import vm from 'node:vm'
+import * as T from '../dist/three.module.min.js'
+import {propio} from '../dist/propio.js'
 // Pruebas de pasajeros online: capacidad, confirmación en servidor, carreras, hibernación DO,
 // Grandeur del dueño, cliente crearPasajerosOnline y prueba real con dos clientes WebSocket.
 import assert from 'node:assert/strict'
@@ -365,6 +369,147 @@ async function probarDosClientesWs(){
  }finally{
   server.close()
  }
+}
+
+
+// Regresión: el pasajero usa el modelo real del conductor para suavizado y cámara
+{
+ const juego=fs.readFileSync(new URL('../dist/juego.js',import.meta.url),'utf8')
+ const redFuente=fs.readFileSync(new URL('../dist/multijugador.js',import.meta.url),'utf8')
+ function tramo(inicio,fin){
+  const a=juego.indexOf(inicio)
+  assert.ok(a>=0,'falta '+inicio)
+  const b=juego.indexOf(fin,a)
+  assert.ok(b>=0,'falta '+fin)
+  return juego.slice(a,b)
+ }
+ const linea=(texto,fn)=>{const l=texto.split('\n').find(fn);assert.ok(l,'falta la línea del juego');return l}
+ const camaras=tramo('let cabina=null,pidiendoCabina=false',"\n$('#speed').style.pointerEvents")
+ const salida=linea(juego,l=>l.trimStart().startsWith('alPasajero:(subio,q)=>'))
+ const inclinacion=linea(juego,l=>l.includes('if(p.seat&&hood)')&&l.includes('camera.rotation.x+='))
+ const seleccion=tramo('  vistaPasajeroOnline()\n  const modeloPropio','  try{draw(medirFase,diagnostico?.detalle,avioneta)}')
+ const lineaRed=linea(redFuente,l=>l.includes('if(movil){movil.visible='))
+ assert.match(redFuente,/return \{obj:q\.obj,auto:q,contorno:q\.contorno/)
+
+ const p={x:0,z:0,a:0,v:0,seat:null},otros=new Map(),camera=new T.PerspectiveCamera()
+ const vista=propio(camera)
+ let enviado=null,argumentos=null
+ const ctx=vm.createContext({
+  p,camera,ruidos:{puerta(){}},jugador:{reiniciar(){},estado:{visible:false,figura:null}},updateUI(){},
+  suavizado:{invalidar(){},propio(o,...args){enviado=o;argumentos=args;vista.fijar(o,...args)}}
+ })
+ vm.runInContext(['let hood=false,uiTime=0;',camaras,
+  'globalThis.alPasajero=({' + '\n' + salida + '\n}).alPasajero;',
+  'globalThis.cambiar=switchCam;'].join('\n')+'\n'+
+  'globalThis.cuadro=function(){'+inclinacion+'\n cabinaPropia(1/60);\n'+seleccion+'};\n'+
+  'globalThis.enCapo=()=>hood;',ctx)
+ const pas=crearPasajerosOnline({
+  p,piso:{offset:0},blocked:()=>false,say(){},hud:null,enviar(){},
+  obtenerOtros:()=>otros,obtenerYo:()=> 'yo',obtenerVehiculoPropio:()=>'',
+  alCambiarEstado:(subio,q)=>ctx.alPasajero(subio,q)
+ })
+ const driver={id:'drv',nombre:'Водитель',ve:'c/logan2/ffffff',vj:null,listo:true,movil:null,meta:{s:true},ahora:{x:0,z:0,a:0,n:0,v:0,s:true}}
+ otros.set('drv',driver)
+ function modelo(semiancho=.91,semilargo=2.2,centroZ=.1){
+  const obj=new T.Group()
+  obj.position.set(3,1,4);obj.rotation.set(.12,-.4,0,'YXZ');obj.updateMatrixWorld(true)
+  return {obj,auto:{obj,semiancho,semilargo,centroZ,apoyo:.2},mover(){obj.updateMatrixWorld(true)}}
+ }
+ function cuadro(lejos=0){
+  if(driver.movil)vm.runInNewContext(lineaRed,{movil:driver.movil,o:{lejos},a:driver.ahora})
+  camera.rotation.set(0,0,0)
+  ctx.cuadro()
+  vista.preparar({valido:true,anterior:new T.Matrix4()})
+  for(const u of Object.values(vista.uniforms))for(const v of u.value.elements||[])assert.ok(Number.isFinite(v))
+ }
+ const entrar=()=>pas.recibir({t:'vj',op:'entra',id:'yo',c:'drv',a:1,cupo:5})
+
+ // El asiento llega antes que el modelo: ni la cámara ni el suavizado deben fallar.
+ entrar()
+ assert.equal(p.seat.obj,null)
+ assert.ok(p.seat.semiancho>0&&p.seat.semilargo>p.seat.semiancho)
+ cuadro();assert.equal(enviado,null)
+ ctx.cambiar();cuadro();assert.equal(ctx.enCapo(),true)
+ ctx.cambiar();cuadro();assert.equal(ctx.enCapo(),false)
+
+ const primero=modelo()
+ driver.movil=primero
+ pas.actualizar();cuadro()
+ assert.equal(p.seat.obj,primero.obj)
+ assert.equal(enviado,primero.obj)
+ assert.deepEqual(argumentos,[.91,.77,2.2,.74,.1])
+
+ // C oculta el carro en cada cuadro, aunque la red restablezca su visibilidad.
+ ctx.cambiar()
+ for(let i=0;i<3;i++){
+  cuadro()
+  assert.equal(primero.obj.visible,false)
+  assert.ok(Math.abs(camera.rotation.x-.12)<1e-9)
+  assert.equal(enviado,null)
+ }
+ ctx.cambiar()
+ assert.equal(primero.obj.visible,true)
+ cuadro();assert.equal(enviado,primero.obj)
+
+ // Cambiar de modelo durante la vista interior no revela el que volvió a la reserva.
+ ctx.cambiar();cuadro()
+ primero.obj.visible=false
+ const segundo=modelo(1.22,5.4,-.3)
+ segundo.obj.scale.set(1,1,2)
+ driver.movil=segundo
+ pas.actualizar();cuadro()
+ assert.equal(primero.obj.visible,false)
+ assert.equal(segundo.obj.visible,false)
+ assert.equal(p.seat.obj,segundo.obj)
+
+ // Un vehículo lejano sigue oculto al salir de la vista interior.
+ cuadro(600);ctx.cambiar()
+ assert.equal(segundo.obj.visible,false)
+ cuadro();assert.equal(segundo.obj.visible,true)
+ assert.deepEqual(argumentos,[1.22,.77,10.8,.74,-.6])
+
+ // Bajar desde la cámara de capó restablece el carro.
+ ctx.cambiar();cuadro()
+ pas.bajar()
+ assert.equal(p.seat,null);assert.equal(ctx.enCapo(),false)
+ assert.equal(segundo.obj.visible,true)
+ cuadro();assert.equal(segundo.obj.visible,true)
+
+ // La desconexión durante la vista interior también restablece la cámara.
+ entrar();ctx.cambiar();cuadro()
+ assert.equal(segundo.obj.visible,false)
+ pas.alSalirJugador('drv')
+ assert.equal(segundo.obj.visible,true)
+ assert.equal(ctx.enCapo(),false)
+
+ // Cabina del autobús sin modelo cargado.
+ entrar()
+ driver.movil=null
+ p.seat.bus={puerta:0,ojo:[0,2,0]}
+ ctx.cambiar();assert.doesNotThrow(()=>cuadro())
+ driver.movil={obj:{visible:true},mover(){}}
+ assert.doesNotThrow(()=>cuadro())
+ ctx.cambiar();cuadro()
+ assert.equal(enviado,null)
+ for(const o of [null,undefined,{visible:true},{}]){
+  assert.doesNotThrow(()=>{vista.fijar(o,1,1,1,1);vista.preparar({valido:true,anterior:new T.Matrix4()})})
+ }
+ pas.bajar()
+ driver.movil=null
+ driver.ve='c/buseta/ffffff';entrar()
+ assert.ok(p.seat.semilargo>5);pas.bajar()
+ driver.ve='m/3';entrar()
+ assert.equal(p.seat.semiancho,.55);pas.bajar()
+
+ // El conductor conserva el comportamiento anterior de su cámara.
+ const propioAuto={obj:new T.Group()}
+ p.seat=propioAuto
+ ctx.cambiar();cuadro()
+ assert.equal(propioAuto.obj.visible,false)
+ ctx.cambiar();cuadro()
+ assert.equal(propioAuto.obj.visible,true)
+ assert.equal(enviado,propioAuto.obj)
+ p.seat=null
 }
 
 await probarDosClientesWs()

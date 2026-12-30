@@ -71,10 +71,14 @@ function crear(){
   pagar(n){if(estado.plata<n)return false;estado.plata-=n;guardar();if(n>0)avisarMov('gasto',n);return true},
   // El cobro y la entrega se guardan juntos; la memoria cambia sólo si se guardó.
   cobrarGuardando(transaccion){
+   const antes=estado.plata
    const r=transaccion({plata:estado.plata,armas:[...estado.armas],balas:estado.balas,chaleco:Math.round(estado.chaleco)})
    if(r.ok){
     estado.plata=r.saldo
     for(const f of oyentes){try{f()}catch(e){console.warn(e)}}
+    const delta=estado.plata-antes
+    if(delta>0)avisarMov('ingreso',delta)
+    else if(delta<0)avisarMov('gasto',-delta)
    }
    return r
   },

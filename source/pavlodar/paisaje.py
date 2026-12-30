@@ -1502,6 +1502,8 @@ def main() -> None:
             cel = celdas.setdefault(cid, {})
             for k, v in dannye.items():
                 cel.setdefault(k, []).extend(v)
+    # Автодром АвтоЦОНа: объекты строятся в dist/paisajePavlodar.js, клетке нужен только признак.
+    celdas.setdefault("157_144", {"avtodrom": True})
     indice = {}
     resumen = {}
     for cid in sorted(celdas):
