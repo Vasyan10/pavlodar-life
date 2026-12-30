@@ -1341,7 +1341,7 @@ function mini(){
  if(!encargo||mision.activa)mision.mini(map,scale)
  else mision.sucio=false
  camello.mini(map,scale);escuela.mini(map,p,scale);red.mini(map,scale);ley.mini(map,scale,puntoMini)
- if(navegacion.marca)navegacion.indicar(map,scale)
+ if(marca)navegacion.indicar(map,scale)
 }
 // Nivel de los ojos a pie: sigue el piso con un retardo de 70 ms para que
 // un cambio de superficie (andén, pasarela, losa) no suba la vista de golpe.
