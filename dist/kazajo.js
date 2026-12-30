@@ -772,5 +772,13 @@ export default {
  "Habla: {nombres}":"Сөйлеп тұр: {nombres}",
  "No se pudo conectar la voz con un jugador cercano":"Жақын ойыншымен дауыс байланысы орнатылмады",
  "Voz activada: se oye a los jugadores cercanos":"Дауыс қосылды: жақын ойыншылар естіледі",
- "Voz desactivada":"Дауыс өшірілді"
+ "Voz desactivada":"Дауыс өшірілді",
+ "Mantén {tecla} para hablar":"Сөйлеу үшін {tecla} пернесін басып тұрыңыз",
+ "Transmitiendo":"Дауыс берілуде",
+ "Apagar la voz":"Дауысты өшіру",
+ "Activar la voz":"Дауысты қосу",
+ "Silenciar a {nombre}":"{nombre} ойыншысының дыбысын өшіру",
+ "Volver a escuchar a {nombre}":"{nombre} ойыншысын қайта есту",
+ "Silenciar":"Дыбысын өшіру",
+ "Silenciado":"Дыбысы өшірулі"
 };

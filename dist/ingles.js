@@ -947,5 +947,13 @@ export default {
  "Habla: {nombres}":"Speaking: {nombres}",
  "No se pudo conectar la voz con un jugador cercano":"Could not connect voice with a nearby player",
  "Voz activada: se oye a los jugadores cercanos":"Voice on: you can hear nearby players",
- "Voz desactivada":"Voice off"
+ "Voz desactivada":"Voice off",
+ "Mantén {tecla} para hablar":"Hold {tecla} to talk",
+ "Transmitiendo":"Transmitting",
+ "Apagar la voz":"Turn voice off",
+ "Activar la voz":"Turn voice on",
+ "Silenciar a {nombre}":"Mute {nombre}",
+ "Volver a escuchar a {nombre}":"Unmute {nombre}",
+ "Silenciar":"Mute",
+ "Silenciado":"Muted"
 }
