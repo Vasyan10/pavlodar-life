@@ -48,7 +48,7 @@ export function estorbo(celda,x,z){
  if(accesos.some(q=>hypot(x-q.x,z-q.z)<3))return 'на месте персонажа'
  return ''
 }
-function hilera(celdas,x,z,n,minimo,ocupados){
+function hilera(celdas,x,z,n,minimo,ocupados,mira){
  const vias=[]
  for(const d of cerca(celdas[0],x,z))for(const [w,,,r,,,nivel] of d[0])if(!nivel)for(let k=1;k<r.length;k++){
   const l=hypot(r[k][0]-r[k-1][0],r[k][1]-r[k-1][1])
@@ -60,6 +60,8 @@ function hilera(celdas,x,z,n,minimo,ocupados){
   for(let t=2;t+(n-1)*PASO<l-2;t++){
    const q=Array.from({length:n},(_,k)=>[a[0]+u*(t+k*PASO)-lado*v*s,a[1]+v*(t+k*PASO)+lado*u*s])
    const d=hypot(q[0][0]-x,q[0][1]-z)
+   // У места появления ряд должен быть перед глазами игрока.
+   if(mira!=null&&q.some(([a,b])=>(a-x)*Math.sin(mira)-(b-z)*Math.cos(mira)<hypot(a-x,b-z)*.75))continue
    if(d<minimo||mejor&&d>=mejor.d||q.some(([x,z])=>ocupados.some(o=>hypot(x-o[0],z-o[1])<PASO)||celdas.some(c=>estorbo(c,x,z))))continue
    // Вперёд = (sin a, -cos a); направляем к дороге.
    const giro=atan2(lado*v,lado*u)
@@ -71,11 +73,11 @@ function hilera(celdas,x,z,n,minimo,ocupados){
 }
 if(process.argv[1]===new URL(import.meta.url).pathname){
  const celdas=[new URL('../../dist/',import.meta.url),...process.argv.slice(2).map(p=>new URL('file://'+p.replace(/\/?$/,'/')))].map(lector)
- const D=SERVICIOS.destinos,[x,z]=PAVLODAR.spawn
+ const D=SERVICIOS.destinos,[x,z,mira]=PAVLODAR.spawn
  const puntos=[]
  // Номера моделей из rides.js (0–2 велосипеды, остальные мотоциклы), чтобы в каждой группе было из чего выбрать.
- for(const [nombre,a,b,ids] of [['место появления',x,z,[0,3,9]],['место появления из Pull Request №6',39999,39987.2,[4,1,7]],[D.torre90.nombre,D.torre90.x,D.torre90.z,[2,8]],[D.parque93.nombre,D.parque93.x,D.parque93.z,[5,6]]]){
-  const {d,q}=hilera(celdas,a,b,ids.length,5,puntos)
+ for(const [nombre,a,b,ids,giro] of [['место появления',x,z,[0,3,9],mira],['место появления из Pull Request №6',39999,39987.2,[4,1,7],-1.649],[D.torre90.nombre,D.torre90.x,D.torre90.z,[2,8]],[D.parque93.nombre,D.parque93.x,D.parque93.z,[5,6]]]){
+  const {d,q}=hilera(celdas,a,b,ids.length,5,puntos,giro)
   console.log(nombre+': '+ids.length+' шт., '+d.toFixed(1)+' м',JSON.stringify(q));q.forEach((r,i)=>{puntos[ids[i]]=r})
  }
  writeFileSync(new URL('../../dist/monturasPavlodar.js',import.meta.url),'// Создано source/pavlodar/monturas.mjs по карте OpenStreetMap. [x, z, направление]\nexport const MONTURAS='+JSON.stringify(puntos)+'\n')
