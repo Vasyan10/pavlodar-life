@@ -233,7 +233,7 @@ function cityCentre(b,ring,nivel){
   }
   for(let k=0;k<N;k++){
    const t0=k/N,t1=(k+1)/N
-   curva(t0,t1,BAJO,HR,.0,GRIS,'cement')
+   curva(t0,t1,BAJO,HR,.0,GRIS,'solid')
    // два пояса окон
    curva(t0,t1,4.3,7.3,.10,0x7d8986,'glass')
    curva(t0,t1,8.2,11.2,.10,0x7d8986,'glass')
@@ -243,9 +243,9 @@ function cityCentre(b,ring,nivel){
   // пояса перекрытий
   for(let k=0;k<N;k++){
    const t0=k/N,t1=(k+1)/N
-   curva(t0,t1,3.6,4.3,.20,GRIS_T,'cement')
-   curva(t0,t1,7.3,8.2,.20,BLANCO,'cement')
-   curva(t0,t1,11.2,HR,.20,GRIS,'cement')
+   curva(t0,t1,3.6,4.3,.20,0xe4e6e5,'solid')
+   curva(t0,t1,7.3,8.2,.20,0xe8eae9,'solid')
+   curva(t0,t1,11.2,HR,.22,0xe6e8e7,'solid')
   }
   // крыша дуги
   for(let k=0;k<N;k++){
@@ -255,7 +255,7 @@ function cityCentre(b,ring,nivel){
   // колонны входа
   for(const t of [.18,.38,.62,.82]){
    const [s,d]=arco(t)
-   cajaEje(b,f,s,1.8,d+.35,.55,4.0,.55,0xd9d9d6,'cement')
+   cajaEje(b,f,s,1.8,d+.35,.55,4.0,.55,0xe2e3e1,'solid')
   }
   // козырёк над входом
   {
@@ -264,10 +264,23 @@ function cityCentre(b,ring,nivel){
    b.face('cement',[P(sa,3.55,da+1.9),P(sa,3.75,da+1.9),P(se,3.75,de+1.9),P(se,3.55,de+1.9)],BLANCO)
   }
   if(mats.spawnLetreros){
-   // отдельные цветные буквы на кромке крыши, без тёмной подложки
-   const t0=.2,t1=.8
-   const [sa,da]=arco(t0),[se,de]=arco(t1)
-   letrero(b,f,sa,se,HR+.05,HR+2.1,Math.max(da,de)+.28,A.yaya)
+   // буквы на лицевой стороне верхнего изогнутого парапета, без тёмной подложки
+   const t0=.08,t1=.92
+   const [rx,ry,rw,rh]=A.yaya
+   const seg=detalle?10:6
+   for(let k=0;k<seg;k++){
+    const u0=t0+(t1-t0)*k/seg,u1=t0+(t1-t0)*(k+1)/seg
+    const [sa,da]=arco(u0),[se,de]=arco(u1)
+    const P=f.p
+    const dd=.32
+    let q=[P(sa,11.24,da+dd),P(sa,12.76,da+dd),P(se,12.76,de+dd),P(se,11.24,de+dd)]
+    // s растёт влево для смотрящего снаружи: текстура слева направо
+    const a0=(k)/seg,a1=(k+1)/seg
+    const U=(t)=> (rx+rw*(1-t))/2048
+    const vBot=1-(ry+rh)/1664, vTop=1-ry/1664
+    const uvs=[U(a0),vBot,U(a0),vTop,U(a1),vTop,U(a1),vBot]
+    b.face('spawnLuz',q,0xffffff,uvs)
+   }
   }
   // низкие ступени перед скруглённым входом
   {
@@ -276,16 +289,17 @@ function cityCentre(b,ring,nivel){
    for(const [y0,y1,d0,d1] of pasos)bloque(b,f,sa,se,y0,y1,d0,d1,0xc5c7c4,'solid')
   }
  }
- // --- ребро 4: северный торец выступа у скруглённого объёма, тёмное стекло ---
+ // --- ребро 4: северный торец у скругления. По Y01/Y02 стена в основном светло-серая,
+ // узкая тёмная стеклянная полоса у внутреннего угла (начало ребра, стык с ребром 3).
+ // Дальняя часть к дуге на фото видна хуже: светлая облицовка там — допущение.
  {
   const f=e4,L=f.L
-  muroLiso(b,f,H,0x243644,'glass')
-  panel(b,f,.15,L-.15,BAJO,3.25,.10,PIEDRA,'solid')
-  bloque(b,f,0,L,3.38,4.52,.08,.55,BLANCO,'cement')
-  panel(b,f,.2,L-.2,4.68,H-.35,.10,0x2a4254,'glass')
+  muroLiso(b,f,H,0xd5d7d6,'solid')
+  panel(b,f,.12,1.55,BAJO,H-.25,.10,0x243644,'glass')
+  panel(b,f,1.7,L-.12,BAJO,3.25,.10,0xc9cbca,'solid')
+  bloque(b,f,0,L,4.18,5.22,.08,.55,0xe8eae9,'solid')
   if(detalle){
-   for(let s=1.6;s<L-.4;s+=2.3)bloque(b,f,s-.05,s+.05,4.7,H-.4,.16,.24,0x1b2329,'solid')
-   for(const y of [7.5,7.72,7.94,10.45,10.67,10.89])bloque(b,f,.25,L-.25,y,y+.07,.16,.24,0x151c22,'solid')
+   for(const y of [7.55,7.78,8.01,10.5,10.73,10.96])panel(b,f,.18,1.48,y,y+.06,.16,0x151c22,'solid')
   }
  }
  // --- ребро 3: стеклянный фасад и куб ---
@@ -297,13 +311,13 @@ function cityCentre(b,ring,nivel){
   panel(b,f,sC,L,BAJO,3.28,.10,PIEDRA,'solid')
   if(detalle)for(let s=sC+2.4;s<L-.4;s+=2.4)bloque(b,f,s-.03,s+.03,BAJO,3.22,.16,.20,0x556058,'solid')
   // белый выступающий пояс, один объём
-  bloque(b,f,sC-.15,L,3.38,4.52,.06,.62,BLANCO,'cement')
+  bloque(b,f,sC-.15,L,4.18,5.22,.06,.62,0xe8eae9,'solid')
   // тёмное стекло
-  panel(b,f,sC,L,4.62,11.22,.10,VIDRIO,'glass')
+  panel(b,f,sC,L,5.32,11.22,.10,VIDRIO,'glass')
   // вертикальные стойки крупными секциями
-  if(detalle)for(let s=sC+3.1;s<L-.6;s+=3.1)bloque(b,f,s-.05,s+.05,4.66,11.18,.18,.26,0x1b2329,'solid')
+  if(detalle)for(let s=sC+1.45;s<L-.5;s+=1.45)panel(b,f,s-.035,s+.035,4.66,11.18,.20,0x1b2329,'solid')
   // две группы горизонтальных ламелей: под бронзовым поясом и посередине
-  for(const y of [10.42,10.64,10.86,7.42,7.64,7.86])bloque(b,f,sC+.15,L-.15,y,y+.08,.18,.26,0x151c22,'solid')
+  for(const y of [10.28,10.42,10.56,10.70,10.84,7.28,7.42,7.56,7.70,7.84])panel(b,f,sC+.15,L-.15,y,y+.055,.20,0x151c22,'solid')
   // ламели с вывеской: без коричневой подложки, текстура непрозрачная
   if(mats.spawnLetreros)letrero(b,f,sC,L,11.28,H+.28,.20,A.lamas)
   else panel(b,f,sC,L,11.28,H+.28,.20,0x8a5a3c)
@@ -313,31 +327,42 @@ function cityCentre(b,ring,nivel){
   }
   // центральный вход: стеклянная дверь в цоколе
   const sDoor=L-14.25
-  panel(b,f,sDoor-2.15,sDoor+2.15,.15,3.22,.22,0x1a242c,'glass')
-  bloque(b,f,sDoor-2.3,sDoor-2.12,.15,3.28,.18,.28,0x151a1e,'solid')
-  bloque(b,f,sDoor+2.12,sDoor+2.3,.15,3.28,.18,.28,0x151a1e,'solid')
-  bloque(b,f,sDoor-2.3,sDoor+2.3,3.18,3.32,.18,.28,0x151a1e,'solid')
+  panel(b,f,sDoor-2.15,sDoor+2.15,1.72,4.12,.22,0x1a242c,'glass')
+  bloque(b,f,sDoor-2.3,sDoor-2.12,1.72,4.14,.18,.28,0x151a1e,'solid')
+  bloque(b,f,sDoor+2.12,sDoor+2.3,1.72,4.14,.18,.28,0x151a1e,'solid')
+  bloque(b,f,sDoor-2.3,sDoor+2.3,4.08,4.16,.18,.28,0x151a1e,'solid')
 
   // Терраса: три широкие ступени вдоль центрального фасада.
   // Верхняя площадка на 0.66 м, наружный край около 5.4 м от стены.
-  const ter=[[0,.28,3.7,5.4],[0,.56,2.15,3.78],[0,.84,.55,2.23]]
-  for(const [y0,y1,d0,d1] of ter)bloque(b,f,sC+.2,L-.15,y0,y1,d0,d1,0xd0d2ce,'solid')
+  const ter=[[0,.28,3.7,5.4],[0,.56,2.15,3.78],[0,.84,.10,2.23]]
+  for(const [y0,y1,d0,d1] of ter)bloque(b,f,sC+.2,L-.15,y0,y1,d0,d1,0xb3b6b3,'solid')
   // Марш к двери: поднимается с террасы к порогу.
-  const nEsc=8,yTer=.84,yPor=1.95,dTop=.62,dBot=3.55
+  const nEsc=8,yTer=.84,yPor=1.72,dTop=.12,dBot=3.55
   for(let k=0;k<nEsc;k++){
    const y1=yTer+(yPor-yTer)*(k+1)/nEsc
    const d1=dBot-(dBot-dTop)*k/nEsc
    const d0=dBot-(dBot-dTop)*(k+1)/nEsc
-   bloque(b,f,sDoor-4.3,sDoor+4.3,yTer-.02,y1,d0,d1+.04,0xc9cbc7,'solid')
+   bloque(b,f,sDoor-4.3,sDoor+4.3,yTer-.02,y1,d0,d1+.04,0xb0b3b0,'solid')
   }
-  // поручни по сторонам марша
+  // поручни идут по уклону марша и опираются на стойки
   for(const ss of [sDoor-4.15,sDoor+4.15]){
-   bloque(b,f,ss-.04,ss+.04,yPor+.85,yPor+.95,dTop,dBot,0xc5c8c6,'solid')
-   for(const d of [dTop+.15,(dTop+dBot)/2,dBot-.15]){
-    const t=(d-dTop)/(dBot-dTop)
-    const yb=yPor-(yPor-yTer)*t
-    bloque(b,f,ss-.03,ss+.03,yb,yb+.9,d-.03,d+.03,0xc5c8c6,'solid')
+   const posts=[dTop+.18,(dTop+dBot)/2,dBot-.18]
+   const ySurf=d=>{const t=(d-dTop)/(dBot-dTop);return yPor-(yPor-yTer)*t}
+   for(const d of posts){
+    const yb=ySurf(d)
+    bloque(b,f,ss-.03,ss+.03,yb,yb+.88,d-.03,d+.03,0xc5c8c6,'solid')
    }
+   const dA=posts[0], dB=posts[posts.length-1]
+   const yA=ySurf(dA)+.84, yB=ySurf(dB)+.84
+   const P=f.p
+   const th=.045
+   const q1=[P(ss-th,yA,dA),P(ss+th,yA,dA),P(ss+th,yB,dB),P(ss-th,yB,dB)]
+   const q2=[P(ss-th,yA-.07,dA),P(ss+th,yA-.07,dA),P(ss+th,yB-.07,dB),P(ss-th,yB-.07,dB)]
+   b.face('solid',q1,0xd0d2d0)
+   b.face('solid',q1.slice().reverse(),0xd0d2d0)
+   b.face('solid',q2,0xc5c8c6)
+   b.face('solid',[P(ss-th,yA-.07,dA),P(ss-th,yA,dA),P(ss-th,yB,dB),P(ss-th,yB-.07,dB)],0xc5c8c6)
+   b.face('solid',[P(ss+th,yA,dA),P(ss+th,yA-.07,dA),P(ss+th,yB-.07,dB),P(ss+th,yB,dB)],0xc5c8c6)
   }
 
   // куб: выступает вперёд, стеклянный вход внизу, коричневая полоса у северного края
@@ -352,9 +377,9 @@ function cityCentre(b,ring,nivel){
   panel(b,f,.0,.55,BAJO,HC,dK+.08,0x6e4630,'solid')
   // вход куба
   panel(b,f,sC*.38,sC*.72,BAJO,2.7,dK+.10,0x152028,'glass')
-  for(let s=2.0;s<sC-.4;s+=2.4)bloque(b,f,s-.05,s+.05,BAJO,HC-.15,dK+.08,dK+.16,0x1b2329,'solid')
+  for(let s=1.5;s<sC-.3;s+=1.5)panel(b,f,s-.035,s+.035,BAJO,HC-.15,dK+.12,0x1b2329,'solid')
   for(const y of [3.5,6.6,9.7,12.6])bloque(b,f,.2,sC-.1,y,y+.08,dK+.08,dK+.16,0x151c22,'solid')
-  for(const y of [10.42,10.64,10.86,7.42,7.64,7.86])bloque(b,f,.25,sC-.15,y,y+.07,dK+.10,dK+.18,0x12181c,'solid')
+  for(const y of [10.28,10.42,10.56,10.70,10.84,7.28,7.42,7.56,7.70,7.84])panel(b,f,.25,sC-.15,y,y+.05,dK+.14,0x12181c,'solid')
   bloque(b,f,-.05,sC+.05,HC,HC+.28,dK-.12,dK+.12,0x23292d,'solid')
   // крыша выступа и прежняя плита над кубом
   {
