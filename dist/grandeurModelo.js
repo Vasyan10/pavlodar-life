@@ -30,7 +30,7 @@ function decodificar(datos,base,[desde,nv,ni],escala,marcas){
 
 export async function cargarGrandeur(leer,version=''){
  try{
-  const ab=await leer('autos/grandeur2017.bin'+version,'arrayBuffer')
+  const ab=await leer('autos/grandeur2017.bin'+version+(version?'&':'?')+'g=eca86e9f26','arrayBuffer')
   const dv=new DataView(ab)
   const hLen=dv.getUint32(0,true)
   const jsonText=new TextDecoder('utf-8').decode(new Uint8Array(ab,4,hLen))

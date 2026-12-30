@@ -309,7 +309,7 @@ export function patrullaReal(clave){
  return patrullas.get(clave)
 }
 // Ficha de un modelo: ejes, caja y, en motos y bicicletas, ruedas y montura.
-export const datosAuto=clave=>clave==='grandeur2017'?grandeurMeta():indice?.[clave]
+export const datosAuto=clave=>clave==='grandeur2017'?(grandeurMeta()||indice?.mazda3||null):indice?.[clave]
 // Hasta dos descargas en paralelo. Cada parte se convierte en un turno
 // ocioso, incluso cuando varias respuestas llegan en el mismo cuadro.
 const cola=[],avisos=new Map()
@@ -368,7 +368,7 @@ async function pedir(){
  }
 }
 export function autoListo(clave,solicitar=true){
- if(clave==='grandeur2017')return grandeurListo()
+ if(clave==='grandeur2017')return grandeurListo()||!!indice?.mazda3
  if(cercanos.has(clave))return !!cercanos.get(clave)
  if(solicitar&&indice?.[clave]?.cerca){
   const fallo=reintentos.get(clave)
@@ -391,7 +391,17 @@ export function prepararModeloAuto(clave){
 // Mismo contrato que plantilla() en cars.js: piezas por material y los
 // cuatro datos de las ruedas (media vía, radio, eje delantero y trasero).
 export function autoReal(clave,detalle){
- if(clave==='grandeur2017')return grandeurReal(detalle)
+ if(clave==='grandeur2017'){
+  const propio=grandeurReal(detalle)
+  if(propio)return propio
+  // Если grandeur2017.bin не загрузился, кузов Mazda 3, но ключ остаётся grandeur2017,
+  // иначе revestirAuto/prestar отказываются выдать машину.
+  if(!grandeurListo()){
+   const запас=autoReal('mazda3',detalle)||(!detalle?null:autoReal('mazda3',false))
+   if(запас)return {...запас,real:'grandeur2017'}
+  }
+  return null
+ }
  const meta=indice?.[clave]
  if(!meta?.lejos||!meta?.cerca)return null
  const k=clave+(detalle?'|cerca':'|lejos')
