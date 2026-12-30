@@ -2,10 +2,11 @@
 // Claves separadas por cuenta; el formato de los guardados existentes no cambia.
 import {leerPartida,guardarPartida,leerInicioCuenta,guardarInicioCuenta} from './almacenCuenta.js'
 import {registrarLugar} from './lugaresJuego.js'
-import {ENTRADA_AUTOCZON} from './datosAutoescuela.js'
-export {ENTRADA_AUTOCZON}
 
 export const SALDO_INICIAL=50000
+
+// Entrada del АвтоЦОН: aquí también será el registro para el examen.
+export const ENTRADA_AUTOCZON=Object.freeze({x:40325.0,z:36650.2,nombre:'АвтоЦОН'})
 
 export const MISION_INICIAL=Object.freeze({
  id:'inicio-autoczon',
