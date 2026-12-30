@@ -332,6 +332,19 @@ export function solidoSuelto(x,z,ancho,largo,giro=0){
   c.claves.length=c.objetos.length=0
  }
 }
+// Круглые препятствия ландшафта: те же круги и тот же пространственный индекс,
+// что у штатных деревьев игры. Снимаются вместе с сектором ландшафта.
+export function stolbSuelto(x,z,radio){
+ const o={x,z,radio,cupo:sueltos},claves=[]
+ insertar(null,o,x-radio,z-radio,x+radio,z+radio)
+ for(let i=floor((x-radio)/16);i<=floor((x+radio)/16);i++)
+  for(let j=floor((z-radio)/16);j<=floor((z+radio)/16);j++)claves.push(i*8192+j)
+ return ()=>{
+  ultimoSolido=undefined
+  for(const k of claves){const q=solidos.get(k);q?.delete(o);if(q&&!q.size)solidos.delete(k)}
+  claves.length=0
+ }
+}
 // Las patrullas no pertenecen al parque de vehículos conducibles.
 export const patrullas=[]
 function tocaPatrulla(x,z,r,nivel,except){
