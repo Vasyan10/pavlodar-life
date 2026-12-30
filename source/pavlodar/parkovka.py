@@ -3,6 +3,7 @@
 Читает map-source/pavlodar_osm_parking.json.gz и пишет dist/pavlodar-parking/.
 Дороги, dist/pavlodar/, compilar.py и relieve.js не меняет.
 Первый выпуск: отдельные площадки в центре Павлодара.
+Второй выпуск: площадки у торговых центров и основных улиц в других частях города.
 Придорожные карманы (parking=street_side / lane / on_street) не входят.
 
 Запуск из корня репозитория:
@@ -32,6 +33,16 @@ VYBRANY = {
     355267625, 436113607, 436114647, 842201402,
     356710982, 1175259282, 1533313035, 1538316838, 1533348885,
 }
+# Вторая очередь: площадки у торговых центров и основных улиц.
+VTORAYA = {
+    1538460595, 1173375827, 339315867, 390812399, 420886897,
+    169862101, 965139827, 169862099, 390812398, 390812400,
+    397806024, 1466980279, 605260807, 1562190095, 1594540167,
+    1476427773, 1563004099, 1562190180, 1562190185, 171585068,
+    1562255744, 532002360, 1466527144, 390854383, 1466527138,
+    1579660095, 425693297, 1505852962, 1562190053, 1505852964,
+}
+VYBRANY |= VTORAYA
 KOSYE = set()
 
 
@@ -316,7 +327,7 @@ def main():
         cx = sum(p[0] for p in pts) / len(pts)
         cz = sum(p[1] for p in pts) / len(pts)
         x0, z0, x1, z1 = OKNO
-        if not (x0 <= cx <= x1 and z0 <= cz <= z1):
+        if e['id'] not in VTORAYA and not (x0 <= cx <= x1 and z0 <= cz <= z1):
             propushcheno['vne_okna'] += 1
             continue
         if e['id'] not in VYBRANY:
@@ -354,7 +365,7 @@ def main():
         'source': 'OpenStreetMap contributors, Overpass API',
         'license': 'ODbL-1.0',
         'osm_timestamp': syrye.get('osm3s', {}).get('timestamp_osm_base'),
-        'scope': 'отдельные площадки в центре Павлодара; придорожные карманы не входят',
+        'scope': 'отдельные площадки в Павлодаре; придорожные карманы не входят',
         'lots': [l['id'] for l in loty],
         'skipped': propushcheno,
         'cells': indeks,

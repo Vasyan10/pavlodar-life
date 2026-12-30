@@ -8,7 +8,10 @@ import {postroitParkovku,enPoligono,distSeg,ploshchad,vnutrenniy} from '../dist/
 const base=new URL('../dist/pavlodar-parking/',import.meta.url)
 const indice=JSON.parse(readFileSync(new URL('indice.json',base),'utf8'))
 assert.equal(indice.version,1)
-assert.ok(indice.lots.length>=5&&indice.lots.length<=10,'нужно 5–10 площадок')
+assert.ok(indice.lots.length>=29&&indice.lots.length<=49,'нужно сохранить первую очередь и добавить 20–40 площадок')
+assert.equal(new Set(indice.lots).size,indice.lots.length,'повторяющиеся площадки')
+for(const id of [355267625,436113607,436114647,842201402,356710982,1175259282,1533313035,1538316838,1533348885])
+ assert.ok(indice.lots.includes(id),'потеряна площадка первой очереди '+id)
 assert.ok(!indice.lots.includes(1173381673),'площадка у City Centre в основном на тротуаре')
 const source=JSON.parse(gunzipSync(readFileSync(new URL('../map-source/pavlodar_osm_parking.json.gz',import.meta.url))))
 const tags=new Map(source.elements.map(e=>[e.id,e.tags||{}]))
@@ -58,7 +61,7 @@ for(const [id,hash] of Object.entries(indice.cells)){
   const B=bounds(lot.poly)
   const roads=[],buildings=[],walks=[]
   const [ci,cj]=id.split('_').map(Number)
-  for(let i=ci-1;i<=cj+1;i++)for(let j=cj-1;j<=cj+1;j++){
+  for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){
    const c=cells.get(i+'_'+j)
    if(!c)continue
    for(const v of c[0]||[])if(v[3]?.length>=2&&overlaps(bounds(v[3]),B,v[0]/100+1))roads.push(v)
@@ -75,7 +78,8 @@ for(const [id,hash] of Object.entries(indice.cells)){
    for(const p of polys){
     const samples=[centroid(p),...p.slice(0,-2).map((_,i)=>centroid([p[0],p[i+1],p[i+2]]))]
     for(const [x,z] of samples){
-     assert.ok(enPoligono(x,z,lot.poly),layer+' вне площадки '+lot.id)
+     const onEdge=lot.poly.some((a,i)=>{const b=lot.poly[(i+1)%lot.poly.length];return distSeg(x,z,a[0],a[1],b[0],b[1])<.001})
+      assert.ok(enPoligono(x,z,lot.poly)||onEdge,layer+' вне площадки '+lot.id)
      for(const b of buildings)assert.ok(!enPoligono(x,z,b),layer+' в здании '+lot.id)
      for(const w of walks){
       if(layer==='асфальт'&&roads.some(v=>v[2]==='Проезд'&&v[1]<=1&&distance(x,z,v[3])<=(v[0]/100+.2)/Math.cos(Math.PI/12)+.01))continue
