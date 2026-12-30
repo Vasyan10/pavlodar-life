@@ -1439,6 +1439,6 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
      }
    }
    }finally{if(snyatPolosy)snyatPolosy()}
-   if(tipZh===9&&nivel===2)detalDoma9(b,predio,ring,frentes,alto,sector,variantDoma(predio))
+   if(tipZh===9&&nivel===2)detalDoma9(b,ring,alto,variantDoma(predio))
  }
 }
