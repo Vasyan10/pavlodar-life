@@ -17,6 +17,7 @@ import {calleCercana,bloqueo,SIN_CALLE} from './espacio.js'
 import {interiorMapa} from './cobertura.js'
 import {tr} from './idioma.js'
 import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
+import {avisoSinLicencia} from './accesoVehiculo.js'
 import {PAGO_REPARTO,DISTANCIAS_BICI,esBici,estacionBiciCercana} from './courierBici.js'
 import {distancia} from './cartografia.js'
 import {segun} from './leyendas.js'
@@ -233,9 +234,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  // Доставка на мотоцикле требует водительских прав, как такси. Без прав остаётся только велосипед (esBici).
  const necesitaLicenciaMoto=(tipo,c)=>repartoBici&&tipo==='domicilio'&&!!c?.ride&&!esBici(c)&&!tieneLicencia()
  function avisarLicenciaMoto(){
-  const lugar=etiquetaLugar('autoczon')
-  const marcado=marcarLugar('autoczon')
-  const avisoLic=tr(marcado?'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.':'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}.',{lugar})
+  const avisoLic=avisoSinLicencia()
   return say(avisoLic+' '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)}))
  }
 
@@ -248,9 +247,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(necesitaLicenciaMoto(tipo,p.seat))return avisarLicenciaMoto()
   if(soloCentro?.has(tipo)){
    if(!tieneLicencia()){
-    const lugar=etiquetaLugar('autoczon')
-    const marcado=marcarLugar('autoczon')
-    const avisoLic=tr(marcado?'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.':'Para trabajar de conductor necesitas licencia de conducir. Rinde el examen aquí: {lugar}.',{lugar})
+    const avisoLic=avisoSinLicencia()
     return say(repartoBici?avisoLic+' '+tr('Sin licencia puedes repartir en bicicleta: {lugar}.',{lugar:etiquetaLugar(estacionBiciCercana(p).id)}):avisoLic)
    }
    const lugar=etiquetaLugar('centroTrabajo')
