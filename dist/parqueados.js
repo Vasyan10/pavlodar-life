@@ -1,4 +1,5 @@
 import {cierre} from './calzadaCerrada.js'
+import {sinParqueoAutodromo} from './zonaAutodromo.js'
 import {R} from './nivelGrafico.js'
 import {cars, traffic, ubicarAuto, revestirAuto} from './cars.js'
 import {registrarLote, cuposCerca, ocuparCupo, dejarCupo, reponer, reponerTodo} from './cupos.js'
@@ -73,7 +74,7 @@ export function estacionados(datos,px,pz,r) {
       }
     }
   }
-  return lista
+  return lista.filter(([x,z])=>!sinParqueoAutodromo(x,z))
 }
 
 function preparar(datos) {
@@ -149,7 +150,7 @@ function opciones(red,p,radio,dx,dz) {
         const desviacion=lado*(w-1.06)
         const X=centroX-v*desviacion+u*holgura, Z=centroZ+u*desviacion+v*holgura
         const d2=(X-p.x)**2+(Z-p.z)**2
-        if (d2<3.7**2 || d2>radio**2 || cierre.dentro?.(X,Z) || juntoACruce(red,s,X,Z) || vProezdeArki(X,Z)) continue
+        if (d2<3.7**2 || d2>radio**2 || sinParqueoAutodromo(X,Z) || cierre.dentro?.(X,Z) || juntoACruce(red,s,X,Z) || vProezdeArki(X,Z)) continue
         if (manual!==undefined) {
           const vado=manual===1?vado16:vado17, costado=Math.sign(X-centroX)
           if (vado(costado,Z-3) || vado(costado,Z) || vado(costado,Z+3)) continue
@@ -164,6 +165,7 @@ function opciones(red,p,radio,dx,dz) {
 }
 
 function libre({x,z,a,u,v,privado},p) {
+  if(sinParqueoAutodromo(x,z))return false
   if (abs(p.x-x)<3.8 && abs(p.z-z)<3.8) return false
   for (const lista of [cars,traffic]) for (const q of lista) {
     if (!q.obj.visible && q!==p.seat || abs(q.nivel||0)>2.4) continue
@@ -248,7 +250,7 @@ export function parqueados(crear,mobile) {
     cuposCerca(p.x,p.z,relevo+9,cercanos)
     const lista=[]
     for(const c of cercanos){
-      if(!c.modelo||c.lejano||c.vacio||c.auto&&(!c.ocupado||!intacto(c.auto)||c.auto===p.seat))continue
+      if(sinParqueoAutodromo(c.x,c.z)||!c.modelo||c.lejano||c.vacio||c.auto&&(!c.ocupado||!intacto(c.auto)||c.auto===p.seat))continue
       const x=c.x-p.x,z=c.z-p.z,d=hypot(x,z)
       if(d>alcance(c)+(c.auto?8:0))continue
       c.orden=(d<11||x*fx+z*fz>.3*d?d:d*1.5)-(c.auto?6:0)
@@ -325,7 +327,7 @@ export function parqueados(crear,mobile) {
       if (posiciones.has(q)) {
         const distancia2=(q.x-p.x)**2+(q.z-p.z)**2,c=enCupo.get(q),relevado=c?.modelo&&!c.lejano&&c.ocupado&&intacto(q)
         // Al abrir la ciclovía se van los que estaban parqueados en esa calzada.
-        if (cierre.dentro?.(q.x,q.z)&&intacto(q)) {quitar(q);libres.push(q);continue}
+        if ((cierre.dentro?.(q.x,q.z)||sinParqueoAutodromo(q.x,q.z)&&!q.deGaraje)&&intacto(q)) {quitar(q);libres.push(q);continue}
         const maximo=!intacto(q) ? 240 : relevado ? alcance(c)+9 : retencion
         // Liberar antes los cupos que ya quedaron fuera de cámara y
         // detrás del carro. Conservar los que el jugador ha movido.
