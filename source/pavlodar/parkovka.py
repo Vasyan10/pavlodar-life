@@ -35,12 +35,11 @@ VYBRANY = {
 }
 # Вторая очередь: площадки у торговых центров и основных улиц.
 VTORAYA = {
-    1538460595, 1173375827, 339315867, 390812399, 420886897,
-    169862101, 965139827, 169862099, 390812398, 390812400,
-    397806024, 1466980279, 605260807, 1562190095, 1594540167,
-    1476427773, 1563004099, 1562190180, 1562190185, 171585068,
-    1562255744, 532002360, 1466527144, 390854383, 1466527138,
-    1579660095, 425693297, 1505852962, 1562190053, 1505852964,
+    1538460595, 339315867, 390812399, 420886897, 169862101,
+    169862099, 390812398, 390812400, 397806024, 1466980279,
+    605260807, 1562190095, 1594540167, 1476427773, 1563004099,
+    1562190180, 1562190185, 171585068, 1562255744, 532002360,
+    1466527144, 390854383, 1579660095, 1562190053, 1505852964,
 }
 VYBRANY |= VTORAYA
 KOSYE = set()
@@ -301,6 +300,71 @@ def razmetka(pts, roads, buildings, walks):
     return best_lines
 
 
+def zapasnaya_razmetka(pts, roads, buildings, walks):
+    """Дополнительный поиск мест для новой площадки, если основной ряд занят тротуаром."""
+    bounds = ramka(pts)
+    obs = [(ramka(p), p) for p in buildings + walks]
+    rd = [(ramka(v[3]), v) for v in roads if not (len(v) > 6 and v[6])]
+
+    def free(x, z):
+        if not vnutri(x, z, pts):
+            return False
+        for b, p in obs:
+            if b[0] <= x <= b[2] and b[1] <= z <= b[3] and vnutri(x, z, p):
+                return False
+        for b, v in rd:
+            r = v[0] / 100 + .3
+            if b[0] - r <= x <= b[2] + r and b[1] - r <= z <= b[3] + r:
+                q = v[3]
+                if any(rasstoyanie(x, z, q[k - 1], q[k]) < r for k in range(1, len(q))):
+                    return False
+        return True
+
+    base = dlinneyshaya(pts)
+    best = []
+    for ang in (base, base + math.pi / 2):
+        ux, uz = math.cos(ang), math.sin(ang)
+        nx, nz = -uz, ux
+        ss = [x * ux + z * uz for x, z in pts]
+        ts = [x * nx + z * nz for x, z in pts]
+        s0, s1, t0, t1 = min(ss), max(ss), min(ts), max(ts)
+        chosen = []
+        t = t0 + .5
+        while t + 4 <= t1 + .01:
+            row = []
+            run = []
+            cache = {}
+
+            def line_ok(s):
+                key = round(s, 3)
+                if key not in cache:
+                    cache[key] = all(free((s * ux) + tt * nx, s * uz + tt * nz)
+                                     for tt in (t + k * .25 for k in range(17)))
+                return cache[key]
+
+            s = s0 + .5
+            while s <= s1 - .5:
+                if line_ok(s):
+                    run.append(s)
+                else:
+                    if len(run) > len(row):
+                        row = run
+                    run = []
+                s += 1.35
+            if len(run) > len(row):
+                row = run
+            if len(row) >= 3:
+                for s in row[::2]:
+                    chosen.append([round(s * ux + t * nx, 2), round(s * uz + t * nz, 2),
+                                   round(s * ux + (t + 4) * nx, 2), round(s * uz + (t + 4) * nz, 2)])
+                t += 10
+            else:
+                t += 1
+        if len(chosen) > len(best):
+            best = chosen
+    return best
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--dist', type=Path, default=RAIZ / 'dist')
@@ -335,12 +399,39 @@ def main():
             continue
         cid = celda_de(cx, cz)
         roads, buildings, walks, extra = okruzhenie(pts, cid)
+        bordyury = None
+        if e['id'] in VTORAYA:
+            bordyury = []
+            i, j = map(int, cid.split('_'))
+            for a in range(i - 1, i + 2):
+                for b in range(j - 1, j + 2):
+                    other = f'{a}_{b}'
+                    for line in kletka(other)[4]:
+                        if len(line) < 2 or not ryadom(ramka(line), ramka(pts), 3):
+                            continue
+                        if other != cid:
+                            extra.setdefault('curbs', []).append(line)
+                        for u, v in zip(line, line[1:]):
+                            dx, dz = v[0] - u[0], v[1] - u[1]
+                            l = math.hypot(dx, dz)
+                            if l < .02:
+                                continue
+                            nx, nz = -dz / l * 2.57, dx / l * 2.57
+                            strip = [u, v, [v[0] + nx, v[1] + nz], [u[0] + nx, u[1] + nz]]
+                            if ryadom(ramka(strip), ramka(pts)):
+                                bordyury.append(strip)
+            walks = walks + bordyury
+        lines = razmetka(pts, roads, buildings, walks)
+        if bordyury is not None and len(lines) < 3:
+            lines = zapasnaya_razmetka(pts, roads, buildings, walks)
         lot = {
             'id': e['id'],
             'poly': [[round(x, 2), round(z, 2)] for x, z in pts],
-            'lines': razmetka(pts, roads, buildings, walks),
+            'lines': lines,
             'kosaya': e['id'] in KOSYE,
         }
+        if bordyury is not None:
+            lot['bordyury'] = True
         if any(extra.values()):
             lot['extra'] = extra
         loty.append(lot)
