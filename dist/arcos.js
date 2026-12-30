@@ -6,6 +6,7 @@ import {ARCOS} from './arcosDatos.js'
 
 const EPS=1e-6
 const NIZ=-3
+const STENA_NIZ=-0.36
 
 function ploschady(poly){
  let s=0
@@ -14,7 +15,7 @@ function ploschady(poly){
 }
 
 // Полупространства призмы проёма: внутри, если все значения >= 0.
-function prizma(poly,h){
+function prizma(poly,h,eje){
  const p=ploschady(poly)>0?poly:poly.slice().reverse()
  const pl=[]
  for(let i=0;i<p.length;i++){
@@ -23,10 +24,10 @@ function prizma(poly,h){
   // внутренняя нормаль слева от направления обхода против часовой (в осях x,z знак площади > 0 — по часовой на экране)
   pl.push({nx:-dz/l,nz:dx/l,ax:a[0],az:a[1]})
  }
- return {pl,h,poly:p}
+ return {pl,h,poly:p,eje:eje||null}
 }
 // Привязка к зданию: полный osm id и точка проёма. Игровой id = 2e9 + osm % 1e8 (+1, +2… при совпадении),
-// поэтому подходят id от базового до базового+СDVIG. Арка применяется, только если её точка лежит внутри контура здания.
+// поэтому подходят id от базового до базового+SDVIG. Арка применяется, только если её точка лежит внутри контура здания.
 const SDVIG=20
 const poOstatku=new Map()
 for(const a of ARCOS){
@@ -46,7 +47,7 @@ export function arkiZdaniya(id,ring){
  const ks=kandidaty(id)
  if(!ks.length)return null
  const out=[]
- for(const a of ks)for(const q of a.p)if(vnutri(ring,q.centrum[0],q.centrum[1]))out.push(prizma(q.poly,a.h))
+ for(const a of ks)for(const q of a.p)if(vnutri(ring,q.centrum[0],q.centrum[1]))out.push(prizma(q.poly,a.h,q.eje))
  return out.length?out:null
 }
 export const estArka=(id,ring)=>!!arkiZdaniya(id,ring)
@@ -92,19 +93,37 @@ function vychitat(gran,prizmy){
  return kuski
 }
 
-function cvetaPoVershinam(c,n){return Array.isArray(c)&&c.length===n&&typeof c[0]!=='number'}
+function cvetHex(c){
+ if(typeof c==='number'&&Number.isFinite(c))return c&0xffffff
+ if(c&&typeof c.getHex==='function')return c.getHex()&0xffffff
+ return null
+}
+function ottenok(hex,k){
+ const r=Math.min(255,Math.max(0,Math.round(((hex>>16)&255)*k)))
+ const g=Math.min(255,Math.max(0,Math.round(((hex>>8)&255)*k)))
+ const b=Math.min(255,Math.max(0,Math.round((hex&255)*k)))
+ return (r<<16)|(g<<8)|b
+}
 
 export function obrezatArki(b,spisok){
  const prizmy=[]
  for(const pr of spisok)for(const q of pr)prizmy.push(q)
  if(!prizmy.length)return b
+ const maxH=prizmy.reduce((m,pr)=>Math.max(m,pr.h),0)
  const face=b.face
+ let cvetFasada=null
  const obolochka=Object.create(b)
+ obolochka.cvet=()=>cvetFasada
  obolochka.face=function(m,p,c,uv,norms){
   // быстрый отсев по высоте и габаритам
   let minY=Infinity,maxY=-Infinity,x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
   for(const v of p){minY=Math.min(minY,v[1]);maxY=Math.max(maxY,v[1]);x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);z0=Math.min(z0,v[2]);z1=Math.max(z1,v[2])}
-  const blizkie=minY<4.2?prizmy.filter(pr=>{
+  // Запомнить основной цвет фасада дома для внутренней отделки арки.
+  if(cvetFasada===null&&m==='urbano'&&maxY-minY>2.5&&minY<maxH){
+   const h=cvetHex(c)
+   if(h!==null)cvetFasada=h
+  }
+  const blizkie=minY<maxH+0.1?prizmy.filter(pr=>{
    let a=Infinity,b2=-Infinity,c0=Infinity,c1=-Infinity
    for(const q of pr.poly){a=Math.min(a,q[0]);b2=Math.max(b2,q[0]);c0=Math.min(c0,q[1]);c1=Math.max(c1,q[1])}
    return !(x1<a||x0>b2||z1<c0||z0>c1)
@@ -242,6 +261,30 @@ function vnutriOtrezki(ring,a,b){
  return out
 }
 
+// Индексы двух боковых стен прямоугольника проёма (пара противоположных сторон,
+// наиболее сонаправленных с осью проезда eje, а не «две самые длинные стороны»).
+function dlinaVnutri(ring,a,b){
+ let s=0
+ for(const [p,q] of vnutriOtrezki(ring,a,b))s+=Math.hypot(q[0]-p[0],q[1]-p[1])
+ return s
+}
+function bokovyeStorony(poly,ring,eje){
+ if(poly.length!==4)return poly.map((_,i)=>i)
+ const v0=dlinaVnutri(ring,poly[0],poly[1])+dlinaVnutri(ring,poly[2],poly[3])
+ const v1=dlinaVnutri(ring,poly[1],poly[2])+dlinaVnutri(ring,poly[3],poly[0])
+ if(v0<0.1&&v1>=0.1)return [1,3]
+ if(v1<0.1&&v0>=0.1)return [0,2]
+ if(eje&&eje.length===2){
+  const edx=eje[1][0]-eje[0][0],edz=eje[1][1]-eje[0][1],el=Math.hypot(edx,edz)||1
+  const score=idx=>{
+   const a=poly[idx],b=poly[(idx+1)%4],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1
+   return Math.abs((dx*edx+dz*edz)/(l*el))
+  }
+  const s0=(score(0)+score(2))*0.5,s1=(score(1)+score(3))*0.5
+  return s0>=s1?[0,2]:[1,3]
+ }
+ return v0>=v1?[0,2]:[1,3]
+}
 
 // Пересечение контура здания с призмой проёма (и без других проёмов того же дома).
 function potolokVnutri(ring,poly,spisok){
@@ -280,34 +323,40 @@ function potolokVnutri(ring,poly,spisok){
  return kuski
 }
 
-export function risovatNutroArok(b,predios){
+export function risovatNutroArok(b,predios,cvet=null){
+ const base=cvetHex(cvet)
+ const cvetSteny=base!==null?ottenok(base,0.84):0xb9b0a2
+ const cvetPotolka=base!==null?ottenok(base,0.70):0x8f887c
  for(const pr of predios){
   const spisok=arkiZdaniya(pr[0],pr[3])
   if(!spisok)continue
   const ring=pr[3]
-  for(const {poly,h} of spisok){
-   // стороны проёма: две длинные стороны прямоугольника
-   const storony=[]
-   for(let i=0;i<poly.length;i++){
-    const s=poly[i],e=poly[(i+1)%poly.length]
-    storony.push([s,e,Math.hypot(e[0]-s[0],e[1]-s[1])])
-   }
-   const dl=storony.map(s=>s[2]).sort((x,y)=>y-x)
-   for(const [s,e,l] of storony){
-    if(l<dl[0]-.01)continue
+  for(const {poly,h,pl,eje} of spisok){
+   // Боковые стены: одна грань на отрезок с нормалью внутрь проёма (solid уже DoubleSide,
+   // поэтому вторая совпадающая грань давала z-fighting).
+   for(const idx of bokovyeStorony(poly,ring,eje)){
+    const s=poly[idx],e=poly[(idx+1)%poly.length],n=pl[idx]
     for(const [A,B] of vnutriOtrezki(ring,s,e)){
-     const niz=.0
-     b.face('solid',[[A[0],niz,A[1]],[A[0],h,A[1]],[B[0],h,B[1]],[B[0],niz,B[1]]],0xb9b0a2)
-     b.face('solid',[[B[0],niz,B[1]],[B[0],h,B[1]],[A[0],h,A[1]],[A[0],niz,A[1]]],0xb9b0a2)
+     const dx=B[0]-A[0],dz=B[1]-A[1]
+     // нормаль грани [A_niz, A_h, B_h, B_niz]: (h-niz)*(dz, 0, -dx)
+     const vnutr=dz*n.nx-dx*n.nz>=0
+     const quad=vnutr
+      ?[[A[0],STENA_NIZ,A[1]],[A[0],h,A[1]],[B[0],h,B[1]],[B[0],STENA_NIZ,B[1]]]
+      :[[B[0],STENA_NIZ,B[1]],[B[0],h,B[1]],[A[0],h,A[1]],[A[0],STENA_NIZ,A[1]]]
+     b.face('solid',quad,cvetSteny)
     }
    }
-   // Потолок: только часть проёма внутри контура здания. Прямоугольник проёма
-   // специально длиннее дома (чтобы прорезать стены насквозь) и раньше выходил
-   // плитой наружу перед фасадом: Сатпаева 37 / 43 и остальные арки.
+   // Потолок: только часть проёма внутри контура здания, веером треугольников
+   // с нормалью строго вниз (совместимо с local.face и без копланарного z-fighting).
    for(const kusok of potolokVnutri(ring,poly,spisok)){
-    const c=kusok.map(([x,z])=>[x,h,z])
-    b.face('solid',c.slice().reverse(),0x8f887c)
-    b.face('solid',c,0x8f887c)
+    for(let i=1;i<kusok.length-1;i++){
+     const p0=kusok[0],p1=kusok[i],p2=kusok[i+1]
+     const a=[p0[0],h,p0[1]],c1=[p1[0],h,p1[1]],c2=[p2[0],h,p2[1]]
+     // y-компонента нормали (c1-a)x(c2-a): (c1.z-a.z)*(c2.x-a.x) - (c1.x-a.x)*(c2.z-a.z)
+     const ny=(c1[2]-a[2])*(c2[0]-a[0])-(c1[0]-a[0])*(c2[2]-a[2])
+     const tri=ny<=0?[a,c1,c2]:[a,c2,c1]
+     if(!ploskiy(tri))b.face('solid',tri,cvetPotolka)
+    }
    }
   }
  }
