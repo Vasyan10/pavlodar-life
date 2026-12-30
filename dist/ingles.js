@@ -902,5 +902,12 @@ export default {
  "No hay espacio suficiente en el navegador para guardar. Libera espacio y vuelve a intentarlo.":"Not enough browser storage space to save. Free up space and try again.",
  "Este navegador no permite proteger contraseñas en esta conexión. Abre el juego por HTTPS o localhost.":"This browser cannot protect passwords on this connection. Open the game over HTTPS or localhost.",
  "Demasiados intentos. Espera {s} s y vuelve a intentarlo.":"Too many attempts. Wait {s} s and try again.",
- "No se pudo completar la operación. Vuelve a intentarlo.":"Could not complete the operation. Please try again."
+ "No se pudo completar la operación. Vuelve a intentarlo.":"Could not complete the operation. Please try again.",
+ "El servidor en línea aún no está activo. El modo de un jugador funciona con normalidad.":"The online server is not active yet. Single-player works as usual.",
+ "Ciudad: Pavlodar":"City: Pavlodar",
+ "No se pudo conectar al servidor en línea. Puedes seguir jugando solo.":"Could not connect to the online server. You can keep playing solo.",
+ "Sin conexión · reintentando…":"Disconnected · reconnecting…",
+ "Cuenta: {nombre}":"Account: {nombre}",
+ "¡Le diste de baja a {nombre}!":"You took out {nombre}!",
+ "¡Ganaste la partida!":"You won the match!",
 }
