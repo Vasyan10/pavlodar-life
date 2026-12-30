@@ -18,20 +18,20 @@
 import {T,mats} from './render.js'
 
 export const TSUM=2033043091,NUEVO_TSUM=2003478866
-export const BATYR=2039298150,GREENWICH=2023431775
-export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul',[BATYR]:'batyr',[GREENWICH]:'greenwich'}
+export const BATYR=2039298150,GREENWICH=2023431775,TULPAR=2069855909
+export const FACHADA={[TSUM]:'bronce',[NUEVO_TSUM]:'azul',[BATYR]:'batyr',[GREENWICH]:'greenwich',[TULPAR]:'tulpar'}
 export const centroPropio=id=>Object.hasOwn(FACHADA,id)
 // Обычная коробка торгового центра: .16+3.65*4+.27 = 15.03 м, на 30 см от контура — её облицовка.
 const FUERA=.34
 // Входы из HITOS (pavlodarDatos.js): двери ставятся напротив этих точек.
-const ACCESO={[TSUM]:[40045.08,40178.08],[NUEVO_TSUM]:[40094.86,40245.66],[BATYR]:[43316.76,41135.63],[GREENWICH]:[43283.0,40900.62]}
+const ACCESO={[TSUM]:[40045.08,40178.08],[NUEVO_TSUM]:[40094.86,40245.66],[BATYR]:[43316.76,41135.63],[GREENWICH]:[43283.0,40900.62],[TULPAR]:[41634.59,39967.5]}
 
 const BAJO=-.4
 
 // ---------- вывески: один атлас 1024×512 на все здания модуля ----------
 const ATLAS={
  tsum:[0,0,640,208],nuevo:[0,208,1024,80],casa:[0,288,1024,72],
- batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64]
+ batyr:[0,368,520,140],super:[540,368,300,70],green:[540,440,484,70],ice:[848,368,174,70],greenRow:[648,8,368,64],tulpar:[648,84,368,112]
 }
 function letreros(){
  if(mats.centrosLetreros||typeof document==='undefined')return
@@ -116,6 +116,41 @@ function letreros(){
   texto('ICE ARENA',ATLAS.ice,'900','#f4f5f6','#8a8f95',2)
  }
 
+
+ // Тулпар: тёмная арка и золотая надпись, нарисованы здесь.
+ {
+  const [x,y,w,h]=ATLAS.tulpar
+  g.save()
+  g.beginPath()
+  g.moveTo(x+6,y+h-2)
+  g.lineTo(x+6,y+h*.46)
+  g.lineTo(x+w*.22,y+h*.16)
+  g.lineTo(x+w*.5,y+4)
+  g.lineTo(x+w*.78,y+h*.16)
+  g.lineTo(x+w-6,y+h*.46)
+  g.lineTo(x+w-6,y+h-2)
+  g.fillStyle='#1c1e20'
+  g.fill()
+  g.fillStyle='#e2c15a'
+  g.textAlign='center';g.textBaseline='middle'
+  g.font='italic 700 54px "DejaVu Serif", "Noto Serif", serif'
+  g.fillText('Тулпар',x+w/2,y+h*.62)
+  g.font='600 13px "DejaVu Sans", sans-serif'
+  g.fillStyle='#d7b65a'
+  g.fillText('ТОРГОВЫЙ ДОМ',x+w/2,y+h*.84)
+  // звёзды над названием
+  const star=(cx,cy,r)=>{
+   g.beginPath()
+   for(let k=0;k<10;k++){
+    const a=-Math.PI/2+k*Math.PI/5, rr=k%2?r*.42:r
+    const px=cx+Math.cos(a)*rr, py=cy+Math.sin(a)*rr
+    if(k===0)g.moveTo(px,py); else g.lineTo(px,py)
+   }
+  }
+  g.fillStyle='#e6c86a'
+  for(let i=0;i<5;i++)star(x+w*(.28+i*.11), y+h*(.30-Math.sin(i/4*Math.PI)*.08), 7)
+  g.restore()
+ }
  const t=new T.CanvasTexture(c)
  t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
  // Как у остальных вывесок (locales.js): освещается солнцем, ночью слегка светится.
@@ -563,8 +598,90 @@ function fachadaGreenwich(b,oeste,H,nivel,daleko){
  }
 }
 
+
+// ---------- ТД «Тулпар», Назарбаева 30 ----------
+// Фото Commons 17.11.2017: серая облицовка, ленточные окна, тёмная арка
+// с золотой надписью «Тулпар», справа зеленоватый стеклянный скруглённый торец,
+// слева тёмный вход. Уличная сторона — юго-восточная диагональ и восточный
+// скруглённый выступ, обращённые к проспекту Назарбаева.
+const ALTO_TULPAR=9.4
+const TULPAR_GRIS=0xa7aaa8,TULPAR_GRIS_OSC=0x8d918f,TULPAR_VIDRIO=0x6d7c78,TULPAR_VERDE=0x3f6a5c,TULPAR_OSCURO=0x24282a
+
+function tulpar(b,id,ring,nivel){
+ const detalle=nivel===2
+ const fuera=contorno(ring,FUERA),F=fachadas(fuera),H=ALTO_TULPAR
+ letreros()
+ techo(b,fuera,H,0x8a8d8c)
+ muros(b,F,H,TULPAR_GRIS,0x6e7270)
+ fachadaTulpar(b,F,H,nivel,false)
+ const entrada=frenteDe(F,ACCESO[id])
+ if(entrada){const q=pincel(b,entrada.f);q.L=entrada.f.L;puerta(q,entrada.s,2.2)}
+}
+
+function fachadaTulpar(b,F,H,nivel,daleko){
+ const detalle=nivel===2&&!daleko
+ // Юго-восточная диагональ к проспекту и южный скруглённый выступ.
+ const diagonal=F.filter(f=>f.nx>.55&&f.nz>.45&&f.L>10&&f.p(f.L/2,0)[0]>41630)
+ const curva=F.filter(f=>f.p(f.L/2,0)[0]>41658&&f.p(f.L/2,0)[2]>39974&&f.p(f.L/2,0)[2]<40010&&f.nx>.3)
+ const este=F.filter(f=>f.nx>.9&&f.L>10&&f.p(f.L/2,0)[0]>41660)
+ for(const f of este){
+  const q=pincel(b,f),L=f.L
+  cintaTulpar(q,L,H,detalle)
+ }
+ // Диагональ: слева направо для смотрящего с улицы. Начало ребра — юго-запад.
+ const tramos=diagonal.slice().sort((a,c)=>c.p(c.L/2,0)[2]-a.p(a.L/2,0)[2])
+ // s растёт с юго-запада на северо-восток, то есть справа налево для вида с юго-востока?
+ // Проверим по знаку: смотрящий с юго-востока смотрит на северо-запад, слева у него юго-запад.
+ let base=0
+ const largo=tramos.reduce((n,f)=>n+f.L,0)
+ for(const f of tramos){
+  const q=pincel(b,f),L=f.L
+  cintaTulpar(q,L,H,detalle)
+  // тёмный вход у юго-западного конца
+  if(base<1){
+   q.lamina(0,Math.min(7.2,L),BAJO,H-.15,.12,TULPAR_OSCURO)
+   q.lamina(.7,Math.min(5.6,L-.4),.15,3.3,.2,0x1a3030,'glass')
+   q.pieza(1.1,4.6,3.35,3.7,.16,.7,0xb5523a)
+  }
+  base+=L
+ }
+ if(tramos.length){
+  // Арка по центру диагонали, чуть ближе к зелёному торцу.
+  const f=tramos[tramos.length-1]
+  const q=pincel(b,f),L=f.L
+  const c=L*.55,w=Math.min(12,L*.7)
+  q.letrero(c-w/2,c+w/2,H-2.3,H+2.5,.22,ATLAS.tulpar)
+ }
+ for(const f of curva){
+  const q=pincel(b,f),L=f.L
+  q.lamina(0,L,BAJO,H-.1,.10,TULPAR_VERDE,'glass')
+  if(detalle){
+   for(let y=1.6;y<H-.4;y+=1.7)q.lamina(0,L,y,y+.06,.16,0x2c4440)
+   for(let s=1.4;s<L-.3;s+=1.8)q.lamina(s,s+.05,.1,H-.2,.16,0x2a403c)
+  }
+ }
+}
+
+function cintaTulpar(q,L,H,detalle){
+ // Ленточные окна двух этажей и светлые щиты под парапетом.
+ q.lamina(.4,L-.4,1.15,2.55,.10,TULPAR_VIDRIO,'glass')
+ q.lamina(.4,L-.4,4.15,5.85,.10,TULPAR_VIDRIO,'glass')
+ if(detalle){
+  for(let s=2.2;s<L-.6;s+=2.6){
+   q.lamina(s,s+.06,1.15,2.55,.16,0xd5d8d6)
+   q.lamina(s,s+.06,4.15,5.85,.16,0xd5d8d6)
+  }
+ }
+ q.lamina(.6,L-.6,6.35,H-.25,.10,0xb7bab8)
+ // Простые светлые щиты вместо рекламных баннеров с фото.
+ if(L>18){
+  q.lamina(L*.28,L*.46,6.55,H-.4,.16,0xe4e2da)
+  q.lamina(L*.48,L*.62,6.55,H-.4,.16,0xd5dde6)
+ }
+}
+
 export function dibujarCentro(b,id,ring,nivel){
- const modelo={azul,bronce,batyr,greenwich}[FACHADA[id]]
+ const modelo={azul,bronce,batyr,greenwich,tulpar}[FACHADA[id]]
  if(!modelo||ring.length<3)return false
  modelo(b,id,ring,nivel)
  return true
@@ -573,7 +690,7 @@ export function dibujarCentro(b,id,ring,nivel){
 // Средний и дальний вид: стены цвета главного фасада, крыша и одна вывеска.
 export function dibujarCentroLejos(b,id,ring,nivel){
  if(!centroPropio(id)||ring.length<3||nivel>=2)return false
- if(id===BATYR||id===GREENWICH)return lejosMall(b,id,ring)
+ if(id===BATYR||id===GREENWICH||id===TULPAR)return lejosMall(b,id,ring)
  const bronce=id===TSUM,H=bronce?18.4:16.4,color=bronce?0x5e4636:0x27509a
  const cont=contorno(ring,FUERA),F=fachadas(cont)
  techo(b,cont,H,bronce?0x7d8083:0x85898c)
@@ -591,15 +708,17 @@ export function dibujarCentroLejos(b,id,ring,nivel){
 
 // Батыр молл и Greenwich вдали: стены цвета фасада и крупные надписи на западной стороне (к пруду).
 function lejosMall(b,id,ring){
- const batyr=id===BATYR,H=batyr?ALTO_BATYR:ALTO_GREEN
+ const batyr=id===BATYR,H=batyr?ALTO_BATYR:id===TULPAR?ALTO_TULPAR:ALTO_GREEN
  const cont=contorno(ring,FUERA),F=fachadas(cont)
  letreros()
  techo(b,cont,H,0x8d9094)
- for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,batyr?ROJO:VERDE)
+ for(const f of F)pincel(b,f).lamina(0,f.L,BAJO,H,0,batyr?ROJO:id===TULPAR?TULPAR_GRIS:VERDE)
  if(batyr)zapadBatyr(b,F,H,0,true)
- else{
+ else if(id===GREENWICH){
   const oeste=hacia(F,-1,0)
   if(oeste)fachadaGreenwich(b,oeste,H,0,true)
+ }else{
+  fachadaTulpar(b,F,H,0,true)
  }
  return true
 }

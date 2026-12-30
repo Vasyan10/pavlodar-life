@@ -316,3 +316,31 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  }
  console.log('Rótulos Pavlodar: texto ruso, kazajo y latino, nombres largos, orientación, Bogotá y aparición correctos; '+total+' centros comerciales, máximo '+maxCaras+' caras por sector, '+Math.round(performance.now()-t0)+' ms')
 }
+
+// ТД «Тулпар» (2069855909), Назарбаева 30: своя модель и дальний вид.
+{
+ const e=entorno(true)
+ assert.equal(e.ctx.FACHADA[2069855909],'tulpar')
+ assert.ok(e.ctx.centroPropio(2069855909))
+ const ring=tile('163_157')[1].find(p=>p[0]===2069855909)[3]
+ let previas=Infinity
+ const resumen=[]
+ for(const nivel of [2,1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2069855909,ring,nivel),true)
+  assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel)
+  previas=caras.length
+  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'вывеска Тулпара')
+  assert.ok(Math.max(...caras.flatMap(c=>c.p.map(p=>p[1])))>=7.73,'крыша Тулпара')
+  resumen.push(nivel+': '+caras.length)
+ }
+ for(const nivel of [1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2069855909,ring,nivel),true)
+  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'вывеска Тулпара вдали')
+  assert.ok(caras.some(c=>c.c===0xa7aaa8),'серый фасад Тулпара вдали')
+  resumen.push('lejos '+nivel+': '+caras.length)
+ }
+ assert.equal(e.ctx.dibujarCentroLejos({face(){}},2069855909,ring,2),false)
+ console.log('Тулпар (уровень): '+resumen.join(', '))
+}
