@@ -1637,9 +1637,12 @@ function aceras(vecinas,p){
  }
  centroX=p.x;centroZ=p.z
  const viasCambiaron=esPavlodar&&prepararViasPavl(vecinas)
- if(viasCambiaron)for(const grupo of caminantes.values())for(const tramo of grupo)if(tramo.rutas){
-  for(const q of tramo.rutas)if(q.g)retirar(q)
-  tramo.rutas=null
+ if(viasCambiaron)for(const grupo of caminantes.values()){
+  grupo.resueltos=0
+  for(const tramo of grupo)if(tramo.rutas){
+   for(const q of tramo.rutas)if(q.g)retirar(q)
+   tramo.rutas=null
+  }
  }
  for(const [datos,grupo] of caminantes)if(!vecinas.includes(datos)){
    for(const tramo of grupo)if(tramo.rutas)for(const q of tramo.rutas)if(q.g)retirar(q)
@@ -1674,6 +1677,10 @@ function aceras(vecinas,p){
   if(!t.rutas){
    if(t.x0>centroX+margen||t.x1<centroX-margen||t.z0>centroZ+margen||t.z1<centroZ-margen)continue
    t.rutas=recortarPoperek(resolverTramo(t))
+   if(esPavlodar&&t.rutas.length){
+    grupo.resueltos=(grupo.resueltos||0)+1
+    if(grupo.resueltos%2===1)for(const q of t.rutas)q.excluidoMitad=true
+   }
   }
   incluir(t.rutas)
  }
@@ -1691,9 +1698,14 @@ function aceras(vecinas,p){
     if(!t.rutas){
      if(t.x0>centroX+margen||t.x1<centroX-margen||t.z0>centroZ+margen||t.z1<centroZ-margen)continue
      t.rutas=recortarPoperek(resolverLugar(t))
+     // Парки, набережная и входы в ТЦ: остаётся каждый второй пригодный маршрут.
+     for(const q of t.rutas){
+      grupo.resueltos=(grupo.resueltos||0)+1
+      q.excluidoMitad=grupo.resueltos%2===1
+     }
     }
-    incluir(t.rutas)
    }
+   for(const t of grupo)if(t.rutas)incluir(t.rutas)
   }
   for(const [datos,grupo] of lugaresPorCelda){
    if(datos==='_nab'||vecinas.includes(datos))continue
@@ -1733,6 +1745,7 @@ function resolverTramo({x,z,u,v,a,b,ancho,pareja,semilla,inicio,pisos}){
 }
 function incluir(grupo){
  for(const q of grupo){
+  if(esPavlodar&&q.excluidoMitad)continue
   if(min(q.x,q.u)>centroX+margen||max(q.x,q.u)<centroX-margen||
      min(q.z,q.v)>centroZ+margen||max(q.z,q.v)<centroZ-margen){
    if(q.g)retirar(q)
@@ -1744,7 +1757,54 @@ function incluir(grupo){
   proximas.push(q)
  }
 }
+const fantasmas=[]
+let jugadorVida=null,reinicioVida=true
+function peatonALaVista(q){
+ const p=jugadorVida
+ if(!esPavlodar||reinicioVida||!p||!q.g?.visible)return false
+ if((q.cobertura?.value??1)<=.01)return false
+ const x=q.g.position.x-p.x,z=q.g.position.z-p.z
+ const a=(p.a||0)+(p.aim||0)
+ return x*sin(a)-z*cos(a)+3>=hypot(x,z)*.25
+}
+// Модель уходит из симуляции сразу, а её изображение плавно исчезает.
+// Призраки живут не дольше секунды и затем освобождаются.
+function desvanecerPeaton(q){
+ if(!peatonALaVista(q))return false
+ if(fantasmas.length>=64)liberarPeaton(fantasmas.shift())
+ const f={g:q.g,mix:q.mix,cobertura:q.cobertura,material:q.material,sombra:q.sombra,inicio:q.cobertura?.value??1,t:0}
+ fantasmas.push(f)
+ for(const key of ['g','mix','action','material','detalle','cabeza','cadera','piernas','brazos','sombra','piel'])q[key]=null
+ q.cobertura={value:1}
+ return true
+}
+function ocultarPeaton(q){
+ if(!q.g)return
+ if(desvanecerPeaton(q))return
+ q.g.visible=false
+}
+function actualizarFantasmas(dt){
+ for(let i=fantasmas.length-1;i>=0;i--){
+  const f=fantasmas[i]
+  f.t+=max(0,dt||0)
+  const p=jugadorVida
+  const x=f.g.position.x-p.x,z=f.g.position.z-p.z,a=(p.a||0)+(p.aim||0)
+  const visible=x*sin(a)-z*cos(a)+3>=hypot(x,z)*.25
+  if(reinicioVida||f.t>=.9||!visible){
+   fantasmas.splice(i,1);liberarPeaton(f);continue
+  }
+  f.cobertura.value=f.inicio*(1-paso(f.t/.9))
+  if(f.sombra)f.sombra.visible=f.cobertura.value>.5
+ }
+}
 function retirar(q){
+ if(q.g&&desvanecerPeaton(q)){
+  q.reaccion=q.alarma=null;q.resguardo=0;q.salud=100;q.dx=q.dz=0
+  return
+ }
+ liberarPeaton(q)
+}
+function liberarPeaton(q){
  q.mix.stopAllAction();q.mix.uncacheRoot(q.g);scene.remove(q.g)
  const sk=new Set();q.g.traverse(m=>{if(m.skeleton)sk.add(m.skeleton)});for(let s of sk)s.dispose()
  q.material.dispose()
@@ -1790,7 +1850,12 @@ function cederPaso(q,dt){
  return true
 }
 let reloj=0,vistaX=Infinity,vistaZ=Infinity,vistaU=0,vistaV=0
+const diferidos=[]
 export function vida(p,dt,now,vecinas,inicial=false){
+ jugadorVida=p
+ reinicioVida=esPavlodar&&(inicial||!Number.isFinite(vistaX)||(p.x-vistaX)**2+(p.z-vistaZ)**2>max(60*60,(abs(p.v||0)*dt*3)**2))
+ if(fantasmas.length)actualizarFantasmas(dt)
+ diferidos.length=0
  if(!iniciado){iniciado=true;reloj=now}
  if(p.movilidad)p.movilidad.peatones=visibles
  coche(p)
@@ -1826,7 +1891,7 @@ export function vida(p,dt,now,vecinas,inicial=false){
    if(!q.reaccion){
     if(q.alarma?.corre){q.alerta=0;huir(q,q.alarma,dt)}
     else if(q.pasajera&&p.movilidad){
-     if(p.movilidad.pasajero(q,dt)){if(q.g)q.g.visible=false;continue}
+     if(p.movilidad.pasajero(q,dt)){if(q.g)ocultarPeaton(q);continue}
     }else if(q.cruce!=null&&p.movilidad)p.movilidad.cruzar(q,dt,p)
     else{
      // Mirar y ceder al coche que se aproxima, incluso en una salida de garaje.
@@ -1864,7 +1929,7 @@ export function vida(p,dt,now,vecinas,inicial=false){
   const alcance=rad+extension
   const lejos=d2>alcance*alcance
   if(lejos||frente< -15||q.reflejo&&d2>225){
-   if(q.g){q.g.visible=false;if(d2>(alcance+15)**2)retirar(q)}
+   if(q.g){ocultarPeaton(q);if(q.g&&d2>(alcance+15)**2)retirar(q)}
    if(inicial||frente<0||d2>(anticipo+extension)**2)continue
   }
   const d=Math.sqrt(d2)
@@ -1881,9 +1946,11 @@ export function vida(p,dt,now,vecinas,inicial=false){
   const sigue=q.g?.visible,especial=q.conductor||q.guion||q.cruce!=null||q.pasajera
   const antes=(x-vistaX)*vistaU+(z-vistaZ)*vistaV
   const umbral=proteger+extension*.73
-  if(!sigue&&!especial&&!nuevaVista&&!q.reflejo&&d<umbral&&antes>.28*d-4)continue
+  const bloqueado=!sigue&&!especial&&!(esPavlodar?reinicioVida:nuevaVista)&&!q.reflejo&&d<umbral&&antes>.28*d-4
+  if(bloqueado&&!esPavlodar)continue
   q.alcance=alcance
   q.px=x;q.pz=z;q.d=d;q.orden=d-(sigue?9:0)+(frente<.3*d?12:0)
+  if(bloqueado){q.orden+=rad*4;diferidos.push(q);continue}
   if((sigue||especial)&&d<umbral&&frente>.28*d-4)q.orden-=rad
   if(q.guion||q.conductor&&q.edad<3||(q.cruce!=null||q.pasajera)&&!q.espera)q.orden-=12
   if(q.reaccion)q.orden-=6
@@ -1906,20 +1973,36 @@ export function vida(p,dt,now,vecinas,inicial=false){
   limiteActual=max(limiteActual,Math.round((mobile?13:19)*ritmo))
  }
  let cupoFrontal=max(1,limiteActual-(p.atienden|0)),cupoTrasero=max(1,Math.round((mobile?1:3)*factorPeatones))
+ if(esPavlodar){
+  // Половина от прежних значений вместе с минимумами. Округление вниз не возвращает прежнее число.
+  cupoFrontal=Math.floor(cupoFrontal/2)
+  cupoTrasero=Math.floor(cupoTrasero/2)
+  limiteActual=Math.floor(limiteActual/2)
+  // Если вне поля зрения кандидатов не хватает, добавляем остальных с плавным появлением.
+  if(diferidos.length){
+   diferidos.sort(porDistancia)
+   for(const q of diferidos)cerca.push(q)
+  }
+ }
  for(let i=0;i<cerca.length;i++){
   const q=cerca[i]
-  if(q.reflejo?!cupoTrasero:!cupoFrontal){if(q.g){q.g.visible=false;if(i>=limite*2)retirar(q)}continue}
+  if(q.reflejo?!cupoTrasero:!cupoFrontal){if(q.g){ocultarPeaton(q);if(q.g&&i>=limite*2)retirar(q)}continue}
   if(!q.reaccion&&!q.guion&&ocupado(q)){
-   if(!cederPaso(q,dt)){if(q.g)q.g.visible=false;continue}
+   if(!cederPaso(q,dt)){if(q.g)ocultarPeaton(q);continue}
   }else q.demora=0
   visibles.push(q);q.admitido=true
   const sigue=q.g?.visible
   if(!q.g)crear(q)
+  if(esPavlodar&&q.reflejo&&q.g.visible&&peatonALaVista(q)){
+   // Поворот камеры не должен убирать человека, который ещё находится сбоку.
+   q.reflejo=false
+  }
   q.g.userData.soloReflejo=q.reflejo
   q.g.visible=!q.reflejo
   if(q.reflejo)cupoTrasero--;else cupoFrontal--
   // Quien cruza o espera el taxi se dibuja aunque lo estén mirando. Si su modelo llegó tarde, asomarlo de a poco.
-  q.entrada=nuevaVista||(!sigue&&q.d<proteger&&!q.tarde)?1:min(1,(sigue?q.entrada:0)+dt*(1.65+extraVista*.023))
+  if(esPavlodar)q.entrada=reinicioVida?1:sigue?min(1,(q.entrada??0)+dt*(1.4+extraVista*.01)):0
+  else q.entrada=nuevaVista||(!sigue&&q.d<proteger&&!q.tarde)?1:min(1,(sigue?q.entrada:0)+dt*(1.65+extraVista*.023))
   q.tarde=false
   // Quien entra a un edificio se desvanece en la puerta.
   if(q.sale)q.entrada=max(0,q.entrada-dt*2.8)

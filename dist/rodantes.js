@@ -1,3 +1,4 @@
+import {enCampoNpc,fijarAlfaNpc,limpiarTransicionNpc,esperarSalidaNpc,avanzarTransicionNpc} from './transicionNpc.js'
 import {factorAutosTiempo} from './horaKazajstan.js'
 import {esPavlodar} from './pavlodarMundo.js'
 import {cierre} from './calzadaCerrada.js'
@@ -7,6 +8,7 @@ import {entradaCilindro} from './impactos.js'
 const {sin,cos,min,max,abs,hypot}=Math
 const calles=[0,0,4,0,5,1,2,4,0,5,2,1,0]
 let estreno=0 // revisión de la ciclovía ya aplicada
+let anteriorX=Infinity,anteriorZ=Infinity
 const DENSIDADES_RODANTES={baja:.45,normal:.75,alta:1}
 let escalaRodantes=DENSIDADES_RODANTES.normal
 export function fijarDensidadRodantes(nivel){
@@ -250,28 +252,56 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
  // vehículo comparten candidatos, nunca el resultado de una colisión.
  consulta.x=Infinity;consulta.preparada=false
  const angulo=(p.a||0)+(p.aim||0),fx=sin(angulo),fz=-cos(angulo)
- const enVista=(dx,dz)=>dx*fx+dz*fz+8>hypot(dx,dz)*.45
+ const enVista=(dx,dz)=>esPavlodar?dx*fx+dz*fz+8>=hypot(dx,dz)*.25:dx*fx+dz*fz+8>hypot(dx,dz)*.45
+ const salto=Number.isFinite(anteriorX)&&(p.x-anteriorX)**2+(p.z-anteriorZ)**2>max(3600,(abs(p.v||0)*dt*3)**2)
+ anteriorX=p.x;anteriorZ=p.z
+ const llenar=inicial||salto
+ const devolverVista=(q)=>{
+  if(!esPavlodar)return true
+  return esperarSalidaNpc(q,p,llenar)
+ }
  // Sin piloto, la montura queda en el suelo hasta que alguien la levante.
  if(m.monturas)for(const q of m.monturas)if(q.vuelco&&!q.vuelco.quieta)recuperar(q,p,dt,bloqueo,pose)
- const limiteLigeros=max(1,Math.round(m.ligeros.length*escalaRodantes*(m.zona?.autos??1)*(esPavlodar?factorAutosTiempo():1)))
+ const anteriorLimite=max(1,Math.round(m.ligeros.length*escalaRodantes*(m.zona?.autos??1)*(esPavlodar?factorAutosTiempo():1)))
+ // В Павлодаре лёгкого транспорта вдвое меньше. Днём остаётся хотя бы один, если раньше был хотя бы один.
+ const limiteLigeros=esPavlodar?max(anteriorLimite>=2?1:0,Math.floor(anteriorLimite/2)):anteriorLimite
  let activosLigeros=0
  for(const o of m.ligeros)if(o.activo)activosLigeros++
  for(const q of m.ligeros){
+  if(esPavlodar){
+   if(q===p.seat){
+    if(q.salidaNpc||(q.alfaNpc??1)<1)limpiarTransicionNpc(q)
+   }else if(q.activo&&(q.salidaNpc||(q.alfaNpc??1)<1))avanzarTransicionNpc(q,dt)
+  }
   if(q.activo){
    const dx=q.x-p.x,dz=q.z-p.z
-   if(dx*dx+dz*dz>245**2||q!==p.seat&&cierre.dentro&&cierre.dentro(q.x,q.z)&&(estreno!==cierre.revision||dx*dx+dz*dz>70**2||!enVista(dx,dz))||!enVista(dx,dz)&&dx*dx+dz*dz>(q.fuera!==fuera?75:126)**2){
-    if(q.vuelco)restaurar(q)
-    q.activo=q.obj.visible=false;q.ruta=null
+   if(q.salidaNpc||dx*dx+dz*dz>245**2||q!==p.seat&&cierre.dentro&&cierre.dentro(q.x,q.z)&&(estreno!==cierre.revision||dx*dx+dz*dz>70**2||!enVista(dx,dz))||!enVista(dx,dz)&&dx*dx+dz*dz>(q.fuera!==fuera?75:126)**2){
+    if(devolverVista(q)){
+     if(q.vuelco)restaurar(q)
+     q.activo=q.obj.visible=false;q.ruta=null
+     if(esPavlodar)limpiarTransicionNpc(q)
+    }
    }
   }
   if(q.vuelco?.muerto&&q.activo){
    // Quien no se levanta queda ahí mientras se vea; después se libera la vía.
    const dx=q.x-p.x,dz=q.z-p.z
-   if(q.vuelco.t>20&&!enVista(dx,dz)){restaurar(q);q.activo=q.obj.visible=false;q.ruta=null}
+   if(q.vuelco.t>20&&!enVista(dx,dz)){restaurar(q);q.activo=q.obj.visible=false;q.ruta=null;limpiarTransicionNpc(q)}
   }
   if(q.vuelco){recuperar(q,p,dt,bloqueo,pose);continue}
-  if(q.activo&&q!==p.seat&&activosLigeros>limiteLigeros&&!enVista(q.x-p.x,q.z-p.z)){
-   q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--;continue
+  if(q.activo&&q!==p.seat&&activosLigeros>limiteLigeros&&!q.salidaNpc){
+   if(!enVista(q.x-p.x,q.z-p.z)){
+    q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--
+    if(esPavlodar)limpiarTransicionNpc(q)
+    continue
+   }
+   if(esPavlodar){
+    let saliendo=0
+    for(const o of m.ligeros)if(o.activo&&o.salidaNpc)saliendo++
+    if(activosLigeros-saliendo>limiteLigeros&&devolverVista(q)){
+     q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--;limpiarTransicionNpc(q);continue
+    }
+   }
   }
   const nuevo=!q.activo,bici=q.tipo==='bike'
   if(nuevo){
@@ -287,7 +317,9 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
    q.parado=(q.parado||0)+dt
    const distP=hypot(q.x-p.x,q.z-p.z)
    if(q.parado>5.5&&!enVista(q.x-p.x,q.z-p.z)){
-    q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--;continue
+    q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--
+    if(esPavlodar)limpiarTransicionNpc(q)
+    continue
    }
   }else if(!nuevo&&q.marcha>=.3)q.parado=0
   if(!nuevo&&q.marcha===0&&q.bloqueado>m.reloj)continue
@@ -301,8 +333,13 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
   const d=q.d+min(q.marcha*dt,q.hastaRojo??Infinity)
   if(!nuevo&&!(q.fuera?muestra(q,d):trazar(q,d))){
    const distP=hypot(q.x-p.x,q.z-p.z)
-   if(!enVista(q.x-p.x,q.z-p.z)){q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--}
-   else{q.marcha=0;q.parado=(q.parado||0)+dt}
+   if(!enVista(q.x-p.x,q.z-p.z)){
+    q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--
+    if(esPavlodar)limpiarTransicionNpc(q)
+   }else{
+    q.marcha=0;q.parado=(q.parado||0)+dt
+    if(esPavlodar&&q.parado>5.5)q.salidaNpc=true
+   }
    continue
   }
   const meta=min(q.maximo,max(q.minimo,q.hueco??q.lado))
@@ -341,6 +378,10 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
   }
   if(nuevo){
    q.px=q.pz=null;q.estrenado=q.activo=q.obj.visible=true;q.marcha=bici?3:5;activosLigeros++
+   if(esPavlodar){
+    limpiarTransicionNpc(q)
+    if(!llenar&&enCampoNpc(x,z,p))fijarAlfaNpc(q,0)
+   }
   }
   const giro=nuevo?0:sin(a-q.a)
   const inclinacion=(lado-q.lateral)/max(.01,dt)
