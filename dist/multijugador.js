@@ -960,6 +960,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   alConectar(fn){if(typeof fn==='function'){oyentesConectar.add(fn);if(yo)fn()}return ()=>oyentesConectar.delete(fn)},
   alComando(fn){manejadorComando=fn},
   alAdmin(fn,dueno){manejadorAdmin=fn;if(dueno)duenosExtra.add(dueno)},
+  salirPorAdmin(){salidaManual=true;autoHecho=true;clearTimeout(reintento);desconectar(true);olvidarCorte();limpiarSala();estabaEnLinea=false;pintar()},
   reenviarPosicion(){if(!yo)return;ultimaPose='';enviarPosicion(true)},
   bajarParaViaje(){pasajeros.bajar(true);autosPropios.bajar(true)},
   actualizar(dt,propio){

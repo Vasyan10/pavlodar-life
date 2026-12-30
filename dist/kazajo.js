@@ -1,5 +1,6 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "El propietario te quitó el puesto de jefe del АвтоЦОН.":"Иесі сізді АвтоЦОН бастығы қызметінен алды.",
  "Larga distancia":"Алыс қашықтыққа тасымал",
  "Alquilar tractocamión":"Жүк тартқышты жалдау",
  "La larga distancia se abre después de {n} entregas de carga urbana. Ahora: {m}":"Алыс қашықтыққа тасымал қалаішілік {n} жүк жеткізімінен кейін ашылады. Қазір: {m}",

@@ -356,6 +356,7 @@ export class Mesa{
    if(normalizarApodo(j.nombre)!==this.apodoDueno)j.dueno=false
    this.guardar(j)
    if(!estaba)this.avisar(j,JSON.stringify({t:'entrar',de:j.id,nombre:j.nombre}),todos)
+   this.admin.alEntrar(j,todos)
    return true
   }
   if(!j.nombre)return true

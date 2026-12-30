@@ -7,7 +7,7 @@ export function esAdmin(mesa,j){
 }
 
 export class Admin{
- constructor(mesa){this.mesa=mesa;this.esperando=new Map()}
+ constructor(mesa){this.mesa=mesa;this.esperando=new Map();this.bans=null}
  jugadores(todos){
   return todos.map(w=>this.mesa.recordar(w)).filter(j=>j.nombre&&!j.expulsado)
  }
@@ -45,7 +45,37 @@ export class Admin{
  async responder(j,m,todos,r){
   if(!esAdmin(this.mesa,j))return
   const jugadores=await this.lista(todos)
-  if(esAdmin(this.mesa,j))this.enviar(j,{t:'admin',ok:true,opId:m.opId||'',...r,jugadores})
+  const bans=Object.entries(await this.leerBans()).map(([apodo,b])=>({apodo,nombre:b.nombre||apodo,t:b.t||0}))
+  const autoczon=await this.mesa.empresas.estadoAdmin('autoczon')
+  if(esAdmin(this.mesa,j))this.enviar(j,{t:'admin',ok:true,opId:m.opId||'',...r,jugadores,bans,autoczon})
+ }
+ claveBan(j){return norm(j.cuentaAuth&&j.apodoNorm?j.apodoNorm:j.nombre)}
+ async leerBans(){
+  if(!this.bans){
+   const b=await this.mesa.economia.almacen.get('admin:bans')
+   this.bans=b&&typeof b==='object'&&!Array.isArray(b)?b:{}
+  }
+  return this.bans
+ }
+ async guardarBans(){await this.mesa.economia.almacen.put('admin:bans',this.bans)}
+ alEntrar(j,todos){
+  this.mesa.encolarAsync(async()=>{
+   if(j.expulsado||!j.nombre)return
+   const bans=await this.leerBans()
+   if(bans[norm(j.nombre)]&&norm(j.nombre)!==this.mesa.apodoDueno)this.expulsar(j,todos,'ban')
+  })
+ }
+ expulsar(o,todos,motivo){
+  const mesa=this.mesa
+  if(o.expulsado)return
+  this.enviar(o,{t:'admin_evento',op:'expulsado',motivo})
+  const resto=todos.filter(w=>w!==o.ws)
+  if(o.nombre){mesa.sacarPasajeros(o.id,'conductor_salio',resto);mesa.autos.alSalir(o,resto)}
+  o.vj=null;o.ap=null;o.as=null;o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
+  mesa.guardar(o);mesa.gente.delete(o.ws)
+  mesa.empresas.alSalir(o,resto,(d,txt)=>mesa.mandar(d,txt),w=>mesa.recordar(w))
+  if(o.nombre)mesa.avisar(o,JSON.stringify({t:'sale',de:o.id}),resto)
+  try{o.ws.close(4001,motivo)}catch{}
  }
  posicion(j,todos){
   if(j.d)return j.d
@@ -62,6 +92,28 @@ export class Admin{
   const mesa=this.mesa,eco=mesa.economia
   const fallo=codigo=>({ok:false,codigo})
   if(m.op==='estado')return {ok:true}
+  const emp=mesa.empresas,mandar=(d,txt)=>mesa.mandar(d,txt),buscar=w=>mesa.recordar(w)
+  if(m.op==='quitar_jefe'){
+   const fuera=await emp.quitarJefe('autoczon',todos,mandar,buscar)
+   return fuera?{ok:true}:{ok:false,codigo:'sin_jefe'}
+  }
+  if(m.op==='aprobacion'){
+   if(typeof m.valor!=='boolean')return fallo('accion_invalida')
+   await emp.fijarAprobacion('autoczon',m.valor,todos,mandar,buscar)
+   return {ok:true}
+  }
+  if(m.op==='aprobar'){
+   const r=await emp.aprobarJefe('autoczon',m.apodo,m.valor!==false)
+   return r?{ok:true}:{ok:false,codigo:'apodo_invalido'}
+  }
+  if(m.op==='desbanear'){
+   const clave=norm(m.apodo)
+   const bans=await this.leerBans()
+   if(!clave||!bans[clave])return fallo('no_baneado')
+   delete bans[clave]
+   await this.guardarBans()
+   return {ok:true}
+  }
   if(m.op==='anuncio'){
    const texto=typeof m.texto==='string'?m.texto.replace(/[\u0000-\u001f\u007f]/g,' ').trim():''
    if(!texto||texto.length>300)return fallo('texto_invalido')
@@ -80,6 +132,18 @@ export class Admin{
     return {pendiente:true}
    }
    return this.teleportar(j,m,todos)
+  }
+  if(m.op==='kick'||m.op==='ban'){
+   if(o===j||o.dueno||norm(o.nombre)===mesa.apodoDueno||this.claveBan(o)===mesa.apodoDueno)return fallo('mismo_jugador')
+   if(m.op==='ban'){
+    const bans=await this.leerBans()
+    bans[this.claveBan(o)]={nombre:o.nombre,t:mesa.ahora()}
+    await this.guardarBans()
+    // Все открытые соединения этого аккаунта.
+    for(const x of this.jugadores(todos))if(this.claveBan(x)===this.claveBan(o)||norm(x.nombre)===this.claveBan(o))this.expulsar(x,todos,'ban')
+   }
+   this.expulsar(o,todos,m.op==='ban'?'ban':'kick')
+   return {ok:true}
   }
   if(['dar','quitar','licencia'].includes(m.op)){
    if(!valido(m.opId))return fallo('op_invalida')

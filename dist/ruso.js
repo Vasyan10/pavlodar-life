@@ -1,5 +1,6 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "El propietario te quitó el puesto de jefe del АвтоЦОН.":"Владелец снял вас с должности начальника АвтоЦОНа.",
  "Larga distancia":"Дальнобой",
  "Alquilar tractocamión":"Арендовать фуру",
  "La larga distancia se abre después de {n} entregas de carga urbana. Ahora: {m}":"Дальнобой открывается после {n} городских грузовых доставок. Сейчас: {m}",
