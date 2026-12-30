@@ -2,6 +2,7 @@
 // Un jefe por empresa a la vez; se libera al renunciar, desconectarse o alejarse 5 minutos.
 // Incluye modo de aprobación por el dueño (verificado con OWNER_CAR_CODE), desactivado por defecto.
 import {normalizarApodo} from './economia.js'
+const MAX_APODO_APROBADO=20
 
 export const PRECIO_JEFE_MIN=75000
 export const PRECIO_JEFE_MAX=150000
@@ -163,6 +164,43 @@ export class Empresas{
    if(sala.empleados.delete(j.id))cambio=true
    if(cambio)this.difundirEstadoSync(sala.def.id,todos,mandar,buscarJugador)
   }
+ }
+
+ // Админ снимает начальника; начальник остаётся в игре.
+ async quitarJefe(empresaId,todos,mandar,buscarJugador){
+  const sala=this.salas.get(empresaId)
+  if(!sala?.jefe)return null
+  const fuera=sala.jefe
+  sala.jefe=null
+  this.cancelarTratosDe(fuera.id,'jefe_fuera',todos,mandar,buscarJugador)
+  const w=todos.find(w=>buscarJugador(w)?.id===fuera.id)
+  if(w&&mandar)mandar(buscarJugador(w),JSON.stringify({t:'empresa_aviso',empresa:empresaId,codigo:'jefe_quitado'}))
+  this.difundirEstadoSync(empresaId,todos,mandar,buscarJugador)
+  return fuera
+ }
+
+ async estadoAdmin(empresaId){
+  const cfg=await this.leerConfig(empresaId)
+  return {...this.resumenSync(empresaId,cfg),aprobados:[...cfg.aprobados]}
+ }
+
+ async fijarAprobacion(empresaId,valor,todos,mandar,buscarJugador){
+  const cfg=await this.leerConfig(empresaId)
+  cfg.requiereAprobacionDueno=!!valor
+  await this.guardarConfig(empresaId,cfg)
+  this.difundirEstadoSync(empresaId,todos,mandar,buscarJugador)
+  return cfg.requiereAprobacionDueno
+ }
+
+ async aprobarJefe(empresaId,apodo,aprobado){
+  const norm=normalizarApodo(apodo)
+  if(!norm||norm.length>MAX_APODO_APROBADO)return null
+  const cfg=await this.leerConfig(empresaId)
+  const set=new Set(cfg.aprobados)
+  if(aprobado===false)set.delete(norm);else set.add(norm)
+  cfg.aprobados=[...set].slice(-200)
+  await this.guardarConfig(empresaId,cfg)
+  return {apodo:norm,aprobado:set.has(norm)}
  }
 
  resumenSync(empresaId,cfg){

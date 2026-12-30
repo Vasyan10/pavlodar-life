@@ -134,7 +134,87 @@ assert.ok(user.enviados.some(m=>m.t==='admin_evento'&&m.op==='posicion'))
 await enviar(user,{t:'p',d:[40600,36650,0,0,0,0,0,0,0,0,0],q:1})
 assert.equal(owner.enviados.findLast(m=>m.t==='admin'&&m.opId==='late')?.ok,true)
 
+
+// Parte 2: кик, бан, начальник и подтверждение.
+await enviar(owner,{t:'entrar',nombre:'Vasyan'})
+await enviar(owner,{t:'dueno',codigo:CODIGO})
+assert.equal((await admin(owner,{op:'estado'})).ok,true)
+for(const op of ['kick','ban','desbanear','quitar_jefe','aprobacion','aprobar']){
+ assert.equal((await admin(user,{op,a:owner.id,apodo:'Aidos',valor:true})).codigo,'sin_permiso')
+}
+assert.equal((await admin(owner,{op:'kick',a:owner.id})).codigo,'mismo_jugador')
+assert.equal((await admin(owner,{op:'ban',a:owner.id})).codigo,'mismo_jugador')
+assert.equal(mesa.recordar(owner).expulsado,false)
+
+r=await admin(owner,{op:'kick',a:legacy.id})
+assert.equal(r.ok,true)
+assert.deepEqual(legacy.enviados.findLast(m=>m.t==='admin_evento'&&m.op==='expulsado'),{t:'admin_evento',op:'expulsado',motivo:'kick'})
+assert.equal(mesa.recordar(legacy).expulsado,true)
+assert.ok(!r.jugadores.some(j=>j.nombre==='Legacy'))
+const legacy2=await conectar('Legacy',40500,false)
+assert.equal(mesa.recordar(legacy2).expulsado,false,'кик не запрещает вернуться')
+
+r=await admin(owner,{op:'ban',a:user.id})
+assert.equal(r.ok,true)
+assert.equal(user.enviados.findLast(m=>m.t==='admin_evento'&&m.op==='expulsado')?.motivo,'ban')
+assert.equal(mesa.recordar(user).expulsado,true)
+assert.ok(r.bans.some(b=>b.apodo==='aidos'))
+assert.ok((await almacen.get('admin:bans')).aidos)
+
+// После гибернации бан сохраняется и не пускает обратно.
+mesa=new Mesa(()=>ahora,null,{almacen,codigoDueno:CODIGO})
+const banned=await conectar('aidos',40400)
+assert.equal(banned.enviados.findLast(m=>m.t==='admin_evento'&&m.op==='expulsado')?.motivo,'ban')
+assert.equal(mesa.recordar(banned).expulsado,true)
+r=await admin(owner,{op:'estado'})
+assert.equal(r.ok,true)
+assert.ok(r.bans.some(b=>b.apodo==='aidos'))
+assert.ok(!r.jugadores.some(j=>j.nombre.toLowerCase()==='aidos'))
+r=await admin(owner,{op:'desbanear',apodo:'Aidos'})
+assert.equal(r.ok,true)
+assert.ok(!r.bans.some(b=>b.apodo==='aidos'))
+const unbanned=await conectar('Aidos',40400)
+assert.equal(mesa.recordar(unbanned).expulsado,false)
+assert.ok(!unbanned.enviados.some(m=>m.op==='expulsado'))
+assert.equal((await admin(owner,{op:'desbanear',apodo:'Aidos'})).codigo,'no_baneado')
+
+// Подтверждение начальника и одобрение.
+r=await admin(owner,{op:'aprobacion',valor:true})
+assert.equal(r.ok,true)
+assert.equal(r.autoczon.requiereAprobacionDueno,true)
+await enviar(unbanned,{t:'empresa_unirse',empresa:'autoczon',rol:'jefe'})
+assert.equal(unbanned.enviados.findLast(m=>m.t==='empresa_unirse')?.codigo,'requiere_aprobacion')
+r=await admin(owner,{op:'aprobar',apodo:'Aidos',valor:true})
+assert.equal(r.ok,true)
+assert.ok(r.autoczon.aprobados.includes('aidos'))
+await enviar(unbanned,{t:'p',d:[40325,36650.2,0,0,0,0,0,0,0,0,0],q:1})
+await enviar(unbanned,{t:'empresa_unirse',empresa:'autoczon',rol:'jefe'})
+assert.equal(unbanned.enviados.findLast(m=>m.t==='empresa_unirse')?.ok,true)
+r=await admin(owner,{op:'estado'})
+assert.equal(r.autoczon.jefe?.nombre,'Aidos')
+r=await admin(owner,{op:'quitar_jefe'})
+assert.equal(r.ok,true)
+assert.equal(r.autoczon.jefe,null)
+assert.equal(unbanned.enviados.findLast(m=>m.t==='empresa_aviso')?.codigo,'jefe_quitado')
+assert.equal(mesa.recordar(unbanned).expulsado,false,'снятый начальник остаётся в игре')
+assert.equal((await admin(owner,{op:'quitar_jefe'})).codigo,'sin_jefe')
+r=await admin(owner,{op:'aprobar',apodo:'Aidos',valor:false})
+assert.ok(!r.autoczon.aprobados.includes('aidos'))
+r=await admin(owner,{op:'aprobacion',valor:false})
+assert.equal(r.autoczon.requiereAprobacionDueno,false)
+mesa=new Mesa(()=>ahora,null,{almacen,codigoDueno:CODIGO})
+assert.equal((await mesa.empresas.estadoAdmin('autoczon')).requiereAprobacionDueno,false)
+
 // Al cambiar de nombre se pierde el permiso.
 await enviar(owner,{t:'entrar',nombre:'Otro'})
 assert.equal((await admin(owner,{op:'estado'})).codigo,'sin_permiso')
+// Старый клиент отправляет /owner и /admin как обычный чат: сервер их не рассылает.
+for(const texto of ['/owner secret-code','/admin','  /OWNER code','/Admin']){
+ user.enviados.length=0;owner.enviados.length=0;legacy.enviados.length=0
+ await enviar(legacy2,{t:'chat',texto})
+ for(const w of [user,owner,legacy])assert.ok(!w.enviados.some(m=>m.t==='chat'),'команда попала в чат: '+texto)
+}
+await enviar(legacy2,{t:'chat',texto:'привет'})
+assert.ok(owner.enviados.some(m=>m.t==='chat'&&m.texto==='привет'))
+
 console.log('Admin: todas las pruebas pasaron')

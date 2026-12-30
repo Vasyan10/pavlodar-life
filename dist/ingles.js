@@ -1,6 +1,7 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "El propietario te quitó el puesto de jefe del АвтоЦОН.":"The owner removed you from the АвтоЦОН boss position.",
  "Larga distancia":"Long-haul",
  "Alquilar tractocamión":"Rent semi-truck",
  "La larga distancia se abre después de {n} entregas de carga urbana. Ahora: {m}":"Long-haul unlocks after {n} city freight deliveries. Now: {m}",
