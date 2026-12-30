@@ -847,6 +847,22 @@ taxiNpc=crearTaxiNpc({
  enMuerto:()=>jugadorSalud.muerto,
  alSubir:q=>{ruidos.puerta(q,true);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()},
  alBajar:q=>{ruidos.puerta(q,false);jugador.reiniciar();suavizado.invalidar();hood=false;uiTime=-1e4;updateUI()},
+ iniciarCargaTaxi:nombre=>{
+  if(viajando)return null
+  viajando=true
+  let terminado=false
+  const terminar=()=>{
+   if(terminado)return
+   terminado=true
+   viajando=false;$('#loading').hidden=true
+   stop();sincronizarAudio()
+  }
+  try{
+   stop();sincronizarAudio()
+   $('#status').textContent=tr('Preparando {nombre}…',{nombre:tr(nombre)});$('#loading').hidden=false
+  }catch(e){terminar();throw e}
+  return terminar
+ },
  abrirMapa:()=>$('#mini').click(),
  activo:esPavlodar,
 })

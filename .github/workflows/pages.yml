@@ -45,6 +45,7 @@ jobs:
           node source/prueba_servidor_billetera.mjs
           node source/prueba_avtoczon_jefe.mjs
           node source/prueba_pasajeros_online.mjs
+          node source/prueba_taxi_npc_saltar.mjs
           node source/prueba_autos_propios.mjs
           node source/prueba_voz_teclas.mjs
           node source/prueba_tecla_f.mjs
