@@ -262,4 +262,46 @@ assert.equal(SALA_PAVLODAR,'pavlodar')
  assert.ok(src.includes('Tab abre y cierra la lista'))
  assert.ok(src.includes('CERCA_MAPA=500'))
 }
+// En Pavlodar chocar() vacía enSala y no hace chocar a los jugadores; en Bogotá las colisiones siguen.
+{
+ const src=leer('../dist/multijugador.js')
+ const cuerpoFn=src.slice(src.indexOf(' function chocar(dt){'),src.indexOf('\n pintar()\n',src.indexOf(' function chocar(dt){')))
+ assert.ok(cuerpoFn.startsWith(' function chocar(dt){')&&cuerpoFn.trimEnd().endsWith('}'))
+ const esp=leer('../dist/espacio.js')
+ const desde=esp.indexOf('function alcanceAuto('),hasta=esp.indexOf('export function bloqueo(')
+ const tocaAuto=new Function('abs','cos','sin','max',esp.slice(desde,hasta).replace('export function','function')+';return tocaAuto')(Math.abs,Math.cos,Math.sin,Math.max)
+ const escenario=(sinPvp,{propio='auto',ajeno='auto',dist=4}={})=>{
+  const enSala=[{viejo:true}],golpes=[]
+  const p={x:0,z:0,a:0,v:propio==='auto'?12:0,seat:propio==='auto'?{a:0}:null,impacto:0}
+  const otro={listo:false,ahora:{x:0,z:-dist,n:0,a:0,v:0,s:ajeno==='auto',vx:0,vz:0},lejos:0,atropello:-9,cuerpo:{x:0,z:0,a:0,nivel:0,contorno:null}}
+  // Otro jugador algo por delante: todavía no se superponen al empezar.
+  otro.listo=true
+  const args={enSala,SIN_PVP:sinPvp,yo:'yo',p,piso:{libre:()=>false,offset:0},salud:{muerto:false},otros:new Map([['o',otro]]),
+   PERSONA_CHOQUE:{ancho:.2,largo:.2,centro:0},MOTO_CHOQUE:{ancho:.36,largo:.98,centro:0},tocaAuto,tiempo:5,embestir:(...a)=>golpes.push(a)}
+  const chocar=new Function(...Object.keys(args),'let empuje=null,vPrevia=0;\n'+cuerpoFn+'\nreturn chocar')(...Object.values(args))
+  chocar(.016)
+  return {enSala,p,otro,golpes}
+ }
+ for(const caso of [
+  {propio:'auto',ajeno:'auto',dist:5},
+  {propio:'auto',ajeno:'auto',dist:3},
+  {propio:'auto',ajeno:'pie',dist:1.5},
+  {propio:'auto',ajeno:'pie',dist:8},
+  {propio:'pie',ajeno:'auto',dist:1},
+  {propio:'pie',ajeno:'pie',dist:5}
+ ]){
+  const r=escenario(true,caso)
+  assert.equal(r.enSala.length,0,'Pavlodar: otro jugador no bloquea '+JSON.stringify(caso))
+  assert.equal(r.p.x,0);assert.equal(r.p.z,0)
+  assert.equal(r.p.v,caso.propio==='auto'?12:0)
+  assert.equal(r.p.impacto,0);assert.equal(r.p.golpeUrbano,undefined)
+  assert.equal(r.golpes.length,0)
+ }
+ assert.equal(escenario(false,{propio:'auto',ajeno:'auto',dist:5}).enSala.length,1,'Bogotá: otro carro bloquea')
+ assert.equal(escenario(false,{propio:'pie',ajeno:'pie',dist:5}).enSala.length,1,'Bogotá: otro peatón bloquea')
+ assert.equal(escenario(false,{propio:'auto',ajeno:'auto',dist:3}).golpes.length,1,'Bogotá: choque entre carros')
+ const pie=escenario(false,{propio:'auto',ajeno:'pie',dist:1.5})
+ assert.equal(pie.p.golpeUrbano?.tipo,'peaton','Bogotá: atropello')
+ assert.ok(pie.p.v<12)
+}
 console.log('OK prueba_servidor_online')

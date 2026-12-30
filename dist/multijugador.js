@@ -613,6 +613,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  let faseGolpe=-1,vPrevia=0
  function chocar(dt){
   enSala.length=0
+  // En Pavlodar los jugadores se atraviesan: no bloquean calles ni dañan al conductor.
+  if(SIN_PVP){empuje=null;return}
   if(!yo){empuje=null;return}
   const libre=(x,z)=>!(piso.libre?.(x,z,.29)??false)
   if(empuje){
