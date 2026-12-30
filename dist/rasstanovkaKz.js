@@ -3,10 +3,12 @@
 // линия, одностороннее, ...]. Готовых координат нет, поэтому при расширении дорог
 // знаки сдвинутся вместе с краем проезжей части.
 
+import {haySemaforo} from './semaforosDatos.js'
+import {crearMovilidad} from './movilidad.js'
+
 const SPAWN=[39999.0,39987.2]
 const clave=(x,z)=>Math.round(x*10)+'_'+Math.round(z*10)
 export const enSectorKz=(x,z)=>Math.abs(x-256*Math.round(x/256))<=125&&Math.abs(z+115-256*Math.round((z+115)/256))<=125
-export const enZonaSemaforovKz=(x,z)=>Math.abs(x-40000)<600&&Math.abs(z-40000)<500
 
 function dentro(p,x,z){
  let ok=false
@@ -51,37 +53,41 @@ function podjezdy(n){
  return out
 }
 
-// Повтор условия светофора из movilidad.js (reconstruir) для Павлодара.
-export function svetoforKz(n){
- if(!enZonaSemaforovKz(n.x,n.z))return false
- const entradas=[]
+// Светофоры определяет та же функция, что и для трафика: отдельный экземпляр
+// movilidad.js применяет своё условие и спрашивает haySemaforo из semaforosDatos.js.
+let proverkaSvetoforov=null
+export function svetoforKz(n,reguliruet=haySemaforo){
+ const node={x:n.x,z:n.z,entradas:[],salidas:[]}
  for(const s of n.inc){
-  if(s.ka===n.k&&!s.unico)entradas.push({s,u:-s.u,v:-s.v})
-  if(s.kb===n.k)entradas.push({s,u:s.u,v:s.v})
+  const add=(incoming,far,u,v,sentido)=>{
+   const end={x:far[0],z:far[1]}
+   const t={a:incoming?end:node,b:incoming?node:end,u,v,l:s.l,ancho:s.r,tipo:s.tipo,nombre:s.nombre,sentido,subterraneo:s.subterraneo,nivelRuta:s.nivelRuta,unico:s.unico}
+   ;(incoming?node.entradas:node.salidas).push(t)
+  }
+  if(s.ka===n.k){
+   add(false,s.b,s.u,s.v,1)
+   if(!s.unico)add(true,s.b,-s.u,-s.v,-1)
+  }
+  if(s.kb===n.k){
+   add(true,s.a,s.u,s.v,1)
+   if(!s.unico)add(false,s.a,-s.u,-s.v,-1)
+  }
  }
- if(entradas.length<2)return false
- const ramas=[]
- let a=null
- for(const e of entradas){
-  const s=e.s
-  if(s.nivelRuta||s.subterraneo||!(s.tipo>=1))continue
-  if(!ramas.some(r=>r.u*e.u+r.v*e.v>.95))ramas.push({u:e.u,v:e.v,s})
-  if(s.tipo>=2&&(!a||s.r>a.s.r||s.r===a.s.r&&s.nombre<a.s.nombre))a=e
- }
- if(!a)return false
- if(!ramas.some(r=>Math.abs(a.u*r.v-a.v*r.u)>.81))return false
- const major=ramas.filter(r=>r.s.tipo>=2||r.s.r>=6)
- return major.some(r=>major.some(t=>Math.abs(r.u*t.v-r.v*t.u)>.81))
+ proverkaSvetoforov??=crearMovilidad([],[])
+ const m=proverkaSvetoforov
+ m.reconstruir(new Map([[n.k,node]]),reguliruet)
+ m.avanzar(node,0)
+ return m.cruces.some(c=>c.x===n.x&&c.z===n.z)
 }
 
 // Подъезды, которые уступают по правилу transito.js: тип дороги меньше наибольшего
 // типа дорог узла. При равных типах транспорт решает по порядку появления, знака нет.
-export function ustupayushchieKz(grafo){
+export function ustupayushchieKz(grafo,reguliruet=haySemaforo){
  const out=[]
  for(const n of grafo.nodos.values()){
   if(n.inc.length<3)continue
   const mayor=Math.max(...n.inc.map(s=>s.tipo))
-  if(svetoforKz(n))continue
+  if(svetoforKz(n,reguliruet))continue
   for(const p of podjezdy(n))if(p.s.tipo<mayor)out.push({n,s:p.s,u:p.u,v:p.v})
  }
  return out
@@ -89,7 +95,12 @@ export function ustupayushchieKz(grafo){
 
 // Кольцевые развязки: односторонние отрезки на замкнутом круге одностороннего
 // движения с периметром до 200 м.
+const keshKolets=new WeakMap()
 function koltsevye(grafo){
+ if(!keshKolets.has(grafo))keshKolets.set(grafo,iskatKoltsevye(grafo))
+ return keshKolets.get(grafo)
+}
+function iskatKoltsevye(grafo){
  const out=new Map()
  for(const s of grafo.tramos)if(s.unico){
   if(!out.has(s.ka))out.set(s.ka,[])
@@ -147,6 +158,25 @@ export function nachalaOdnostoronnihKz(grafo){
  return out
 }
 
+// Концы односторонних участков для 3.1 «Въезд запрещён». Знак стоит в конце
+// участка и перед каждым настоящим перекрёстком, на участке, который в этот узел
+// входит. (u,v) — направление водителя, пытающегося въехать против движения.
+export function kontsyOdnostoronnihKz(grafo){
+ const ring=koltsevye(grafo),out=[]
+ for(const n of grafo.nodos.values()){
+  for(const s of n.inc){
+   if(!s.unico||s.kb!==n.k)continue
+   const dalee=n.inc.some(t=>t!==s&&t.unico&&t.ka===n.k&&t.nombre===s.nombre)
+   if(n.inc.length<3&&dalee)continue
+   // У тупика нет дороги, с которой водитель мог бы въехать против движения.
+   if(n.inc.length<2)continue
+   if(ring.has(s)||razdelennaya(s,grafo))continue
+   out.push({n,s,u:-s.u,v:-s.v})
+  }
+ }
+ return out
+}
+
 function naProezzhey(grafo,x,z,zapas){
  for(const s of grafo.tramos){
   const t=Math.max(0,Math.min(s.l,(x-s.a[0])*s.u+(z-s.a[1])*s.v))
@@ -157,7 +187,7 @@ function naProezzhey(grafo,x,z,zapas){
 }
 
 const vladelec=(x,z)=>Math.round(x/256)+'_'+Math.round((z+115)/256)
-export function rasstanovkaKz(vias,predios=[],zony=[],id){
+export function rasstanovkaKz(vias,predios=[],zony=[],id,reguliruet=haySemaforo){
  const grafo=grafoKz(vias)
  const zdaniya=predios.map(p=>Array.isArray(p)&&Array.isArray(p[3])?p[3]:p).filter(p=>Array.isArray(p)&&Array.isArray(p[0]))
  const tropy=zony.filter(z=>Array.isArray(z)&&z[0]===5).map(z=>z[1])
@@ -192,7 +222,7 @@ export function rasstanovkaKz(vias,predios=[],zony=[],id){
  // Выезд из двора или с безымянного служебного проезда: по ПДД водитель,
  // выезжающий с прилегающей территории, уступает и без знака. Такие проезды
  // в данных называются «Проезд» (highway=service без имени).
- for(const p of ustupayushchieKz(grafo)){
+ for(const p of ustupayushchieKz(grafo,reguliruet)){
   if(p.s.nombre==='Проезд')continue
   const poperek=Math.max(...p.n.inc.filter(t=>t!==p.s).map(t=>t.r))
   postavit('ceder',p,p.v,-p.u,[poperek+2.4,poperek+4,poperek+5.8,poperek+7.5,poperek+9.5],[.55,.9,1.3,1.8])
@@ -200,6 +230,13 @@ export function rasstanovkaKz(vias,predios=[],zony=[],id){
  for(const p of nachalaOdnostoronnihKz(grafo)){
   const poperek=Math.max(0,...p.n.inc.filter(t=>t!==p.s).map(t=>t.r))
   postavit('odna',p,-p.v,p.u,[poperek+2.5,poperek+4.5,poperek+6.5,Math.max(2.5,Math.min(p.s.l*.5,poperek+9))],[.55,.9,1.3,1.8])
+ }
+ // 3.1 ставится последним, чтобы не сдвигать 2.4 и 5.5. Водитель, въезжающий
+ // против движения, тоже едет от узла по (u,v): его правая сторона (-v,u),
+ // а лицевая сторона смотрит к узлу.
+ for(const p of kontsyOdnostoronnihKz(grafo)){
+  const poperek=Math.max(0,...p.n.inc.filter(t=>t!==p.s).map(t=>t.r))
+  postavit('zapret',p,-p.v,p.u,[poperek+2.5,poperek+4.5,poperek+6.5,Math.max(2.5,Math.min(p.s.l*.5,poperek+9))],[.55,.9,1.3,1.8])
  }
  return znaki
 }
