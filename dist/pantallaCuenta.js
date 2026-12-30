@@ -3,6 +3,7 @@
 
 import {cuentas} from './cuentas.js'
 import {activarModoLegado} from './almacenCuenta.js'
+import {prepararBloqueo,esperarPestana,liberarPestana} from './pestanaCuenta.js'
 import {tr} from './idioma.js'
 
 const ESTILO_ID='estiloCuenta'
@@ -202,6 +203,7 @@ export function montarCuentaEnPausa(perfil,servicio=cuentas){
  salir.onclick=async()=>{
   salir.disabled=true
   await servicio.cerrarSesion()
+  liberarPestana({definitivo:true})
   location.reload()
  }
  caja.append(info,salir)
@@ -220,9 +222,11 @@ export async function prepararCuenta(servicio=cuentas){
 
  inyectarEstilos()
  instalarAvisoAlmacen()
+ prepararBloqueo()
 
  const activa=await servicio.sesionActual()
  if(activa){
+  await esperarPestana(activa)
   montarCuentaEnPausa(activa,servicio)
   return {modo:'cuenta',perfil:activa}
  }
@@ -426,6 +430,7 @@ export async function prepararCuenta(servicio=cuentas){
       return
      }
      // Éxito: quitar pantalla de cuenta y devolver el perfil para iniciar juego.js.
+     await esperarPestana(res.perfil)
      caja.remove()
      loading.classList.remove('con-cuenta')
      montarCuentaEnPausa(res.perfil,servicio)

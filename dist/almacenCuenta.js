@@ -17,6 +17,9 @@ let modo='bloqueado' // 'bloqueado' | 'cuenta' | 'legado'
 let cuentaActivaId=null
 let apodoActivo=''
 let congelado=false
+let controlEscritura=null
+// La pantalla de la cuenta lo instala: sólo guarda la pestaña que tiene el bloqueo.
+export function controlarEscritura(f){controlEscritura=f}
 
 function almacenDefecto(){
  try{return globalThis.localStorage||null}catch{return null}
@@ -47,14 +50,16 @@ export function probarAlmacen(almacen=almacenDefecto()){
 
 // Escritura atómica con doble búfer: primero escribe la copia completa en el hueco libre
 // y sólo cuando tiene éxito mueve el puntero (.ptr). Si falla por cuota, el hueco previo queda intacto.
-export function escribirAtomico(base,objeto,almacen=almacenDefecto()){
+export function escribirAtomico(base,objeto,almacen=almacenDefecto(),permitido=null){
  if(!almacen)return {ok:false,codigo:'bloqueado'}
  let actual='0'
  try{actual=almacen.getItem(base+'.ptr')==='1'?'1':'0'}catch(e){return {ok:false,codigo:clasificarErrorAlmacen(e)}}
  const siguiente=actual==='0'?'1':'0'
  const texto=JSON.stringify(objeto)
  try{
+  if(permitido&&!permitido())return {ok:false,codigo:'otra_pestana'}
   almacen.setItem(base+'.datos.'+siguiente,texto)
+  if(permitido&&!permitido())return {ok:false,codigo:'otra_pestana'}
   almacen.setItem(base+'.ptr',siguiente)
   return {ok:true,hueco:siguiente}
  }catch(e){
@@ -148,11 +153,12 @@ export function guardarPartida(clave,valor,almacen=almacenDefecto()){
   }
  }
  if(modo!=='cuenta'||!cuentaActivaId)return {ok:false,codigo:'bloqueado'}
+ if(controlEscritura&&!controlEscritura())return {ok:false,codigo:'otra_pestana'}
  const base=PREFIJO_CUENTA+cuentaActivaId
  const actual=leerAtomico(base,almacen)||{version:1,claves:{}}
  const siguiente={version:1,claves:{...(actual.claves||{}),[clave]:str}}
- const r=escribirAtomico(base,siguiente,almacen)
- if(!r.ok)notificarErrorAlmacen(r.codigo)
+ const r=escribirAtomico(base,siguiente,almacen,controlEscritura)
+ if(!r.ok&&r.codigo!=='otra_pestana')notificarErrorAlmacen(r.codigo)
  return r
 }
 
