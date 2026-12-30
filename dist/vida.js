@@ -1404,6 +1404,99 @@ function desplazar(q,x,z,dt){
  // conservar la caída hasta que el modelo salga de la vista.
  if(r.caida?r.auto&&r.t>=7.93:r.t>=.78)q.reaccion=null
 }
+
+// Павлодар: линии d[4] — края проезжей части. Проезды и арки дают бордюр,
+// который идёт поперёк тротуара более широкой улицы. Пешеход остаётся на
+// своём тротуаре и пересекает дорогу только по отмеченному переходу (d[7]).
+// Запасных переходов на углах нет: в данных Павлодара переходов нет.
+let viasPavl=[],crucesPavl=[],firmaVias=''
+function distSegPavl(x,z,a,b){
+ const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz
+ const t=l?Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/l)):0
+ return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)
+}
+function prepararViasPavl(vecinas){
+ const firma=vecinas.map(d=>d.id||'').sort().join('|')
+ if(firma===firmaVias&&viasPavl.length)return false
+ firmaVias=firma
+ viasPavl=[];crucesPavl=[]
+ for(const datos of vecinas){
+  for(const v of datos[0]||[]){
+   const pts=v[3],w=v[0]/100
+   if(!pts)continue
+   for(let i=1;i<pts.length;i++){
+    const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)
+    if(L<0.2)continue
+    viasPavl.push({w,a,b,u:dx/L,v:dz/L})
+   }
+  }
+  for(const c of datos[7]||[])crucesPavl.push(c)
+ }
+ return true
+}
+function enCrucePavl(x,z){
+ for(const c of crucesPavl){
+  const dx=x-c[0],dz=z-c[1],w=c[3]||4
+  if(dx*dx+dz*dz<(w+2)*(w+2))return true
+ }
+ return false
+}
+function cruzaPoperek(x,z,u,v){
+ let propia=null
+ for(const s of viasPavl){
+  const d=distSegPavl(x,z,s.a,s.b)
+  if(d>s.w+28)continue
+  const par=Math.abs(u*s.u+v*s.v)
+  if(par>0.766&&d<s.w+8){
+   const borde=d-s.w
+   if(!propia||borde<propia.borde)propia={borde,w:s.w}
+  }
+ }
+ for(const s of viasPavl){
+  const d=distSegPavl(x,z,s.a,s.b)
+  if(d>s.w+22)continue
+  const par=Math.abs(u*s.u+v*s.v)
+  if(par>=0.766)continue
+  if(d<s.w-0.15){
+   if(!enCrucePavl(x,z))return true
+   continue
+  }
+  if(d>s.w+20)continue
+  if(propia&&propia.w>=s.w-0.2)continue
+  return true
+ }
+ return false
+}
+function recortarPoperek(ruta){
+ if(!esPavlodar||!ruta.length||!viasPavl.length)return ruta
+ const salida=[]
+ for(const q of ruta){
+  if(!q.len||q.cruce!=null||q.conductor||q.guion){salida.push(q);continue}
+  const L=Math.hypot(q.u-q.x,q.v-q.z)
+  if(L<0.2){salida.push(q);continue}
+  const u=(q.u-q.x)/L,v=(q.v-q.z)/L
+  const n=Math.max(2,Math.ceil(L/1.4))
+  let ini=null
+  const cerrar=fin=>{
+   if(ini==null)return
+   const a=ini,b=fin
+   ini=null
+   if(b-a<5.5)return
+   const pieza={...q,x:q.x+u*a,z:q.z+v*a,u:q.x+u*b,v:q.z+v*b,len:b-a}
+   if(pieza.pisos)pieza.desde=(q.desde||0)+a
+   salida.push(pieza)
+  }
+  for(let i=0;i<=n;i++){
+   const t=L*i/n
+   const malo=cruzaPoperek(q.x+u*t,q.z+v*t,u,v)
+   if(!malo){if(ini==null)ini=t}
+   else cerrar(i?L*(i-0.5)/n:0)
+  }
+  cerrar(L)
+ }
+ return salida
+}
+
 function aceras(vecinas,p){
  const dx=p.x-centroX,dz=p.z-centroZ
  if(dx*dx+dz*dz<144&&vecinas.length===caminantes.size){
@@ -1412,6 +1505,11 @@ function aceras(vecinas,p){
   if(estable)return proximas
  }
  centroX=p.x;centroZ=p.z
+ const viasCambiaron=esPavlodar&&prepararViasPavl(vecinas)
+ if(viasCambiaron)for(const grupo of caminantes.values())for(const tramo of grupo)if(tramo.rutas){
+  for(const q of tramo.rutas)if(q.g)retirar(q)
+  tramo.rutas=null
+ }
  for(const [datos,grupo] of caminantes)if(!vecinas.includes(datos)){
    for(const tramo of grupo)if(tramo.rutas)for(const q of tramo.rutas)if(q.g)retirar(q)
    caminantes.delete(datos)
@@ -1443,7 +1541,7 @@ function aceras(vecinas,p){
  for(const grupo of caminantes.values())for(const t of grupo){
   if(!t.rutas){
    if(t.x0>centroX+margen||t.x1<centroX-margen||t.z0>centroZ+margen||t.z1<centroZ-margen)continue
-   t.rutas=resolverTramo(t)
+   t.rutas=recortarPoperek(resolverTramo(t))
   }
   incluir(t.rutas)
  }
