@@ -83,6 +83,7 @@ import {crearKabinety} from './kabinety.js'
 import {regionLugar} from './regionLugar.js'
 import {gruzLugar} from './gruzLugar.js'
 import {avtosalonAster} from './avtosalonAster.js'
+import {asterLugar,ASTER_LUGAR} from './asterLugar.js'
 import {COMIDAS,taller} from './economia.js'
 import {arsenal,pesos} from './arsenal.js'
 import {personajes,puntoMini} from './personajes.js'
@@ -665,6 +666,7 @@ const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
 const lugarRegion=regionLugar({activo:esPavlodar})
 const lugarGruz=gruzLugar({activo:esPavlodar})
 const площадкаАвтосалона=avtosalonAster({activo:esPavlodar})
+const lugarAster=asterLugar({activo:esPavlodar})
 const gruz=gruzchik({p,altura,say,hud:$('#hud'),activo:esPavlodar,ocupado:()=>mision.activa||camello.activo||!!escuela?.activa})
 let centro=null,escuela=null
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa||!!escuela?.activa,buscado:()=>ley.estrellas,
@@ -1178,6 +1180,16 @@ for(const cuando of ['cambio-idioma','guardar-lugar'])addEventListener(cuando,()
  if(p.seat?.avion||hogar.adentro||kabinety.adentro||viajando)return
  try{sessionStorage.setItem('bogotown.regreso',[p.x,p.z,Math.atan2(Math.sin(p.a),Math.cos(p.a)),.09].map(n=>n.toFixed(3)).join())}catch{}
 })
+if(esPavlodar){
+ const o=ASTER_LUGAR.office
+ gente.crear({
+  nombre:'Менеджер',modelo:0,persona:'oficina05',
+  x:o.x,z:o.z,a:o.heading,piso:o.height,radioHablar:o.radius,
+  activo:()=>!!globalThis.__kabinety?.esAdentro('autodealer-aster'),
+  color:0x38bdf8,etiqueta:'Менеджер автосалона Aster.kz · Выбрать автомобиль',
+  alHablar(){if(globalThis.__kabinety?.esAdentro('autodealer-aster'))salon.abrir()}
+ })
+}
 function use(){
  if(paused||viajando||jugador.marcha.enVuelo||jugador.salto>.025)return
  if(priboryTablero.ispolzovat()){uiTime=-1e4;return}

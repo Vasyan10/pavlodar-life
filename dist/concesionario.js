@@ -127,7 +127,7 @@ export function concesionario({
  }
 
  function objetivoCercano(){
-  if(!p||p.seat||abierto)return null
+  if(!p||p.seat||abierto||globalThis.__kabinety?.adentro)return null
   const propio=garaje?.estado?.().autoActivo
   const dPropio=propio&&propio.obj?.visible?Math.hypot(p.x-propio.x,p.z-propio.z):Infinity
   if(dPropio<3.5)return null
