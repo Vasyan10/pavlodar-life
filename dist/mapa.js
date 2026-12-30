@@ -793,6 +793,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[],e
   if(segun(true,false))viajarYa.focus({preventScroll:true})
  }
  function indicar(ctx,s){
+  if(!marca)return
   const x=marca[2]-p.x,z=marca[3]-p.z,d=Math.hypot(x,z)
   if(d<7){fijar(null);return}
   if(!rutaActiva&&ultimoMetro!==Math.round(d)){

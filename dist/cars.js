@@ -1,3 +1,4 @@
+import {marcarMatrizNpc} from './transicionNpc.js'
 import {cierre} from './calzadaCerrada.js'
 import {R} from './nivelGrafico.js'
 import {acabadoBus} from './loteTM.js'
@@ -9,6 +10,8 @@ const reflejarAuto=(material,sonda,barniz=false)=>reflejar(material,sonda,barniz
 import {ambulancias} from './ambulancias.js'
 import {autoReal,autoListo,placasReales,placasTaxi,patrullaReal,texturaTaxi,texturaServicio,texturaBus,datosAuto,dosTintas,teñir,ordenarAutos,apurados} from './autosReales.js'
 import {pintarBus} from './rotulosBus.js'
+import {esPlacaKz} from './garajeConfig.js'
+import {aplicarDetallesGrandeur,quitarDetallesGrandeur} from './grandeurDetalles.js'
 import {plan} from './planificador.js'
 import {T,scene,camera,Batch,V,pick,mats,PI,clamp,hour,mobile} from './render.js'
 export const cars=[],traffic=[]
@@ -37,6 +40,22 @@ function decal(str,yellow,tipo=false,bus){
  // El letrero del servicio especial mide casi dos metros: lleva más resolución.
  const k=servicio||deBus?4/3:2/3,g=lienzo(Math.round(384*k),taxi?294:servicio?320:deBus?Math.round(512*texturaBus.alto):119)
  g.scale(k,k)
+ if(esPlacaKz(str)){
+  const [numKz,letrasKz,regKz]=str.trim().split(/\s+/)
+  g.fillStyle='#f6f7f5';g.fillRect(0,0,384,179)
+  g.strokeStyle='#16181a';g.lineWidth=6
+  g.beginPath();g.roundRect(9,9,366,160,12);g.stroke()
+  // Полоса KZ слева (стилизованный флаг РК + KZ)
+  g.fillStyle='#00afca';g.fillRect(22,26,48,38)
+  g.fillStyle='#fec50c';punto(46,45,10,g)
+  g.fillStyle='#16181a';g.font='bold 34px Arial';g.textAlign='center'
+  g.fillText('KZ',46,112,54)
+  // Основной номер (цифры + серия)
+  g.font='bold 78px Arial';g.fillText(numKz+' '+letrasKz,182,114,205)
+  // Разделитель и код региона справа
+  g.fillStyle='#16181a';g.fillRect(292,22,4,135)
+  g.font='bold 72px Arial';g.fillText(regKz,334,114,66)
+ }else{
  g.fillStyle=yellow?'#ffcd18':'#ebede5';g.fillRect(0,0,384,179)
  g.strokeStyle='#1e201e';g.lineWidth=6
  g.beginPath();g.roundRect(9,9,366,160,13);g.stroke()
@@ -45,6 +64,7 @@ function decal(str,yellow,tipo=false,bus){
  g.fillText(letras,100,121,148);g.fillText(num,282,121,148)
  punto(192,84,7.3,g)
  g.font='bold 27px Arial';g.fillText('BOGOTÁ D.C.',192,155,180)
+ }
  for(const x of [60,324])for(const y of [22,148]){
   g.fillStyle='#373931';punto(x,y,5,g);g.fillStyle='#b6b297';punto(x-1,y-1,3.4,g)
  }
@@ -1377,14 +1397,15 @@ vec3 leerPerfil(int i){return texelFetch(perfilesAuto,ivec2(i%256,i/256),0).xyz;
  return {geo,material:m}
 }
 function mismoVector(a,b){return Object.is(a.x,b.x)&&Object.is(a.y,b.y)&&Object.is(a.z,b.z)}
+let alfaPose=1
 function poseLejana(o){
  const {position:p,quaternion:r,scale:s}=o
  let pose=posesLejanas.get(o)
  if(!pose){
-  pose={p:p.clone(),r:r.clone(),s:s.clone(),revision:++revisionPose}
+  pose={p:p.clone(),r:r.clone(),s:s.clone(),revision:++revisionPose,alfa:alfaPose}
   posesLejanas.set(o,pose)
- }else if(!mismoVector(p,pose.p)||!mismoVector(r,pose.r)||!Object.is(r.w,pose.r.w)||!mismoVector(s,pose.s)){
-  pose.p.copy(p);pose.r.copy(r);pose.s.copy(s);pose.revision=++revisionPose
+ }else if(!mismoVector(p,pose.p)||!mismoVector(r,pose.r)||!Object.is(r.w,pose.r.w)||!mismoVector(s,pose.s)||pose.alfa!==alfaPose){
+  pose.p.copy(p);pose.r.copy(r);pose.s.copy(s);pose.alfa=alfaPose;pose.revision=++revisionPose
  }
  return pose.revision
 }
@@ -1458,7 +1479,9 @@ function agruparReal(q,revision){
  if(q.colorLote!==hex){q.colorLote=hex;lote[0].setColorAt(ids[0],q.pintura.color)}
  if(q.poseLote!==revision){
   q.poseLote=revision
+  marcarMatrizNpc(transformacion,q)
   for(let i=0;i<3;i++)lote[i].setMatrixAt(ids[i],transformacion)
+  transformacion.elements[3]=0
  }
 }
 function agrupar(q){
@@ -1484,13 +1507,14 @@ function agrupar(q){
 }
 function agruparSuelo(q,real,grupo){
  if(!suelo){suelo=instancias(sombra.geometry,sombra.material,traffic.length+cars.length+invitados.length);loteSuelo[0]=suelo}
+ alfaPose=q.alfaNpc??1
  const j=suelo.count++,revision=poseLejana(q.obj)
  if(j===suelo.instanceMatrix.count)ampliarLote(loteSuelo,traffic.length+cars.length+invitados.length)
  if(real){
   const cambioSuelo=posesSuelo[j]!==revision
   if(q.poseLote!==revision||cambioSuelo)transformacion.compose(q.obj.position,q.obj.quaternion,q.obj.scale)
   agruparReal(q,revision)
-  if(cambioSuelo){posesSuelo[j]=revision;suelo.setMatrixAt(j,transformacion.multiply(q.sombra.matrix));cambioInstancia(suelo.instanceMatrix,j)}
+  if(cambioSuelo){posesSuelo[j]=revision;suelo.setMatrixAt(j,marcarMatrizNpc(transformacion.multiply(q.sombra.matrix),q));cambioInstancia(suelo.instanceMatrix,j)}
   return
  }
  const {mallas,poses}=grupo,lote=mallas[0],i=lote.count
@@ -1509,13 +1533,13 @@ function agruparSuelo(q,real,grupo){
  if(!cambioAuto&&!cambioSuelo)return
  transformacion.compose(q.obj.position,q.obj.quaternion,q.obj.scale)
  if(cambioAuto){
-  poses[i]=revision;lote.setMatrixAt(i,transformacion)
+  marcarMatrizNpc(transformacion,q);poses[i]=revision;lote.setMatrixAt(i,transformacion);transformacion.elements[3]=0
   cambioInstancia(lote.instanceMatrix,i)
  }
  if(cambioSuelo){
   // La matriz local de la sombra es fija. Su posición y su inclinación
   // dependen de la misma pose que las tres mallas de la carrocería.
-  posesSuelo[j]=revision;suelo.setMatrixAt(j,transformacion.multiply(q.sombra.matrix))
+  posesSuelo[j]=revision;suelo.setMatrixAt(j,marcarMatrizNpc(transformacion.multiply(q.sombra.matrix),q))
   cambioInstancia(suelo.instanceMatrix,j)
  }
 }
@@ -1747,7 +1771,9 @@ export function createCars(){
 // piezas de cerca se arman después en el turno normal de montarAuto.
 // publico: placa blanca de servicio público. Un intermunicipal toma además su destino.
 const destinos=['Tunja','Villavicencio','Ibagué','Girardot','Medellín','Cali','Bucaramanga','Neiva','Duitama','Manizales','Pereira','Cúcuta','Yopal','Sogamoso']
+export function decorarGrandeur(q,activar=true){if(activar)aplicarDetallesGrandeur(T,q);else quitarDetallesGrandeur(q)}
 export function revestirAuto(q,clave,color,num,taxi=false,publico=false){
+ quitarDetallesGrandeur(q)
  if(!q.real||q.sport)return false
  const ficha=datosAuto(clave)?.bus,cifra=+num.slice(-3)||0
  if(q.real!==clave||!!q.taxi!==taxi||q.especial){
