@@ -614,15 +614,12 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             if inicio:break
         if inicio:break
     assert inicio,'No se encontró un punto de aparición libre'
-    # Пешеходные переходы через улицу Академика Сатпаева у Кривенко: только узлы OSM highway=crossing
-    # 14048805657 (южная сторона) и 6623534557 (северная сторона). Формат слоя d[7] в Павлодаре: [x, z, угол оси дороги в радианах, полуширина в метрах].
-    for px,pz in ((39974.4,39980.6),(39975.9,40009.2)):
-        i,j=celda(px,pz);d=celdas[f'{i}_{j}']
-        via=next(v for v in d[0] if v[2] and 'Сатпаева' in v[2] and LineString(v[3]).distance(Point(px,pz))<1)
-        linea=LineString(via[3]);s0=linea.project(Point(px,pz))
-        a=linea.interpolate(max(0,s0-2));b=linea.interpolate(min(linea.length,s0+2))
-        q=linea.interpolate(s0)
-        d[7].append([round(q.x,2),round(q.y,2),round(math.atan2(b.y-a.y,b.x-a.x),4),round(via[0]/100,2)])
+    # Наземные пешеходные переходы OSM по всему городу: слой d[7] = [x, z, угол оси дороги в радианах, полуширина в метрах].
+    # Та же логика, что в source/pavlodar/cruces.py (узлы highway=crossing и линии footway=crossing).
+    источник_переходов=MAPA/'pavlodar_osm_crossings.json.gz'
+    if источник_переходов.exists():
+        from cruces import заполнить
+        print('Пешеходные переходы: '+json.dumps(заполнить(celdas,источник_переходов,limite),ensure_ascii=False))
     sellos={}
     for id_,d in celdas.items():
         d.append({'source':'OSM','id':id_})
