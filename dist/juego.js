@@ -65,6 +65,7 @@ import {misiones} from './misiones.js'
 import {inicioHabilitado} from './inicio.js'
 import {estadoAlmacen as estadoCuentaInicial} from './almacenCuenta.js'
 import {trabajos} from './trabajos.js'
+import {tieneLicenciaGuardada} from './courierBici.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
 import {autoescuela} from './autoescuela.js'
 import {autoescuelaLugar} from './autoescuelaLugar.js'
@@ -643,7 +644,7 @@ const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente,alCompletar:id=>
 const lugarAutoescuela=autoescuelaLugar({activo:esPavlodar})
 let centro=null,escuela=null
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:esPavlodar?PARADAS:paradasCiudad,ocupado:()=>mision.activa||!!escuela?.activa,buscado:()=>ley.estrellas,
- soloCentro:esPavlodar?SOLO_CENTRO:null,tieneLicencia:()=>escuela?escuela.tieneLicencia():true,alTerminar:()=>centro?.liberarAuto()})
+ soloCentro:esPavlodar?SOLO_CENTRO:null,repartoBici:inicioActivo,tieneLicencia:()=>escuela?escuela.tieneLicencia():true,alTerminar:()=>centro?.liberarAuto()})
 escuela=autoescuela({T,scene,p,altura,say,hud:$('#hud'),gente,liberar:()=>raton?.soltar(),detenerControles:stop,parqueo,ubicarAuto,puntoMini,
  ocupado:()=>mision.activa||camello.activo,buscado:()=>ley.estrellas,activo:esPavlodar,requerida:inicioActivo,
  prepararLugar:(x,z)=>Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)]),

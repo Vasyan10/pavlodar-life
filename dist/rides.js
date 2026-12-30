@@ -7,6 +7,7 @@ import {autoReal,autoListo,placasReales,datosAuto} from './autosReales.js'
 import {PEDALEO,mostrarPiloto} from './jinete.js'
 import {esPavlodar} from './pavlodarMundo.js'
 import {MONTURAS} from './monturasPavlodar.js'
+import {ESTACIONES_BICI} from './courierBici.js'
 const pi=Math.PI
 export const rides=[]
 const modelos=[
@@ -586,6 +587,17 @@ export function createRides(){
   obj.userData.auto=true;pose(q)
   scene.add(obj);rides.push(q)
  })
+ if(esPavlodar){
+  // Conserva los diez vehículos anteriores y sus identificadores; usa el modelo de bicicleta de reparto.
+  const spec=modelos[2]
+  for(const e of ESTACIONES_BICI)for(const [x,z,a] of e.bicis){
+   const i=rides.length,obj=build(spec,0x269b70,i),real=obj.userData.real
+   const semibatalla=real?datosAuto(real).ejes[3]:.54
+   const origen={x,z,a}
+   const q={ride:true,id:i,spec:2,modelo:real&&spec.real||spec.nombre,pendiente:real,tipo:'bike',carga:true,dimensiones:{x:.05,z:-semibatalla,w:semibatalla},origen,...origen,obj,color:0x269b70,tomado:false,courier:e.id}
+   obj.userData.auto=true;pose(q);scene.add(obj);rides.push(q)
+  }
+ }
  return rides
 }
 export function pose(q){if(q?.ride){
@@ -636,6 +648,13 @@ export function updateRides(player){
  }
  for(let i=rides.length-1;i>=0;i--){
   const q=rides[i]
+  // Una bicicleta de reparto abandonada vuelve a su estación cuando nadie la ve de cerca.
+  if(q.courier&&player.seat!==q&&!q.enReparto&&Math.hypot(q.x-q.origen.x,q.z-q.origen.z)>15&&
+     Math.hypot(q.x-player.x,q.z-player.z)>100&&(!q.lejosDesde?(q.lejosDesde=performance.now(),false):performance.now()-q.lejosDesde>15000)){
+   Object.assign(q,q.origen,{tomado:false,ocultaCapo:false,px:null,pz:null,nivel:0,vuelco:null,salud:100,lejosDesde:0})
+   pose(q)
+  }
+  if(q.courier&&(player.seat===q||Math.hypot(q.x-player.x,q.z-player.z)<=100))q.lejosDesde=0
   const d=q.tomado?-1:Math.hypot(q.x-player.x,q.z-player.z)
   if(q.delTrafico&&d>=190){devolverPiloto(player,i);continue}
   q.obj.visible=!q.ocultaCapo&&d<190
