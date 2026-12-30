@@ -738,7 +738,7 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
  try{
  await Promise.all([ciudad.centrar(x,z),piso.preparar(x,z)])
  await traerAvioneta(x,z)
- if(reinicio){gruz.viajar();gruzPerevozka.viajar();carga.lenta=!!gruz.lleva;garajeJuego.limpiar();camello.fallar();escuela.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
+ if(reinicio){gruz.viajar();(typeof gruzPerevozka!=='undefined'&&gruzPerevozka?.viajar());carga.lenta=!!gruz.lleva;garajeJuego.limpiar();camello.fallar();escuela.fallar();ultimoAuto=null;ley.limpiar();limpiarTransito();patios.limpiar();parqueo.limpiar();desgasteAutos.limpiar();reset();aparecer(reinicio);piso.instalar();jugador.reiniciar();hood=false;updateUI();uiTime=-1e4;return}
 
  let encontrado=false
  const libreLlegada=(X,Z)=>{
@@ -757,7 +757,7 @@ async function viajar(x,z,a,pitch,nombre,reinicio=false,tablero=0,porMapa=false)
   }
  }
  if(!encontrado)throw Error('No hay un paso libre')
- gruz.viajar();gruzPerevozka.viajar();carga.lenta=!!gruz.lleva
+ gruz.viajar();(typeof gruzPerevozka!=='undefined'&&gruzPerevozka?.viajar());carga.lenta=!!gruz.lleva
  camello.fallar();escuela.fallar();ultimoAuto=null
  ley.limpiar()
  if(p.seat?.ride){p.seat.tomado=false;p.seat.ocultaCapo=false}
