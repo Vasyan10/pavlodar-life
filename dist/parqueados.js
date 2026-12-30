@@ -1,5 +1,6 @@
 import {cierre} from './calzadaCerrada.js'
 import {sinParqueoAutodromo} from './zonaAutodromo.js'
+import {sinParqueoAvtosalon} from './avtosalonAsterZona.js'
 import {R} from './nivelGrafico.js'
 import {cars, traffic, ubicarAuto, revestirAuto} from './cars.js'
 import {registrarLote, cuposCerca, ocuparCupo, dejarCupo, reponer, reponerTodo} from './cupos.js'
@@ -74,7 +75,7 @@ export function estacionados(datos,px,pz,r) {
       }
     }
   }
-  return lista.filter(([x,z])=>!sinParqueoAutodromo(x,z))
+  return lista.filter(([x,z])=>!(sinParqueoAutodromo(x,z)||sinParqueoAvtosalon(x,z)))
 }
 
 function preparar(datos) {
@@ -150,7 +151,7 @@ function opciones(red,p,radio,dx,dz) {
         const desviacion=lado*(w-1.06)
         const X=centroX-v*desviacion+u*holgura, Z=centroZ+u*desviacion+v*holgura
         const d2=(X-p.x)**2+(Z-p.z)**2
-        if (d2<3.7**2 || d2>radio**2 || sinParqueoAutodromo(X,Z) || cierre.dentro?.(X,Z) || juntoACruce(red,s,X,Z) || vProezdeArki(X,Z)) continue
+        if (d2<3.7**2 || d2>radio**2 || (sinParqueoAutodromo(X,Z)||sinParqueoAvtosalon(X,Z)) || cierre.dentro?.(X,Z) || juntoACruce(red,s,X,Z) || vProezdeArki(X,Z)) continue
         if (manual!==undefined) {
           const vado=manual===1?vado16:vado17, costado=Math.sign(X-centroX)
           if (vado(costado,Z-3) || vado(costado,Z) || vado(costado,Z+3)) continue
@@ -165,7 +166,7 @@ function opciones(red,p,radio,dx,dz) {
 }
 
 function libre({x,z,a,u,v,privado},p) {
-  if(sinParqueoAutodromo(x,z))return false
+  if((sinParqueoAutodromo(x,z)||sinParqueoAvtosalon(x,z)))return false
   if (abs(p.x-x)<3.8 && abs(p.z-z)<3.8) return false
   for (const lista of [cars,traffic]) for (const q of lista) {
     if (!q.obj.visible && q!==p.seat || abs(q.nivel||0)>2.4) continue
