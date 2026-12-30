@@ -290,7 +290,7 @@ export function parqueados(crear,mobile) {
     if(!cuposCerca(p.x,p.z,radio,cercanos).some(c=>c.lejano&&!c.vacio&&!c.auto&&!encima(c)&&libre(c,p)))return
     let mejor=null,puntos=60
     for(const q of pool){
-      if(q===p.seat||enCupo.has(q)||!posiciones.has(q)||!intacto(q))continue
+      if(q===p.seat||q.deGaraje||enCupo.has(q)||!posiciones.has(q)||!intacto(q))continue
       const x=q.x-p.x,z=q.z-p.z,d=hypot(x,z),v=x*fx+z*fz>0?d*.6:d
       if(v>puntos){puntos=v;mejor=q}
     }
@@ -321,7 +321,7 @@ export function parqueados(crear,mobile) {
     const libres = []
     for (const q of pool) {
       // El viaje o tránsito devuelve el carro cuando acaba. No reasignarlo en marcha.
-      if (p.seat===q||q.guiado||q.deTrabajo) continue
+      if (p.seat===q||q.guiado||q.deTrabajo||q.deGaraje) continue
       if (posiciones.has(q)) {
         const distancia2=(q.x-p.x)**2+(q.z-p.z)**2,c=enCupo.get(q),relevado=c?.modelo&&!c.lejano&&c.ocupado&&intacto(q)
         // Al abrir la ciclovía se van los que estaban parqueados en esa calzada.
@@ -389,7 +389,7 @@ export function parqueados(crear,mobile) {
   }
   // El que llega a un cupo que tenía carro quieto se viste como ese, para que al
   // alejarse el relevo no se note.
-  const disponible=q=>q.real&&!q.taxi&&!q.bus&&q.real!=='ambulancia'&&!posiciones.has(q)
+  const disponible=q=>q.real&&!q.taxi&&!q.bus&&q.real!=='ambulancia'&&!q.deGaraje&&!posiciones.has(q)
   function prestar(c) {
     const libres=pool.filter(disponible)
     if(!libres.length){
