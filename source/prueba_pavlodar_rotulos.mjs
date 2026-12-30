@@ -437,3 +437,33 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2069713818,ring,2),false)
  console.log('Артур (уровень): '+resumen.join(', '))
 }
+
+// ТЦ «Квазар» (2010406190), Естая 81: своя модель, надпись, вход и дальний вид.
+{
+ const e=entorno(true)
+ assert.equal(e.ctx.FACHADA[2010406190],'kvazar')
+ assert.ok(e.ctx.centroPropio(2010406190))
+ const ring=tile('161_158')[1].find(p=>p[0]===2010406190)[3]
+ let previas=Infinity
+ const resumen=[]
+ for(const nivel of [2,1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2010406190,ring,nivel),true)
+  assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel+': '+caras.length)
+  previas=caras.length
+  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Квазар»')
+  assert.ok(caras.some(c=>c.c===0x6f8f9c),'дверь входа')
+  assert.ok(caras.some(c=>c.c===0x1d2223),'тёмные арки слева')
+  assert.ok(caras.some(c=>c.c===0xd2a24c),'полосатый козырёк')
+  assert.ok(caras.every(c=>c.p.every(p=>p[1]<=10.61)),'ничего выше крыши')
+  resumen.push(nivel+': '+caras.length)
+ }
+ for(const nivel of [1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2010406190,ring,nivel),true)
+  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Квазар» вдали')
+  resumen.push('lejos '+nivel+': '+caras.length)
+ }
+ assert.equal(e.ctx.dibujarCentroLejos({face(){}},2010406190,ring,2),false)
+ console.log('Квазар (уровень): '+resumen.join(', '))
+}
