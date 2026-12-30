@@ -50,6 +50,7 @@ jobs:
           node source/prueba_tramos_examen.mjs
           node source/prueba_courier_bici.mjs
           node source/prueba_autoescuela_lugar.mjs
+          node source/prueba_objetos_pavlodar.mjs
           node source/prueba_garaje_dueno.mjs
           node source/prueba_manejo.mjs
           node source/prueba_tecla_r.mjs
