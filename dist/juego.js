@@ -73,6 +73,7 @@ import {tieneLicenciaGuardada} from './courierBici.js'
 import {gruzchik} from './gruzchik.js'
 import {cargaUrbana} from './cargaUrbana.js'
 import {panelAdmin} from './admin.js'
+import {akimVoto} from './akimVoto.js'
 import {apodoCuentaActiva as apodoAdmin} from './almacenCuenta.js'
 import {carga} from './control.js'
 import {centroTrabajo,SOLO_CENTRO} from './centroTrabajo.js'
@@ -765,6 +766,7 @@ const salon=concesionario({p,hud:$('#hud'),say,arsenal,garaje:garajeJuego,libera
   return {q,mostrar(v){q.obj.visible=!!v}}
  }})
 
+if(esPavlodar)akimVoto(red)
 const adminJuego=esPavlodar?panelAdmin({hud:$('#hud'),red,say,
  liberar:()=>{garajeJuego.cerrar();stop()},
  abrirCodigo:()=>{const nombre=(apodoAdmin()||'').trim().toLowerCase();if(nombre==='vasyan'){garajeJuego.abrirCodigo();return true}say(tr('Solo disponible para el propietario verificado'));return false},

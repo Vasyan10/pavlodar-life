@@ -104,3 +104,11 @@ export async function manejarBloqueos(admin,j,m,todos){
 }
 
 export const OPS_BLOQUEOS=new Set(['bloqueos_estado','bloqueos_comprobar','bloqueos_poner','bloqueos_quitar'])
+
+import {registrarAccionAdmin} from './adminRegistro.js'
+for(const op of OPS_BLOQUEOS){
+ registrarAccionAdmin(op, async ctx=>{
+  const r=await manejarBloqueos(ctx.admin,ctx.j,ctx.m,ctx.todos)
+  return r||{ok:false,codigo:'accion_invalida'}
+ })
+}

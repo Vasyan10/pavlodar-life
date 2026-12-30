@@ -89,3 +89,11 @@ export async function golosAkim(mesa,j,m,todos=[]){
 }
 
 export const OPS_AKIM=new Set(['akim_estado','akim_abrir','akim_cerrar','akim_nombrar'])
+
+import {registrarAccionAdmin} from './adminRegistro.js'
+for(const op of OPS_AKIM){
+ registrarAccionAdmin(op, async ctx=>{
+  const r=await manejarAkimAdmin(ctx.mesa,ctx.m,ctx.todos)
+  return r||{ok:false,codigo:'accion_invalida'}
+ })
+}
