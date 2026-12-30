@@ -1,0 +1,29 @@
+name: Gemini connection check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check Gemini API access
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, urllib.request, urllib.error, json
+          key = os.environ.get('GEMINI_API_KEY')
+          if not key:
+              raise SystemExit('GEMINI_API_KEY is missing')
+          req = urllib.request.Request('https://generativelanguage.googleapis.com/v1beta/models', headers={'x-goog-api-key': key})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as response:
+                  data = json.load(response)
+          except urllib.error.HTTPError as exc:
+              raise SystemExit(f'Gemini API HTTP status: {exc.code}')
+          print('Gemini API connection successful')
+          for model in data.get('models', []):
+              if 'generateContent' in model.get('supportedGenerationMethods', []):
+                  print(model['name'])
+          PY
