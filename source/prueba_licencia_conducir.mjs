@@ -7,7 +7,7 @@ const leer=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8')
 const memoria=new Map()
 globalThis.localStorage={getItem:k=>memoria.has(k)?memoria.get(k):null,setItem:(k,v)=>memoria.set(k,String(v)),removeItem:k=>memoria.delete(k),key:i=>[...memoria.keys()][i]??null,get length(){return memoria.size}}
 
-const {crearAccesoVehiculo}=await import('../dist/accesoVehiculo.js')
+const {crearAccesoVehiculo,esAvisoConducir}=await import('../dist/accesoVehiculo.js')
 const {inicioHabilitado,ENTRADA_AUTOCZON}=await import('../dist/inicio.js')
 const {conectarRutaLugares}=await import('../dist/lugaresJuego.js')
 const {tieneLicencia}=await import('../dist/licencia.js')
@@ -55,6 +55,8 @@ configurar()
 for(const [nombre,lista,extra] of [
  ['машина',cars,{}],
  ['мотоцикл',rides,{ride:true,tipo:'moto'}],
+ ['Grandeur владельца',cars,{deGaraje:true,personalId:'grandeur2017',real:'mazda3'}],
+ ['бывшая учебная машина',cars,{deTrabajo:null}],
  ['служебное такси',cars,{deTrabajo:'taxi'}],
  ['машина из потока',traffic,{v:5}],
  ['автобус за рулём',traffic,{bus:{puerta:0}}],
@@ -66,6 +68,8 @@ for(const [nombre,lista,extra] of [
  const msg=enter({},tomar)
  assert.ok(msg.includes('АвтоЦОН, ул. Космонавтов, 2'),nombre+': '+msg)
  assert.ok(msg.includes('Para conducir necesitas licencia'),nombre+': '+msg)
+ assert.ok(msg.includes('Puedes llegar en taxi: botón «🚕 Taxi» → АвтоЦОН.'),nombre+': '+msg)
+ assert.ok(esAvisoConducir(msg),nombre)
  assert.equal(marcado,'autoczon',nombre)
  assert.equal(actor.seat,null,nombre)
  assert.equal(robos,0,nombre)
@@ -126,7 +130,7 @@ assert.ok(uso.includes('enter(piso,bajarConductor)'))
 assert.ok(juego.includes("$('#action').onclick=use"))
 assert.ok(juego.includes("if(e.code==='KeyE'||e.code==='KeyF')use()"))
 assert.ok(juego.includes('usar:use,'))
-assert.ok(juego.includes('if(inicioActivo)configurarAccesoVehiculo(crearAccesoVehiculo({tieneLicencia:()=>escuela.tieneLicencia(),p}))'))
+assert.ok(juego.includes('if(inicioActivo)configurarAccesoVehiculo(crearAccesoVehiculo({tieneLicencia:()=>escuela.tieneLicencia()}))'))
 
 for(const f of ['ruso','kazajo','ingles']){
  const d=(await import('../dist/'+f+'.js')).default
@@ -135,4 +139,34 @@ for(const f of ['ruso','kazajo','ingles']){
   'Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}.',
  ])assert.ok(d[k]?.includes('{lugar}'),f+': falta '+k)
 }
+// Подсказка о такси: названия кнопки и пункта назначения на всех языках.
+const esperados={
+ ruso:['Доехать можно на такси: кнопка «{boton}» → {destino}.','Такси','АвтоЦОН'],
+ kazajo:['Таксимен жетуге болады: «{boton}» түймесі → {destino}.','Такси','АвтоХҚКО'],
+ ingles:['You can get there by taxi: «{boton}» button → {destino}.','Taxi','AvtoTsON'],
+}
+for(const [f,[taxi,boton,destino]] of Object.entries(esperados)){
+ const d=(await import('../dist/'+f+'.js')).default
+ assert.equal(d['Puedes llegar en taxi: botón «{boton}» → {destino}.'],taxi,f)
+ assert.equal(d['Taxi'],boton,f)
+ assert.equal(d['АвтоЦОН'],destino,f)
+}
+assert.equal(esAvisoConducir('Otro mensaje'),false)
+
+// Настоящая функция уведомлений показывает отказ отдельными строками 12 секунд.
+let llamadasToast=[]
+const toast={style:{},textContent:''}
+const ctxToast=vm.createContext({
+ clearTimeout(){},setTimeout(fn,ms){llamadasToast.push(ms);return llamadasToast.length},
+ $:()=>toast,esPavlodar:true,innerWidth:1280,Math,String,esAvisoConducir,
+})
+new vm.Script('let timeout;\n'+fragmento(juego,'function say(str){','\nconst puedeSonar')).runInContext(ctxToast)
+limpiar();configurar();mundo(cars,{deGaraje:true,personalId:'grandeur2017'})
+ctxToast.say(enter({},tomar))
+assert.equal(llamadasToast.at(-1),12000)
+assert.equal(toast.style.whiteSpace,'pre-line')
+ctxToast.say('Otro mensaje')
+assert.equal(llamadasToast.at(-1),2310)
+assert.equal(toast.style.whiteSpace,'')
+
 console.log('Лицензия на вождение: машины, мотоциклы, трафик, велосипеды, экзамен и исключения проверены')

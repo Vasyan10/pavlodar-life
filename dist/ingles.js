@@ -1,6 +1,7 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "Puedes llegar en taxi: botón «{boton}» → {destino}.": "You can get there by taxi: «{boton}» button → {destino}.",
  "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}. Ruta marcada.": "You need a driver's license to drive. Take the exam here: {lugar}. Route marked on the map.",
  "Para conducir necesitas licencia de conducir. Rinde el examen aquí: {lugar}.": "You need a driver's license to drive. Take the exam here: {lugar}.",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Driving exam",
