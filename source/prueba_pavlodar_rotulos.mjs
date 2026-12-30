@@ -412,14 +412,17 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   assert.ok(ekran.length>=3,'экран на скруглении '+gde)
   let dlina=0
   for(const c of ekran){
-   for(const p of c.p)assert.ok(p[0]>=41831&&p[0]<=41840.5&&p[2]>=39981.5&&p[2]<=39986.6,'экран только на скруглённом юго-западном углу '+gde)
+   for(const p of c.p)assert.ok(p[0]>=41829.5&&p[0]<=41840.5&&p[2]>=39971.8&&p[2]<=39986.6,'экран на конце западной стены и юго-западном скруглении '+gde)
+   if(c.p.some(p=>p[2]<39981.5))for(const p of c.p)assert.ok(p[0]<41831.6,'западная часть экрана '+gde)
    dlina+=Math.hypot(c.p[1][0]-c.p[0][0],c.p[1][2]-c.p[0][2])/(daleko?1:gde==='nivel 2'?3:2)
   }
-  assert.ok(dlina>9&&dlina<12,'длина экрана '+gde+': '+dlina)
+  assert.ok(dlina>19.5&&dlina<20.5,'длина экрана '+gde+': '+dlina)
+  assert.ok(ekran.some(c=>c.p.some(p=>p[2]<39972.2)),'экран продолжается по западной стене '+gde)
+  assert.ok(dlina>Math.max(...ekran.flatMap(c=>c.p.map(p=>p[1])))-Math.min(...ekran.flatMap(c=>c.p.map(p=>p[1]))),'экран шире своей высоты '+gde)
   const yug=caras.filter(c=>c.c===0xe6dcc6)
   assert.ok(yug.length>=2,'кремовая южная стена '+gde)
   for(const c of yug)assert.equal(c.m,'solid')
-  const zoloto=caras.filter(c=>c.c===0xb99d62||uvYseck(c,432,644,320,116))
+  const zoloto=caras.filter(c=>c.c===0xafa07f||uvYseck(c,432,644,320,116))
   const urovni=[...new Set(zoloto.map(c=>Math.min(...c.p.map(p=>p[1]))))].sort((a,b)=>a-b)
   assert.deepEqual(urovni,[1.65,6.25],'две горизонтальные золотые полосы '+gde)
   for(const c of zoloto){
@@ -447,7 +450,17 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   assert.equal(caras.filter(c=>[0x1f4f86,0x2877bd,0xa9bac5].includes(c.c)).length,0,'старых синих сот нет '+gde)
   const grafit=caras.filter(c=>c.c===0x303338)
   const soty=caras.filter(c=>uvYseck(c,780,516,236,244))
-  assert.ok(grafit.length>=5&&soty.length>=5&&soty.length<=24,'графит и мелкие соты северо-запада '+gde)
+  assert.ok(grafit.length>=5&&soty.length>=3&&soty.length<=8,'одна группа сот на графите северо-запада '+gde)
+  let shirinaSot=0
+  for(const c of soty){
+   const width=Math.hypot(c.p[1][0]-c.p[0][0],c.p[1][2]-c.p[0][2])
+   const height=Math.max(...c.p.map(p=>p[1]))-Math.min(...c.p.map(p=>p[1]))
+   const pixelX=(c.uv[2]-c.uv[0])*1024,pixelY=(c.uv[5]-c.uv[1])*768
+   assert.ok(Math.abs(pixelX/width-pixelY/height)<.01,'соты без растяжения '+gde)
+   shirinaSot+=width
+   for(const p of c.p)assert.ok(p[0]<41828&&p[2]>39802,'соты только в одной группе '+gde)
+  }
+  assert.ok(shirinaSot>9&&shirinaSot<12,'ограниченная группа сот '+gde)
   for(const c of [...grafit,...soty])for(const p of c.p)assert.ok(p[0]<41863&&p[2]<39821,'соты на северо-западном углу '+gde)
  }
  let previas=Infinity

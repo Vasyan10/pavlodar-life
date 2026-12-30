@@ -216,34 +216,43 @@ function letreros(){
   g.restore()
   g.restore()
  }
- // Артур: мелкие серые соты на графите и перфорация золотых полос.
+ // Артур: одна группа светлых правильных сот на графите и перфорация золотых полос.
  {
   const [x,y,w,h]=ATLAS.arturSoty
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip()
-  g.fillStyle='#303338';g.fillRect(x,y,w,h)
-  const r=6.1,dx=r*1.72,dy=r*1.5
-  let seed=17
-  const rnd=()=>{seed=(seed*16807)%2147483647;return (seed-1)/2147483646}
-  for(let row=0;row<44;row++)for(let col=-1;col<26;col++){
-   const cx=x+4+col*dx+(row%2?dx/2:0),cy=y+5+row*dy*1.02
-   const v=(cy-y)/h,u=(cx-x)/w
-   const gr= .43+.07*Math.sin(u*6.2)
-   const keep=v<gr||v<.68&&rnd()>.55-(v-gr)*2.8&&rnd()>.35
-   if(!keep)continue
+  // Фон прозрачный: между сотами видна графитовая стена.
+  const shag=14.5,r=12.4,dx=Math.sqrt(3)*shag,dy=1.5*shag
+  const shestiugolnik=(cx,cy)=>{
    g.beginPath()
-   for(let k=0;k<6;k++){const a=Math.PI/2+k*Math.PI/3;g.lineTo(cx+Math.cos(a)*r*.86,cy+Math.sin(a)*r*.86)}
-   g.closePath()
-   const shade=Math.round(142+rnd()*35-(v>.43?18:0))
-   g.fillStyle='rgb('+shade+','+(shade+4)+','+(shade+8)+')';g.fill()
+   for(let k=0;k<6;k++){const a=Math.PI/2+k*Math.PI/3;g.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r)}
+   g.closePath();g.fill()
+  }
+  g.fillStyle='#c5c9cc'
+  // Сетка с общим шагом; края группы ступенчатые, вокруг остаётся графит.
+  for(let row=0;row<6;row++){
+   const ot=row===0?1:0,doN=row===0?7:8
+   for(let col=ot;col<doN;col++){
+    const cx=x+w/2+(col-3.5)*dx+(row%2?dx/2:0)-dx/4
+    const cy=y+25+row*dy
+    shestiugolnik(cx,cy)
+   }
+  }
+  for(const [col,row] of [[1,6],[5,6],[3,7],[6,8]]){
+   const cx=x+w/2+(col-3.5)*dx+(row%2?dx/2:0)-dx/4
+   shestiugolnik(cx,y+25+row*dy)
   }
   g.restore()
+
   const [zx,zy,zw,zh]=ATLAS.arturZoloto
   g.save();g.beginPath();g.rect(zx,zy,zw,zh);g.clip()
-  g.fillStyle='#b99d62';g.fillRect(zx,zy,zw,zh)
-  g.fillStyle='#493e2b'
-  for(let row=0;row<7;row++)for(let col=0;col<20;col++){
-   const cx=zx+8+col*16+(row%2?8:0),cy=zy+8+row*16
-   g.beginPath();g.arc(cx,cy,row%3===1?2.1:2.8,0,Math.PI*2);g.fill()
+  g.fillStyle='#afa07f';g.fillRect(zx,zy,zw,zh)
+  g.fillStyle='#302b25'
+  for(const [u,v,rr] of [
+   [24,23,2.6],[83,16,2.2],[151,29,2.7],[217,18,2.3],[287,31,2.5],
+   [51,60,2.3],[119,54,2.7],[188,66,2.2],[253,57,2.6],
+   [20,96,2.4],[91,91,2.6],[157,100,2.2],[226,91,2.7],[298,99,2.3]
+  ]){
+   g.beginPath();g.arc(zx+u,zy+v,rr,0,Math.PI*2);g.fill()
   }
   g.restore()
  }
@@ -919,8 +928,7 @@ function fachadaArtur(b,F,H,nivel,daleko){
   [39916.6,39920.0,'k'],[39920.0,39923.8,'g'],[39923.8,39925.6,'d'],[39925.6,39928.8,'k'],
   [39928.8,39932.2,'d'],[39932.2,39935.0,'k'],[39935.0,39938.6,'g'],[39938.6,39941.6,'k'],
   [39941.6,39943.4,'d'],[39943.4,39946.8,'k'],[39946.8,39951.0,'d'],[39951.0,39954.6,'g'],
-  [39954.6,39963.4,'s'],[39963.4,39966.8,'g'],[39966.8,39971.2,'v'],[39971.2,39974.6,'g'],
-  [39974.6,39981.8,'k']
+  [39954.6,39963.4,'s'],[39963.4,39966.8,'g'],  [39966.8,39972,'v'],
  ]
  for(const [a,e,vid] of polosy){
   if(vid==='v'){
@@ -1003,9 +1011,19 @@ function fachadaArtur(b,F,H,nivel,daleko){
  // Юго-западный скруглённый угол: большой изогнутый экран.
  const ekran=F.filter(f=>{
   const p=f.p(f.L/2,0)
-  return p[0]<41841&&p[2]>39980&&p[2]<39988&&f.nx<-.1&&f.nx>-.9&&f.nz>.5
+  const zapad=f.nx<-.75&&p[0]<41836&&p[2]>39968&&p[2]<39983
+  const ugol=p[0]<41841&&p[2]>39980&&p[2]<39988&&f.nx<-.1&&f.nx>-.9&&f.nz>.5
+  return zapad||ugol
  })
- const granEkran=f=>[0,f.L]
+ const granEkran=f=>{
+  let sA=0,sB=f.L
+  const za=f.p(0,0)[2],ze=f.p(f.L,0)[2]
+  if(f.nx<-.75&&Math.min(za,ze)<39972){
+   const s=(39972-za)/(ze-za)*f.L
+   if(za<ze)sA=Math.max(0,s); else sB=Math.min(f.L,s)
+  }
+  return [sA,sB]
+ }
  const smesh=new Map()
  let dlinaEkrana=0
  for(const f of ekran){
@@ -1060,7 +1078,7 @@ function fachadaArtur(b,F,H,nivel,daleko){
    q.lamina(0,L,BAJO,H,.10,0xe6dcc6,'solid')
    q.lamina(0,L,BAJO,.65,.15,ARTUR_COKOL,'solid')
    for(const [y0,y1] of [[1.65,4.65],[6.25,9.25]]){
-    if(lejos)q.lamina(0,L,y0,y1,.15,0xb99d62,'solid')
+    if(lejos)q.lamina(0,L,y0,y1,.15,0xafa07f,'solid')
     else risunok(q,0,L,y0,y1,.15,ATLAS.arturZoloto,8.3)
    }
    if(!lejos)q.lamina(0,L,10.15,10.32,.15,0x8c493e,'solid')
@@ -1094,20 +1112,20 @@ function fachadaArtur(b,F,H,nivel,daleko){
 
  // Северо-западный скруглённый угол: графит и мелкие соты из общего атласа.
  const krug=F.filter(f=>{const p=f.p(f.L/2,0);return p[0]<41862&&p[2]<39819.8&&p[2]>39784&&(f.nx<-.05||f.nz<-.05)})
+ // Одна группа сот на видимом северо-западном углу; масштаб по обеим осям одинаковый.
+ const uchastok=krug.filter(f=>{const c=f.p(f.L/2,0);return c[0]<41828&&c[2]>39802})
+ const [sx,sy,sw,sh]=ATLAS.arturSoty
+ const vysota=10.8,shirinaSot=vysota*sw/sh,verhSot=H-.15
+ const nachalo=(uchastok.reduce((n,f)=>n+f.L,0)-shirinaSot)/2
+ for(const f of krug)pincel(b,f).lamina(0,f.L,BAJO,H-.1,.10,ARTUR_GRAFIT,'solid')
  let sm=0
- const period=(H-BAJO)*ATLAS.arturSoty[2]/ATLAS.arturSoty[3]
- for(const f of krug){
-  const q=pincel(b,f),L=f.L
-  q.lamina(0,L,BAJO,H-.1,.10,ARTUR_GRAFIT,'solid')
-  const [x,y,w,h]=ATLAS.arturSoty
-  let a=0
-  while(a<L-.005){
-   const fase=sm%period
-   const len=Math.min(L-a,period-fase)
-   if(len<.005){sm+=.005;continue}
-   q.letrero(a,a+len,BAJO,H-.1,.16,[x+w*fase/period,y,w*len/period,h])
-   a+=len;sm+=len
+ for(const f of uchastok){
+  const a=Math.max(0,nachalo-sm),e=Math.min(f.L,nachalo+shirinaSot-sm)
+  if(e-a>.01){
+   const u0=(sm+a-nachalo)/shirinaSot,u1=(sm+e-nachalo)/shirinaSot
+   pincel(b,f).letrero(a,e,verhSot-vysota,verhSot,.16,[sx+sw*u0,sy,sw*(u1-u0),sh])
   }
+  sm+=f.L
  }
 }
 
