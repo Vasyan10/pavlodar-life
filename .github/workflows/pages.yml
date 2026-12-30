@@ -53,6 +53,7 @@ jobs:
           node source/prueba_centro_trabajo.mjs
           node source/prueba_kabinety.mjs
           node source/prueba_inicio.mjs
+          node source/prueba_hud_layout.mjs
           node source/prueba_sin_encargos_bogotown.mjs
           node source/prueba_lugares_juego.mjs
           node source/prueba_examen_conducir.mjs
