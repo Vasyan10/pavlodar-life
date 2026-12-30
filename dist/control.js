@@ -4,6 +4,8 @@ import {cars,traffic} from './cars.js'
 import {rides,pose as poseRide,devolverPiloto} from './rides.js'
 import {conducir,inercia,detenerGolpe} from './choques.js'
 import {cierre,chocaCuerpo} from './calzadaCerrada.js'
+import {esPavlodar} from './pavlodarMundo.js'
+import {esAuto,ritmoVolante,agarreNormal,pasoLateral,soltarManejo} from './manejo.js'
 import {apoyoMonumento,apoyoRosa,apoyoAndino,apoyoUnilago,apoyoNoroccidente,apoyoSantaAna,pisoMuelle} from './sedes.js'
 export {blocked}
 const {cos,sin,abs,hypot,min,max}=Math,clip=(x,a,b)=>min(b,max(a,x))
@@ -166,7 +168,7 @@ export function enter(piso,alTomar){
 }
 // La batalla manda a baja velocidad. En carretera se limita la aceleración
 // lateral y se filtra el volante para poder corregir el rumbo con teclado.
-function dinamica(p,c,dt,f,s,freno){
+function dinamica(p,c,dt,f,s,freno,manejo=false){
  const bici=c.ride&&(c.tipo==='bike'||c.tipo==='ebike')
  const bus=c.tm||c.bus
  const van=!c.ride&&(bus||c.especial||c.semilargo>2.62)
@@ -183,9 +185,10 @@ function dinamica(p,c,dt,f,s,freno){
  const siguiente=p.v+(fuerza-((f||velocidad>.55)&&!freno?gravedad:0))*dt
  p.v=clip(Math.sign(siguiente)*max(0,abs(siguiente)-(retencion+friccion)*dt),-(bici?1.7:c.ride||bus?3:7),maxSpeed)
  if(detener&&anterior*p.v<=0)p.v=0
- const ritmo=s*p.steer<=0?10.6:(c.ride?10:8.7)/(1+.036*velocidad)
+ const ritmo=manejo?ritmoVolante(s,p.steer,velocidad):s*p.steer<=0?10.6:(c.ride?10:8.7)/(1+.036*velocidad)
  p.steer+=(s-p.steer)*(1-Math.exp(-ritmo*dt))
- const agarre=propio?propio[2]:bus?3.9:bici?3.6:c.ride?6.7:c.sport?9:van?5.2:c.suv?6.4:7.4
+ let agarre=propio?propio[2]:bus?3.9:bici?3.6:c.ride?6.7:c.sport?9:van?5.2:c.suv?6.4:7.4
+ if(manejo)agarre=agarreNormal(agarre)
  const curva=(c.ride?.66:.69)/batalla
  const k=p.steer*curva/hypot(1,curva*p.v*p.v/agarre)
  p.volante=Math.atan(k*batalla)
@@ -198,6 +201,7 @@ function dinamica(p,c,dt,f,s,freno){
 }
 function soltar(p){
  p.balance=p.empuje=p.arrastre=p.volante=0
+ soltarManejo(p)
 }
 // Cada modelo anda distinto: [velocidad máxima en m/s, potencia, agarre].
 // Lo que más corre es un carro (el deportivo y después el Tesla); las motos
@@ -236,8 +240,18 @@ export function step(dt,f,s,brake,run,piso,marcha){
   if(c.ride)c.nivel=piso?.offset||0
   if(c.salud===0){f=0;brake=true}
   if(p.vehiculoPrevio!==c){soltar(p);p.vehiculoPrevio=c}
-  const giro=dinamica(p,c,dt,f,s,brake)
-  let a=p.a+giro,x=p.x+sin(a-giro*.5)*p.v*dt,z=p.z-cos(a-giro*.5)*p.v*dt
+  // Новое управление — только у легковых машин игрока в Павлодаре.
+  const manejo=esPavlodar&&esAuto(c)
+  let giro=dinamica(p,c,dt,f,s,brake,manejo)
+  let a,x,z
+  if(manejo){
+   const paso=pasoLateral(p,dt,f,s,brake,giro)
+   giro=paso.giro;a=p.a+giro;x=p.x+paso.dx;z=p.z+paso.dz
+  }else{
+   if(p.vl)p.vl=0
+   a=p.a+giro;x=p.x+sin(a-giro*.5)*p.v*dt;z=p.z-cos(a-giro*.5)*p.v*dt
+  }
+  const antes=p.v
   // Entre dos monturas se conserva la separación. Un automóvil transmite
   // parte de su impulso al piloto una vez confirmado el movimiento.
   if(c.tm){
@@ -251,7 +265,12 @@ export function step(dt,f,s,brake,run,piso,marcha){
   else{
    // Tras un roce el vehículo sigue a lo largo de lo que tocó.
    const q=p.desvio
-   if(q){x=q.x;z=q.z;a=q.a;p.desvio=null}
+   if(q){x=q.x;z=q.z;a=q.a;p.desvio=null;if(manejo)p.vl=0}
+   // Удар, отнявший продольную скорость, так же гасит боковую.
+   if(manejo&&p.vl){
+    if(p.v===0)p.vl=0
+    else if(antes&&abs(p.v)<abs(antes))p.vl*=p.v/antes
+   }
    p.x=x;p.z=z;p.a=a
    if(c.ride){c.x=x;c.z=z;c.a=a;poseRide(c)}else ubicarAuto(c,x,z,a)
    // ubicarAuto restablece la rasante en cada paso. Nunca realimentar
