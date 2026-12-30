@@ -197,6 +197,7 @@ OSM_DIRECCIONES=MAPA/'pavlodar_osm_addr_nodes.json.gz'
 OSM_CALLES=MAPA/'pavlodar_osm_road_names.json.gz'
 BASE_MAIN=MAPA/'pavlodar_base_main.json'
 OSM_GEOMETRIA=MAPA/'pavlodar_osm_road_geometry.json'
+OSM_CARRILES=MAPA/'pavlodar_osm_road_lanes.json'
 
 def orientado(parte,origen):
     # Comprueba que el recorte conserva el sentido de la línea original.
@@ -305,6 +306,12 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
                 if e['id'] in completas:
                     e['_geometria_anterior']=e['geometry']
                     e['geometry']=completas[e['id']]['geometry']
+        # В GeoPackage нет столбца lanes: берём число полос из сохранённых тегов OSM.
+        if OSM_CARRILES.exists():
+            carriles_osm={e['id']:e['tags']['lanes'] for e in json.loads(OSM_CARRILES.read_text(encoding='utf-8'))['elements'] if e.get('tags',{}).get('lanes')}
+            for e in datos['elements']:
+                t=e['tags']
+                if 'highway' in t and e['id'] in carriles_osm:t['lanes']=carriles_osm[e['id']]
         conservados={}
         for m in base.get('place_names',[]):
             for id_ in m['osm_ids']:conservados[(id_,m['from'])]=m['to']
