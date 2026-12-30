@@ -455,13 +455,18 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   assert.ok(caras.some(c=>c.c===0x6f8f9c),'дверь входа')
   assert.ok(caras.some(c=>c.c===0x1d2223),'тёмные арки слева')
   assert.ok(caras.some(c=>c.c===0xd2a24c),'полосатый козырёк')
-  assert.ok(caras.every(c=>c.p.every(p=>p[1]<=10.61)),'ничего выше крыши')
+  const alturas=caras.flatMap(c=>c.p.map(p=>p[1]))
+  assert.ok(Math.max(...alturas)>13.8&&Math.max(...alturas)<=14.11,'волнистый парапет выше крыши')
+  assert.ok(caras.some(c=>c.c===0x1d2223&&c.p.some(p=>p[1]>4.9)),'высокие арки')
   resumen.push(nivel+': '+caras.length)
  }
  for(const nivel of [1,0]){
   const caras=[]
   assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2010406190,ring,nivel),true)
   assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Квазар» вдали')
+  const vidrio=caras.filter(c=>c.c===0x6f8286)
+  assert.ok(vidrio.some(c=>Math.min(...c.p.map(p=>p[1]))<4.5)&&vidrio.length>=8,'основная стеклянная полоса вдали')
+  assert.ok(Math.max(...caras.flatMap(c=>c.p.map(p=>p[1])))>13.8,'волнистый парапет вдали')
   resumen.push('lejos '+nivel+': '+caras.length)
  }
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2010406190,ring,2),false)
