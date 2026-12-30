@@ -1,6 +1,7 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+"Pavlodar":"Pavlodar",
 "Pavlodar / Kazajistán":"Pavlodar / Kazakhstan",
 "Mapa de Pavlodar":"Map of Pavlodar",
 
@@ -100,7 +101,7 @@ export default {
  "Desliza sobre la calle para mirar. Lleva la palanca hasta el borde para trotar. Toca el personaje para cambiar de vista, o el velocímetro al conducir. Mantén Freno para ir en reversa.":"Swipe the street to look around. Push the stick to the edge to run. Tap your character to change the view, or the speedometer while driving. Hold Brake to reverse.",
  "Suavizado temporal · T":"Temporal smoothing · T",
  "Ver rendimiento · I":"Show performance · I",
- "Cargando Bogotown…":"Loading Bogotown…",
+ "Cargando Pavlodar Life…":"Loading Pavlodar Life…",
  "Idioma":"Language",
  "El navegador pausó los gráficos después de una falla. Volvemos a intentar en {s} s.":"Your browser paused graphics after a crash. Trying again in {s} s.",
  "El navegador todavía no devuelve los gráficos. Espera unos minutos, cierra otras pestañas y vuelve a intentar.":"Your browser hasn't given the graphics back yet. Wait a few minutes, close other tabs and try again.",
@@ -280,6 +281,8 @@ export default {
  "Bicicleta urbana":"City bike",
  "MTB":"Mountain bike",
  "Bicicleta de montaña":"Mountain bike",
+ "Bicicleta de reparto":"Delivery bike",
+ "Moto de reparto":"Delivery motorcycle",
  "Rappi reparto en bicicleta":"Rappi delivery bike",
  "Rappi reparto en moto":"Rappi delivery motorcycle",
  "Motoneta":"Scooter",
