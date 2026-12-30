@@ -7,8 +7,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  # У каждого Pull Request своя очередь: его проверка не отменяет публикацию main.
-  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'pages' }}
+  # Очередь pages только у main. Pull Request и ручной запуск с другой ветки её не отменяют.
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || github.ref }}
   cancel-in-progress: true
 jobs:
   verify:
