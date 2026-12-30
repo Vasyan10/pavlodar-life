@@ -22,7 +22,7 @@ function entorno(pavlodar=true){
    restore(){const a=pila.pop();if(a){this.m=a.m;this.font=a.font}},
    translate(x,y){this.m[4]+=this.m[0]*x;this.m[5]+=this.m[3]*y},
    scale(x,y){this.m[0]*=x;this.m[3]*=y},
-   beginPath(){},arc(){},ellipse(){},stroke(){},moveTo(){},lineTo(){},fill(){},rect(){},clip(){},fillRect(){},drawImage(){},
+   beginPath(){},arc(){},ellipse(){},stroke(){},moveTo(){},lineTo(){},closePath(){},fill(){},rect(){},clip(){},fillRect(){},drawImage(){},
    measureText(t){const n=Number(/([\d.]+)px/.exec(this.font)?.[1]||10);return {width:[...String(t)].length*n*.6}},
    fillText(t,x,y,max){textos.push({t,x,y,max,width:this.measureText(t).width,m:[...this.m]})}
   }
@@ -402,15 +402,127 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  assert.equal(e.ctx.FACHADA[2069713818],'artur')
  assert.ok(e.ctx.centroPropio(2069713818))
  const ring=tile('163_156')[1].find(p=>p[0]===2069713818)[3]
+ const uvYseck=(c,x,y,w,h)=>c.m==='centrosLetreros'&&Array.isArray(c.uv)&&c.uv.length===8&&[0,1,2,3].every(i=>{
+  const u=c.uv[2*i]*1024,v=(1-c.uv[2*i+1])*768
+  return u>=x-.01&&u<=x+w+.01&&v>=y-.01&&v<=y+h+.01
+ })
+ const znaki=caras=>caras.filter(c=>uvYseck(c,400,520,368,112))
+ const proveritStorony=(caras,gde,daleko)=>{
+  const ekran=caras.filter(c=>Array.isArray(c.c))
+  assert.ok(ekran.length>=3,'экран на скруглении '+gde)
+  let dlina=0
+  for(const c of ekran){
+   for(const p of c.p)assert.ok(p[0]>=41829.5&&p[0]<=41840.5&&p[2]>=39971.8&&p[2]<=39986.6,'экран на конце западной стены и юго-западном скруглении '+gde)
+   if(c.p.some(p=>p[2]<39981.5))for(const p of c.p)assert.ok(p[0]<41831.6,'западная часть экрана '+gde)
+   dlina+=Math.hypot(c.p[1][0]-c.p[0][0],c.p[1][2]-c.p[0][2])/(daleko?1:gde==='nivel 2'?3:2)
+  }
+  assert.ok(dlina>19.5&&dlina<20.5,'длина экрана '+gde+': '+dlina)
+  assert.ok(ekran.some(c=>c.p.some(p=>p[2]<39972.2)),'экран продолжается по западной стене '+gde)
+  assert.ok(dlina>Math.max(...ekran.flatMap(c=>c.p.map(p=>p[1])))-Math.min(...ekran.flatMap(c=>c.p.map(p=>p[1]))),'экран шире своей высоты '+gde)
+  const yug=caras.filter(c=>c.c===0xe6dcc6)
+  assert.ok(yug.length>=2,'кремовая южная стена '+gde)
+  for(const c of yug)assert.equal(c.m,'solid')
+  const zoloto=caras.filter(c=>c.c===0xafa07f||uvYseck(c,432,644,320,116))
+  const urovni=[...new Set(zoloto.map(c=>Math.min(...c.p.map(p=>p[1]))))].sort((a,b)=>a-b)
+  assert.deepEqual(urovni,[1.65,6.25],'две горизонтальные золотые полосы '+gde)
+  for(const c of zoloto){
+   const ys=c.p.map(p=>p[1])
+   assert.ok(Math.abs(Math.max(...ys)-Math.min(...ys)-3)<.01)
+  }
+  const yuzhny=caras.filter(c=>c.c===0x303431)
+  assert.ok(yuzhny.length>0,'второй портал на юге '+gde)
+  assert.ok(Math.max(...yuzhny.flatMap(c=>c.p.map(p=>p[1])))>11.6)
+  // Диагональная стена от (41863.8, 39983.3) к (41882.7, 40000.1).
+  const dl=Math.hypot(41882.7-41863.8,40000.1-39983.3)
+  const ux=(41882.7-41863.8)/dl,uz=(40000.1-39983.3)/dl
+  const entlang=p=>(p[0]-41863.8)*ux+(p[2]-39983.3)*uz
+  const naruzhu=p=>-(p[0]-41863.8)*uz+(p[2]-39983.3)*ux
+  const normal=c=>{
+   const [a,b,d]=c.p,u=b.map((v,i)=>v-a[i]),w=d.map((v,i)=>v-a[i])
+   return [u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]]
+  }
+  for(const c of yuzhny)for(const p of c.p){
+   assert.ok(entlang(p)>=2.4-.15&&entlang(p)<=13.6+.15&&naruzhu(p)>-.25&&naruzhu(p)<1.4,'южный портал на диагональной стене '+gde)
+  }
+  const ps=yuzhny.flatMap(c=>c.p.map(entlang))
+  assert.ok(Math.abs((Math.min(...ps)+Math.max(...ps))/2-8)<.15,'центр портала в 8 м от начала диагонали '+gde)
+  const st=caras.filter(c=>c.c===0x6d7074&&c.p.every(p=>p[2]>39980))
+  assert.ok(st.length>0,'ступени южного входа '+gde)
+  for(const c of st)for(const p of c.p){
+   assert.ok(entlang(p)>=4.8-.15&&entlang(p)<=11.2+.15&&naruzhu(p)>=0&&naruzhu(p)<2.4,'выступ южного входа наружу '+gde)
+  }
+  assert.ok(Math.max(...st.flatMap(c=>c.p.map(naruzhu)))>1.7,'ступени перед порталом '+gde)
+  const yuzhnyZnak=znaki(caras).filter(c=>c.p.every(p=>p[2]>39980))
+  assert.equal(yuzhnyZnak.length,1,'южная вывеска ARTUR '+gde)
+  for(const c of yuzhnyZnak){
+   const ss=c.p.map(entlang)
+   assert.ok(Math.abs((Math.min(...ss)+Math.max(...ss))/2-8)<.15,'южная вывеска перенесена с порталом '+gde)
+   for(const p of c.p)assert.ok(naruzhu(p)>.4&&naruzhu(p)<.75,'вывеска перед стеклом '+gde)
+   assert.ok(c.uv[0]<c.uv[2]&&entlang(c.p[1])>entlang(c.p[0]),'вывеска ARTUR не зеркальная '+gde)
+   assert.equal(c.p[0][1],c.p[1][1])
+   assert.ok(c.p[2][1]>c.p[0][1],'вывеска не перевёрнута '+gde)
+   const n=normal(c),nl=Math.hypot(...n)
+   assert.ok((n[0]*-uz+n[2]*ux)/nl>.999,'вывеска смотрит наружу перпендикулярно стене '+gde)
+  }
+  // Все горизонтальные полосы диагональной стены заканчиваются у портала.
+  const polosyYug=c=>zoloto.includes(c)||c.c===0x8c493e||c.c===0xc4c5c2||
+   (c.c===0x1b2024&&c.p.every(p=>p[2]>39980))
+  const naDiagonali=c=>c.p.every(p=>entlang(p)>-.2&&entlang(p)<dl+.2&&naruzhu(p)>-.05&&naruzhu(p)<1.6)
+  for(const c of caras.filter(c=>polosyYug(c)&&naDiagonali(c))){
+   const ss=c.p.map(entlang)
+   assert.ok(Math.max(...ss)<=2.4+.15||Math.min(...ss)>=13.6-.15,'полоса не пересекает портал '+gde)
+  }
+  for(const y of [1.65,6.25]){
+   const polosa=zoloto.filter(c=>Math.abs(Math.min(...c.p.map(p=>p[1]))-y)<.01)
+   const d=polosa.filter(naDiagonali)
+   assert.ok(d.some(c=>c.p.every(p=>entlang(p)<=2.55))&&d.some(c=>c.p.every(p=>entlang(p)>=13.45)),'золотые полосы с обеих сторон '+gde)
+   // Прежнее место портала на прямой южной стене закрыто сплошной облицовкой.
+   const star=p=>(p[0]-41840.09)*.9951+(p[2]-39984.36)*-.09895
+   const starD=p=>(p[0]-41840.09)*.09895+(p[2]-39984.36)*.9951
+   const staraya=p=>starD(p)>-.1&&starD(p)<.3&&star(p)>-.2&&star(p)<21.3
+   for(const x of [41846,41848.5,41851.5,41854,41857]){
+    const t=(x-41840.09)/.9951
+    const pokryto=cs=>cs.some(c=>{
+     if(!c.p.every(staraya))return false
+     const ss=c.p.map(star)
+     return Math.min(...ss)<=t&&Math.max(...ss)>=t
+    })
+    assert.ok(pokryto(polosa),'прежнее место портала: золотая полоса '+gde)
+    assert.ok(pokryto(yug),'прежнее место портала: кремовая облицовка '+gde)
+   }
+  }
+  const v=znaki(caras)
+  assert.equal(v.length,2,'две вывески ARTUR '+gde)
+  for(const c of v){
+   assert.equal(c.uv.length,8)
+   assert.deepEqual(c.uv.map(n=>+n.toFixed(5)),v[0].uv.map(n=>+n.toFixed(5)),'обе вывески используют один участок атласа')
+  }
+  assert.equal(caras.filter(c=>[0x1f4f86,0x2877bd,0xa9bac5].includes(c.c)).length,0,'старых синих сот нет '+gde)
+  const grafit=caras.filter(c=>c.c===0x303338)
+  const soty=caras.filter(c=>uvYseck(c,780,516,236,244))
+  assert.ok(grafit.length>=5&&soty.length>=3&&soty.length<=8,'одна группа сот на графите северо-запада '+gde)
+  let shirinaSot=0
+  for(const c of soty){
+   const width=Math.hypot(c.p[1][0]-c.p[0][0],c.p[1][2]-c.p[0][2])
+   const height=Math.max(...c.p.map(p=>p[1]))-Math.min(...c.p.map(p=>p[1]))
+   const pixelX=(c.uv[2]-c.uv[0])*1024,pixelY=(c.uv[5]-c.uv[1])*768
+   assert.ok(Math.abs(pixelX/width-pixelY/height)<.01,'соты без растяжения '+gde)
+   shirinaSot+=width
+   for(const p of c.p)assert.ok(p[0]<41828&&p[2]>39802,'соты только в одной группе '+gde)
+  }
+  assert.ok(shirinaSot>9&&shirinaSot<12,'ограниченная группа сот '+gde)
+  for(const c of [...grafit,...soty])for(const p of c.p)assert.ok(p[0]<41863&&p[2]<39821,'соты на северо-западном углу '+gde)
+ }
  let previas=Infinity
  const resumen=[]
  for(const nivel of [2,1,0]){
   const caras=[]
-  assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
+  assert.equal(e.ctx.dibujarCentro({face(m,p,c,uv){caras.push({m,p,c,uv})}},2069713818,ring,nivel),true)
   assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel+': '+caras.length)
   previas=caras.length
-  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'одна вывеска ARTUR')
-  const vyveska=caras.find(c=>c.m==='centrosLetreros')
+  proveritStorony(caras,'nivel '+nivel,nivel===0)
+  assert.equal(znaki(caras).length,2,'две вывески ARTUR')
+  const vyveska=znaki(caras).find(c=>c.p.every(p=>p[2]<39980))
   assert.ok(Math.min(...vyveska.p.map(p=>p[1]))>=11.6*2/3,'вывеска в верхней трети стекла')
   assert.ok(caras.some(c=>c.m==='glass'&&c.c===0x6c8799),'стекло портала')
   assert.equal(caras.filter(c=>c.c===0xcfd3d6).length,0,'белые панели без швов')
@@ -426,7 +538,7 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   assert.ok(caras.some(c=>c.c===0x243c4e),'тёмное стекло')
   assert.ok(caras.some(c=>c.c===0x1b2024),'тёмный цоколь')
   assert.ok(caras.some(c=>Array.isArray(c.c)&&c.c.includes(0x6d4c7d)),'изогнутый экран')
-  assert.ok(caras.some(c=>c.c===0x1f4f86),'соты северо-западного угла')
+  assert.ok(caras.length<=600,'разумное число граней Артура')
   assert.equal(caras.filter(c=>c.c===0xe4e5df).length,0,'козырька 2017 года нет')
   assert.equal(caras.filter(c=>c.c===0x65879a).length,0,'рядов окон 2017 года нет')
   for(const c of caras.filter(c=>c.c===0xe4e6e8||c.c===0xd9d2c4))assert.equal(c.m,'solid','светлые поверхности solid')
@@ -434,8 +546,10 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  }
  for(const nivel of [1,0]){
   const caras=[]
-  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
-  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись ARTUR вдали')
+  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c,uv){caras.push({m,p,c,uv})}},2069713818,ring,nivel),true)
+  proveritStorony(caras,'lejos '+nivel,true)
+  assert.ok(caras.length<=400,'разумное число граней Артура вдали')
+  assert.ok(znaki(caras).length===2,'надпись ARTUR вдали')
   assert.ok(caras.some(c=>c.c===0x171b1e),'портал вдали')
   assert.ok(caras.some(c=>Array.isArray(c.c)&&c.c.includes(0x6d4c7d)),'экран вдали')
   resumen.push('lejos '+nivel+': '+caras.length)
