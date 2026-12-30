@@ -517,3 +517,37 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2010406190,ring,2),false)
  console.log('Квазар (уровень): '+resumen.join(', '))
 }
+
+// Bayanmall (2090830955), Назарбаева 36: восточный фасад к площади, вход OSM, щит и дальний вид.
+{
+ const e=entorno(true)
+ assert.equal(e.ctx.FACHADA[2090830955],'bayanmall')
+ assert.ok(e.ctx.centroPropio(2090830955))
+ const ring=tile('163_159')[1].find(p=>p[0]===2090830955)[3]
+ const resumen=[]
+ for(const nivel of [2,1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2090830955,ring,nivel),true)
+  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'одна вывеска Bayanmall')
+  const znak=caras.find(c=>c.m==='centrosLetreros').p
+  assert.ok(Math.min(...znak.map(p=>p[0]))>41756,'щит на восточной стене')
+  assert.ok(Math.max(...znak.map(p=>p[1]))<13.2,'щит не выше 13.2 м')
+  assert.ok(caras.some(c=>c.c===0x8fb4c4)&&caras.some(c=>c.c===0x7ea6b8),'две ленты остекления')
+  assert.ok(caras.some(c=>c.c===0x5d7f8e),'дверь входа')
+  const dver=caras.find(c=>c.c===0x5d7f8e).p
+  const dz=(Math.min(...dver.map(p=>p[2]))+Math.max(...dver.map(p=>p[2])))/2
+  assert.ok(Math.abs(dz-40669.58)<1.2,'вход у узла OSM')
+  const round=caras.filter(c=>c.c===0xc9cdd0).flatMap(c=>c.p)
+  assert.ok(round.length&&Math.min(...round.map(p=>p[2]))>40676,'скругление у южного конца восточной стены')
+  assert.ok(caras.some(c=>c.c===0x8d7d78),'лестница')
+  resumen.push(nivel+': '+caras.length)
+ }
+ for(const nivel of [1,0]){
+  const caras=[]
+  assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2090830955,ring,nivel),true)
+  assert.ok(caras.some(c=>c.c===0x8fb4c4),'лента вдали')
+  assert.ok(caras.some(c=>c.c===0xc9cdd0),'скругление вдали')
+  resumen.push('lejos '+nivel+': '+caras.length)
+ }
+ console.log('Bayanmall (уровень): '+resumen.join(', '))
+}

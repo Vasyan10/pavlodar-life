@@ -223,7 +223,7 @@ function letreros(){
   const [x,y,w,h]=ATLAS.bayan
   g.save()
   g.fillStyle='#f6f6f3';g.fillRect(x,y,w,h)
-  g.strokeStyle='#d5d5d0';g.lineWidth=6;g.strokeRect(x+4,y+4,w-8,h-8)
+  g.fillStyle='#d5d5d0';g.fillRect(x+4,y+4,w-8,6);g.fillRect(x+4,y+h-10,w-8,6);g.fillRect(x+4,y+4,6,h-8);g.fillRect(x+w-10,y+4,6,h-8)
   g.textAlign='left';g.textBaseline='middle'
   g.font='italic 900 108px Arial, "Noto Sans", "DejaVu Sans", sans-serif'
   g.fillStyle='#8d1d3a'
