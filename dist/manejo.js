@@ -26,18 +26,24 @@ const BOCA_SUELTA=4.5     // 1/с: сразу после ручника
 const VUELTA=3.2          // 1/с: после заноса кузов доворачивает по ходу движения
 const VUELTA_MANO=.7
 const TOPE_MANO=.56       // рад (~32°): дальше занос не растёт
-const FRENO_MANO=2.6      // м/с²: ручник с поворотом тормозит слабее полного
-const FRENO_BASE=14       // м/с²: столько снимает ручник без поворота в dinamica
+const FRENO_MANO=4.2      // м/с²: полная потеря скорости в заносе, включая сопротивление
+const AYUDA_GAS=2.8       // м/с²: на сколько полный газ уменьшает потерю в заносе
+const CONSERVA=.85        // доля импульса, которая переходит вперёд при гашении боковой скорости
 
 // Ручник зажат и руль повёрнут на скорости вперёд.
 export const frenoDeMano=(freno,s,p)=>!!freno&&(abs(s)>.25||abs(p.steer)>.3)&&p.v>3
 
+// Полная потеря скорости в заносе ручником. Действует сразу, с первого шага.
+export function perdidaZanosa(f){
+ return FRENO_MANO-AYUDA_GAS*clip(f||0,0,1)
+}
+
 // Один шаг бокового движения. giro — поворот курса из dinamica.
 // Возвращает {giro, dx, dz}: итоговый поворот курса и смещение за шаг.
-export function pasoLateral(p,dt,f,s,freno,giro){
+export function pasoLateral(p,dt,f,s,freno,giro,desliz=frenoDeMano(freno,s,p),previa=hypot(p.v,p.vl||0),limite=Infinity){
  const a0=p.a
  let u=p.v,w=p.vl||0
- const quiere=frenoDeMano(freno,s,p)?1:0
+ const quiere=desliz?1:0
  p.rueda=(p.rueda||0)+(quiere-(p.rueda||0))*(1-exp(-dt/RUEDA_T))
  const rueda=p.rueda
  // После ручника кузов ещё доворачивает по ходу; в обычной езде — нет.
@@ -48,8 +54,7 @@ export function pasoLateral(p,dt,f,s,freno,giro){
   const lado=sign(abs(s)>.25?s:p.steer)
   giro+=lado*min(GUINADA_MAX,abs(giro)/max(dt,1e-4)*GUINADA+.25)*rueda*dt
  }
- // Ручник с поворотом тормозит умеренно, иначе занос гаснет слишком быстро.
- if(freno&&rueda>.001&&u>0)u=max(0,u+(FRENO_BASE-FRENO_MANO)*rueda*dt)
+ // Скорость заноса уже задана в dinamica.
  // Поворот курса: скорость в осях кузова поворачивается в обратную сторону.
  let cg=cos(giro),sg=sin(giro)
  let u1=u*cg+w*sg,w1=w*cg-u*sg
@@ -58,7 +63,13 @@ u=u1;w=w1
  const tras=clip(p.suelta||0,0,1)
  const boca=BOCA_NORMAL+(BOCA_SUELTA-BOCA_NORMAL)*tras
  const agarre=boca+(BOCA_MANO-boca)*rueda
+ const antesR=hypot(u,w)
  w*=exp(-agarre*dt)
+ // В заносе и при выходе из него большая часть бокового импульса переходит вперёд.
+ if(u>0&&(zanoso>0||quiere)){
+  const objetivo=antesR-(antesR-hypot(u,w))*(1-CONSERVA)
+  u=Math.sqrt(max(0,objetivo*objetivo-w*w))
+ }
  // После заноса кузов доворачивает туда, куда едет машина.
  const rapidez=hypot(u,w)
  if(rapidez>1.5&&u>0&&(zanoso>0||rueda>0)){
@@ -72,10 +83,19 @@ u=u1;w=w1
 u=u1;w=w1
   if(!quiere&&abs(atan2(w,u))<.02)p.zanoso=0
  }
- // Скольжение боком под ручником отнимает немного скорости.
- if(rueda>.001){
-  const roce=max(0,1-.9*abs(w)/max(rapidez,1)*dt)
-  u*=roce;w*=roce
+ // После отпускания остаточное скольжение отнимает лишь немного скорости.
+ if(rueda>.001&&!quiere){
+  const actual=hypot(u,w)
+  if(actual>1e-6){
+   const roce=max(0,1-.8*rueda*abs(w)/actual*dt/actual)
+   u*=roce;w*=roce
+  }
+ }
+ // Полная скорость заноса: ручник с поворотом сразу тормозит умеренно.
+ if(quiere){
+  const objetivo=min(limite,max(0,previa-perdidaZanosa(f)*dt))
+  const actual=hypot(u,w)
+  if(actual>1e-6){u*=objetivo/actual;w*=objetivo/actual}
  }
  // Сразу после ручника сцепление возвращается за доли секунды.
  p.suelta=freno?1:max(0,(p.suelta||0)-dt*1.4)

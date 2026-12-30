@@ -2,7 +2,7 @@
 // Модель продольного движения и руля повторяет dinamica из dist/control.js для обычного седана.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {esAuto,ritmoVolante,agarreNormal,pasoLateral,anguloZanosa,soltarManejo} from '../dist/manejo.js'
+import {esAuto,ritmoVolante,agarreNormal,pasoLateral,anguloZanosa,soltarManejo,frenoDeMano,perdidaZanosa} from '../dist/manejo.js'
 const {sin,cos,abs,hypot,min,max,exp}=Math,clip=(x,a,b)=>min(b,max(a,x))
 const dt=1/60,GRAD=180/Math.PI
 const leer=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8')
@@ -10,13 +10,23 @@ const leer=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8')
 function dinamica(p,dt,f,s,freno,nuevo,propio){
  const batalla=2.68,velocidad=abs(p.v),anterior=p.v
  const [maxSpeed,potencia]=propio
- const friccion=.95+.006*p.v*p.v
+ const friccion=.95+(propio[3]??.006)*p.v*p.v
  const opuesto=f*p.v<0,detener=freno||opuesto
  const fuerza=detener?0:f*(f<0?4.6:potencia)*(1-.28*velocidad/maxSpeed)
  const retencion=freno?14:opuesto?abs(f)*10:0
  const siguiente=p.v+fuerza*dt
  p.v=clip(Math.sign(siguiente)*max(0,abs(siguiente)-(retencion+friccion)*dt),-7,maxSpeed)
  if(detener&&anterior*p.v<=0)p.v=0
+ if(nuevo){
+  const previa=hypot(anterior,p.vl||0)
+  p.desliz=anterior>3&&frenoDeMano(freno,s,{v:anterior,steer:p.steer})
+  p.rapidezPrevia=previa
+  if(p.desliz){
+   const total=min(maxSpeed,max(0,previa-perdidaZanosa(f)*dt))
+   p.v=previa>0?total*anterior/previa:0
+   if(previa>0)p.vl=(p.vl||0)*total/previa
+  }
+ }
  const ritmo=nuevo?ritmoVolante(s,p.steer,velocidad):s*p.steer<=0?10.6:8.7/(1+.036*velocidad)
  p.steer+=(s-p.steer)*(1-exp(-ritmo*dt))
  const agarre=nuevo?agarreNormal(propio[2]):propio[2]
@@ -24,15 +34,15 @@ function dinamica(p,dt,f,s,freno,nuevo,propio){
  const k=p.steer*curva/hypot(1,curva*p.v*p.v/agarre)
  return k*p.v*dt
 }
-function correr(nuevo,plan,propio=[19,6.6,7.4]){
- const p={x:0,z:0,a:0,v:0,steer:0,vl:0},log=[]
+function correr(nuevo,plan,propio=[19,6.6,7.4],v0=0){
+ const p={x:0,z:0,a:0,v:v0,steer:0,vl:0},log=[]
  let t=0
  for(const fase of plan){
   const n=Math.round(fase.T/dt)
   for(let i=0;i<n;i++){
    const f=fase.f||0,s=fase.s||0,freno=!!fase.freno
    let giro=dinamica(p,dt,f,s,freno,nuevo,propio),dx,dz
-   if(nuevo){const r=pasoLateral(p,dt,f,s,freno,giro);giro=r.giro;dx=r.dx;dz=r.dz}
+   if(nuevo){const r=pasoLateral(p,dt,f,s,freno,giro,!!p.desliz,p.rapidezPrevia,propio[0]);giro=r.giro;dx=r.dx;dz=r.dz}
    else{dx=sin(p.a+giro*.5)*p.v*dt;dz=-cos(p.a+giro*.5)*p.v*dt}
    p.x+=dx;p.z+=dz;p.a+=giro;t+=dt
    log.push({t,fase:fase.n,x:p.x,z:p.z,a:p.a,v:p.v,vl:p.vl||0,sp:hypot(p.v,p.vl||0),zanosa:abs(anguloZanosa(p))*GRAD})
@@ -69,7 +79,7 @@ for(const [nombre,propio] of [['седан',[19,6.6,7.4]],['быстрая ма�
  const pico=Math.max(...hb.map(q=>q.zanosa))
  assert.ok(pico>15&&pico<40,`занос ручником не средний: ${pico.toFixed(1)}°`)
  assert.ok(hb.at(-1).a-hb[0].a>.5,'курс не доворачивает в сторону руля')
- assert.ok(hb.at(-1).sp<hb[0].sp*.6&&hb.at(-1).sp>2,`скорость в заносе: ${hb[0].sp.toFixed(1)} → ${hb.at(-1).sp.toFixed(1)} м/с`)
+ assert.ok(hb[0].sp-hb.at(-1).sp>3&&hb[0].sp-hb.at(-1).sp<6&&hb.at(-1).sp>2,`скорость в заносе: ${hb[0].sp.toFixed(1)} → ${hb.at(-1).sp.toFixed(1)} м/с`)
  // Знак: при повороте направо скорость уходит влево относительно кузова.
  assert.ok(hb.at(-1).vl<0,'занос направлен не в ту сторону')
  // 3. После отпускания машина плавно выравнивается.
@@ -89,6 +99,33 @@ for(const [nombre,propio] of [['седан',[19,6.6,7.4]],['быстрая ма�
  assert.ok(abs(nuevo.at(-1).sp-viejo.at(-1).sp)<.5,'ручник без руля тормозит иначе')
  assert.ok(nuevo.at(-1).sp<.5,'ручник без руля не останавливает машину')
  итог.push(`ручник без руля: ${nuevo[0].sp.toFixed(1)} → ${nuevo.at(-1).sp.toFixed(1)} м/с`)
+}
+// 5. Занос сохраняет скорость: 3–5 м/с² с первого шага, газ помогает нести занос.
+{
+ for(const [nombre,propio,v0] of [['седан',[19,6.6,7.4],18.7],['SUV',[20,5.7,6.4],14],['быстрая',[97,40,9],60]]){
+  const sinGas=correr(true,[{n:'hb',T:1.1,s:1,freno:true},{n:'rel',T:.6}],propio,v0)
+  const gas=correr(true,[{n:'hb',T:1.1,f:1,s:1,freno:true},{n:'rel',T:.6,f:1}],propio,v0)
+  const hb=fase(sinGas,'hb')
+  let previa=v0
+  for(const q of hb){
+   const perdida=(previa-q.sp)/dt
+   assert.ok(perdida>=3&&perdida<=5,nombre+': потеря скорости в заносе '+perdida.toFixed(2)+' м/с²')
+   previa=q.sp
+  }
+  const fin=hb.at(-1),finGas=fase(gas,'hb').at(-1)
+  assert.ok(finGas.sp>fin.sp+1,nombre+': газ не помогает нести занос')
+  assert.ok(Math.max(...gas.map(q=>q.zanosa))>10,nombre+': с газом занос не начинается')
+  const despuesGas=correr(true,[{n:'hb',T:1.1,s:1,freno:true},{n:'rel',T:.6,f:1}],propio,v0)
+  const relGas=despuesGas.at(-1),rel=sinGas.at(-1)
+  assert.ok(relGas.sp>rel.sp+1,nombre+': газ после заноса не помогает')
+  
+  // При выравнивании без газа теряется не больше, чем обычное сопротивление плюс немного.
+  const natural=.95+(propio[3]??.006)*fin.sp*fin.sp
+  const perdidaRel=(fin.sp-rel.sp)/(.6)
+  assert.ok(perdidaRel<natural+2.5,nombre+': при выравнивании теряется слишком много скорости: '+perdidaRel.toFixed(2))
+  
+  итог.push(nombre+' занос: '+v0+' → '+fin.sp.toFixed(1)+' м/с ('+((v0-fin.sp)/1.1).toFixed(1)+' м/с²), с газом '+finGas.sp.toFixed(1)+' м/с')
+ }
 }
 // 6. Кого касается новое управление.
 assert.ok(esAuto({}))

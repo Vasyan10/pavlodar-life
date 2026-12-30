@@ -5,7 +5,7 @@ import {rides,pose as poseRide,devolverPiloto} from './rides.js'
 import {conducir,inercia,detenerGolpe} from './choques.js'
 import {cierre,chocaCuerpo} from './calzadaCerrada.js'
 import {esPavlodar} from './pavlodarMundo.js'
-import {esAuto,ritmoVolante,agarreNormal,pasoLateral,soltarManejo} from './manejo.js'
+import {esAuto,ritmoVolante,agarreNormal,pasoLateral,soltarManejo,frenoDeMano,perdidaZanosa} from './manejo.js'
 import {apoyoMonumento,apoyoRosa,apoyoAndino,apoyoUnilago,apoyoNoroccidente,apoyoSantaAna,pisoMuelle} from './sedes.js'
 export {blocked}
 const {cos,sin,abs,hypot,min,max}=Math,clip=(x,a,b)=>min(b,max(a,x))
@@ -185,6 +185,18 @@ function dinamica(p,c,dt,f,s,freno,manejo=false){
  const siguiente=p.v+(fuerza-((f||velocidad>.55)&&!freno?gravedad:0))*dt
  p.v=clip(Math.sign(siguiente)*max(0,abs(siguiente)-(retencion+friccion)*dt),-(bici?1.7:c.ride||bus?3:7),maxSpeed)
  if(detener&&anterior*p.v<=0)p.v=0
+ // Ручник с поворотом: ослабленное торможение сразу, газ помогает нести занос.
+ if(manejo){
+  const previa=hypot(anterior,p.vl||0)
+  p.desliz=anterior>3&&frenoDeMano(freno,s,{v:anterior,steer:p.steer})
+  p.rapidezPrevia=previa
+  p.limiteManejo=maxSpeed
+  if(p.desliz){
+   const total=min(maxSpeed,max(0,previa-perdidaZanosa(f)*dt))
+   p.v=previa>0?total*anterior/previa:0
+   if(previa>0)p.vl=(p.vl||0)*total/previa
+  }
+ }
  const ritmo=manejo?ritmoVolante(s,p.steer,velocidad):s*p.steer<=0?10.6:(c.ride?10:8.7)/(1+.036*velocidad)
  p.steer+=(s-p.steer)*(1-Math.exp(-ritmo*dt))
  let agarre=propio?propio[2]:bus?3.9:bici?3.6:c.ride?6.7:c.sport?9:van?5.2:c.suv?6.4:7.4
@@ -245,7 +257,7 @@ export function step(dt,f,s,brake,run,piso,marcha){
   let giro=dinamica(p,c,dt,f,s,brake,manejo)
   let a,x,z
   if(manejo){
-   const paso=pasoLateral(p,dt,f,s,brake,giro)
+   const paso=pasoLateral(p,dt,f,s,brake,giro,!!p.desliz,p.rapidezPrevia,p.limiteManejo)
    giro=paso.giro;a=p.a+giro;x=p.x+paso.dx;z=p.z+paso.dz
   }else{
    if(p.vl)p.vl=0
