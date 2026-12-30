@@ -973,5 +973,11 @@ export default {
  "Primero postúlate: {lugar}":"Алдымен жұмысқа орналасыңыз: {lugar}",
  "Turno de taxi en tu propio auto. Sin auto de servicio ni alquiler.":"Өз көлігіңізбен такси ауысымы. Қызметтік көлік берілмейді, жалдау ақысы алынбайды.",
  "Tu auto fue retirado: se acabó el turno de taxi":"Көлігіңіз алынды: такси ауысымы аяқталды",
- "Taxi en tu auto: pulsa K o toca el aviso para empezar el turno.":"Өз көлігіңізбен такси: ауысымды бастау үшін K басыңыз немесе хабарламаны түртіңіз."
+ "Taxi en tu auto: pulsa K o toca el aviso para empezar el turno.":"Өз көлігіңізбен такси: ауысымды бастау үшін K басыңыз немесе хабарламаны түртіңіз.",
+ "Trabajar en tu auto":"Өз көлігіңізбен жұмыс істеу",
+ "Taxi en tu propio auto":"Өз көлігіңізбен такси",
+ "Trabaja de taxista en tu propio auto, sin auto de servicio ni alquiler.":"Өз көлігіңізбен таксист болып жұмыс істеңіз, қызметтік көліксіз және жалдаусыз.",
+ "Ya estás en un turno de taxi en tu auto.":"Сіз өз көлігіңізбен такси ауысымындасыз.",
+ "Primero llama a tu auto: /car o el botón del garaje en el teléfono.":"Алдымен өз көлігіңізді шақырыңыз: /car немесе телефондағы гараж түймесі.",
+ "Taxi en tu auto · Sube a tu auto para empezar el turno":"Өз көлігіңізбен такси · Ауысымды бастау үшін өз көлігіңізге отырыңыз"
 };

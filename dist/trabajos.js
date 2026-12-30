@@ -23,11 +23,8 @@ import {distancia} from './cartografia.js'
 import {segun} from './leyendas.js'
 import {hospitalPara} from './urgencias.js'
 
-// Ставки такси из /workspace/shared/ceny.json (designSuggestion.jobs.taxi.formula):
-// base + perMetre × расстояние; на эталонных 800 м выходит typicalOrderGame = 5000 ₸.
-export const TARIFA_TAXI={base:3000,metro:2.5,referencia:800}
 const TIPOS={
- taxi:{nombre:'Taxista',base:TARIFA_TAXI.base,metro:TARIFA_TAXI.metro,min:350,max:1300,
+ taxi:{nombre:'Taxista',base:3500,metro:13,min:350,max:1300,
   recoger:'Recoge al pasajero',llevar:'Lleva al pasajero',
   sube:['Buenas, ¿me lleva a {d}?','Hágale pues, a {d}, por favor.','Voy para {d}, pero sin afán.','A {d}. ¿Usted sí conoce la ruta?'],
   llega:['Por aquí está bien, gracias.','Listo, vecino. Que le rinda.','Quédese con las vueltas.']},
@@ -293,6 +290,29 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   t=tipo;carro=p.seat;if(carro)carro.enReparto=true;asignado=false;confirmar=0;reintentos=0;racha=0;fuera=0;turno={viajes:0,ganado:0}
   nuevoViaje();pintar()
  }
+ // Кнопка «Работать на своей машине» у диспетчера Region: устройство без аренды и сразу смена на своей машине.
+ // Служебная машина не выдаётся. Если игрок не за рулём своей машины, смена ждёт посадки в неё (как арендованная).
+ function empezarPropioDesdeCentro(){
+  if(!tieneLicencia()){say(avisoSinLicencia());return false}
+  if(ocupado()){say(tr('Termina primero la misión.'));return false}
+  if(buscado()){say(tr('Con la policía detrás nadie se te sube.'));return false}
+  if(t&&propio){say(tr('Ya estás en un turno de taxi en tu auto.'));return true}
+  const g=globalThis.__garaje?.estado?.()
+  const c=alVolantePropio()?p.seat:(g?.autoActivo&&esAutoPropio(g.autoActivo)?g.autoActivo:null)
+  if(!c){say(tr('Primero llama a tu auto: /car o el botón del garaje en el teléfono.'));return false}
+  if(c.salud===0){say(tr('Este carro está averiado. Busca otro.'));return false}
+  if(t)terminar(tr('Cambiaste de turno'))
+  if(!totales.taxista){totales.taxista=true;guardar()}
+  t='taxi';carro=c;propio=true;asignado=true;confirmar=0;reintentos=0;encomienda=false;racha=0;fuera=0;turno={viajes:0,ganado:0};origen=destino=null
+  say(tr('Turno de taxi en tu propio auto. Sin auto de servicio ni alquiler.'))
+  if(p.seat===carro)nuevoViaje()
+  else{
+   fase='abordar';colocar({x:carro.x,z:carro.z})
+   say(tr('Taxi en tu auto · Sube a tu auto para empezar el turno'))
+  }
+  pintar()
+  return true
+ }
  function empezarDesdeCentro(tipo,vehiculo){
   if(!TIPOS[tipo]||!vehiculo)return false
   if(vehiculo.salud===0){say(tr('Este carro está averiado. Busca otro.'));return false}
@@ -363,7 +383,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(buscado())return terminar(tr('¡Con la policía encima se acabó el turno!'))
   if(ocupado())return terminar(tr('Dejaste el camello por la misión'))
   if(carro.salud===0)return terminar(tr('Se te varó el vehículo'))
-  if(propio&&(!carro.deGaraje||!carro.personalId||carro.obj?.visible===false))return terminar(tr('Tu auto fue retirado: se acabó el turno de taxi'))
+  if(propio&&(!carro.deGaraje||!carro.personalId))return terminar(tr('Tu auto fue retirado: se acabó el turno de taxi'))
   const k=1+.12*Math.sin(now/260)
   aro.scale.set(k,k,k);columna.material.opacity=.2+.1*Math.sin(now/400)
   if(fase==='abordar'){
@@ -436,6 +456,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  api.alternar=alternar
  api.terminar=terminar
  api.empezarDesdeCentro=empezarDesdeCentro
+ api.empezarPropioDesdeCentro=empezarPropioDesdeCentro
  Object.defineProperty(api,'activo',{get:()=>!!t})
  api.mini=(map,scale)=>{
   api.sucio=!!t

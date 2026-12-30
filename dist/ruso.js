@@ -1312,5 +1312,11 @@ export default {
  "Primero postúlate: {lugar}":"Сначала устройтесь на работу: {lugar}",
  "Turno de taxi en tu propio auto. Sin auto de servicio ni alquiler.":"Смена такси на своей машине. Служебная машина не выдаётся, аренда не взимается.",
  "Tu auto fue retirado: se acabó el turno de taxi":"Вашу машину убрали: смена такси закончена",
- "Taxi en tu auto: pulsa K o toca el aviso para empezar el turno.":"Такси на своей машине: нажмите K или коснитесь подсказки, чтобы начать смену."
+ "Taxi en tu auto: pulsa K o toca el aviso para empezar el turno.":"Такси на своей машине: нажмите K или коснитесь подсказки, чтобы начать смену.",
+ "Trabajar en tu auto":"Работать на своей машине",
+ "Taxi en tu propio auto":"Такси на своей машине",
+ "Trabaja de taxista en tu propio auto, sin auto de servicio ni alquiler.":"Работайте таксистом на своей машине, без служебной машины и аренды.",
+ "Ya estás en un turno de taxi en tu auto.":"Вы уже на смене такси на своей машине.",
+ "Primero llama a tu auto: /car o el botón del garaje en el teléfono.":"Сначала вызовите свою машину: /car или кнопка гаража в телефоне.",
+ "Taxi en tu auto · Sube a tu auto para empezar el turno":"Такси на своей машине · Сядьте в свою машину, чтобы начать смену"
 };

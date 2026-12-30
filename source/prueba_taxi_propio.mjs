@@ -36,7 +36,7 @@ const deps={
 const src=leer('dist/trabajos.js').replace(/^import .*$/gm,'').replace(/^export /gm,'')
 const context=vm.createContext({...deps,document:{head:mkEl(),createElement:mkEl},console,Math,Object,Set,Map,JSON,Number,String,performance})
 context.globalThis=context
-new vm.Script(src+'\nthis.trabajos=trabajos;this.TARIFA_TAXI=TARIFA_TAXI;').runInContext(context)
+new vm.Script(src+'\nthis.trabajos=trabajos;').runInContext(context)
 
 function sesion({licencia=true}={}){
  const hud=mkEl(),mensajes=[]
@@ -63,9 +63,8 @@ function выполнитьЗаказ(g){
  g.mover(d);g.tick()
 }
 
-// 1. Ставки такси: base 3000 + 2,5 ₸/м, на 800 м — 5000 ₸.
-assert.deepEqual({...context.TARIFA_TAXI},{base:3000,metro:2.5,referencia:800})
-assert.equal(context.TARIFA_TAXI.base+context.TARIFA_TAXI.metro*context.TARIFA_TAXI.referencia,5000)
+// 1. Ставки такси прежние (п. 20 ТЗ): 3500 + 13 ₸/м; новые ставки из ceny.json — отдельным PR вместе с курьером.
+assert.match(leer('dist/trabajos.js'),/taxi:\{nombre:'Taxista',base:3500,metro:13,/)
 
 // 2. До устройства в Region своя машина (в том числе Grandeur) только отправляет в таксопарк.
 {
@@ -118,7 +117,7 @@ assert.equal(context.TARIFA_TAXI.base+context.TARIFA_TAXI.metro*context.TARIFA_T
  assert.equal(pagos.length,до+1)
  assert.equal(g.api.totales.taxi,taxiДо+1,'заказ на своей машине идёт в общий счётчик такси')
  assert.equal(g.api.totales.viajes,viajesДо+1)
- // Оплата по ставке такси: (3000 + 2,5 × путь) с надбавками не больше ×1,2×1,5 и округлением до 100.
+ // Оплата по прежней ставке такси: (3000 + 2,5 × путь) с надбавками не больше ×1,2×1,5 и округлением до 100.
  const путь=Math.hypot(s.destino?.x??0,0)
  const оплата=pagos.at(-1)
  assert.ok(оплата>=2900&&оплата<=(3000+2.5*3000)*1.2*1.5+100,'оплата вне диапазона ставки такси: '+оплата+' '+путь)
@@ -135,6 +134,14 @@ assert.equal(context.TARIFA_TAXI.base+context.TARIFA_TAXI.metro*context.TARIFA_T
  g.tick(5);assert.equal(g.api.activo,true)
  g.p.seat=car;g.tick();assert.equal(g.api.activo,true,'вернулся — смена продолжается')
  g.p.seat=null;g.tick(16);assert.equal(g.api.activo,false,'ушёл надолго — смена закончена')
+
+ // Камера C скрывает модель своей машины: смена не обрывается.
+ g.p.seat=car
+ g.api.alternar();assert.equal(g.api.estado().propio,true)
+ car.obj.visible=false;g.tick();g.tick()
+ assert.equal(g.api.activo,true,'скрытая камерой модель не должна обрывать смену')
+ car.obj.visible=true
+ g.api.terminar()
 
  // 6. Машину убрали или отозвали (/car): смена заканчивается сразу.
  g.p.seat=car;g.api.alternar();assert.equal(g.api.estado().propio,true)
@@ -192,4 +199,40 @@ assert.equal(context.TARIFA_TAXI.base+context.TARIFA_TAXI.metro*context.TARIFA_T
 // 11. Код гаража не менялся ради этой функции, клавиша смены — K.
 assert.match(leer('dist/garaje.js'),/q\.deGaraje=true/)
 assert.match(leer('dist/juego.js'),/e\.code==='KeyK'/)
+// 12. Кнопка «Работать на своей машине» у диспетчера: устройство без аренды, смена сразу, без служебной машины.
+{
+ disco=null
+ context.__garaje=undefined
+ const g=sesion()
+ const car=propia()
+ g.p.seat=car
+ const lib=liberados.length
+ assert.equal(g.api.empezarPropioDesdeCentro(),true)
+ assert.equal(g.api.contratadoTaxi(),true)
+ assert.equal(JSON.parse(disco).taxista,true)
+ assert.equal(g.api.estado().propio,true)
+ assert.equal(g.api.estado().fase,'recoger')
+ assert.equal(liberados.length,lib)
+ g.api.terminar()
+ // Не за рулём, но своя машина вызвана рядом: смена ждёт посадки.
+ const g2=sesion()
+ g2.p.seat=null
+ context.__garaje={estado:()=>({autoActivo:car})}
+assert.equal(g2.api.empezarPropioDesdeCentro(),true)
+ assert.equal(g2.api.estado().fase,'abordar')
+ g2.p.seat=car;g2.tick()
+ assert.equal(g2.api.estado().fase,'recoger')
+ g2.api.terminar()
+ // Своей машины нет: устройство не записывается? Записывается только при старте — здесь отказ с подсказкой.
+ context.__garaje={estado:()=>({autoActivo:null})}
+ const g3=sesion()
+ disco=null
+ g3.p.seat=null
+ assert.equal(g3.api.empezarPropioDesdeCentro(),false)
+ assert.ok(g3.mensajes.at(-1).includes('/car'),g3.mensajes.at(-1))
+ context.__garaje=undefined
+}
+assert.match(leer('dist/centroTrabajo.js'),/data-propio/)
+assert.equal((await import('../dist/ruso.js')).default['Trabajar en tu auto'],'Работать на своей машине')
+
 console.log('Такси на своей машине: устройство, смена, счётчик, ставки и крайние случаи проверены')
