@@ -688,7 +688,7 @@ const mecanica=taller({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),auto:
 let ultimoAuto=null
 // Con una misión o un turno en marcha el mapa solo muestra lo de ese encargo.
 const enEncargo=()=>mision.activa||camello.activo||escuela.activa
-// Comida de los vendedores ambulantes: E junto al puesto.
+// Comida de los vendedores ambulantes: F junto al puesto.
 const elevador=()=>p.seat||!piso.enTerminal?null:piso.terminal.ascensor(p.x,p.z,altura(p.x,p.z)+piso.offset)
 const puestoCercano=()=>p.seat||piso.enBus?null:piso.enTerminal?piso.terminal.comida(p.x,p.z,altura(p.x,p.z)+piso.offset):ambulantes.cercano(p.x,p.z,3.2)
 function comer(puesto){
@@ -1047,13 +1047,13 @@ for(const cuando of ['cambio-idioma','guardar-lugar'])addEventListener(cuando,()
 })
 function use(){
  if(paused||viajando||jugador.marcha.enVuelo||jugador.salto>.025)return
- // Adentro de la casa E solo sirve para lo de la casa.
+ // Adentro de la casa F solo sirve para lo de la casa.
  if(hogar.usar()){uiTime=-1e4;return}
  if(p.seat?.pasajeroOnline){red.bajarPasajero();uiTime=-1e4;return}
  const cabina=p.seat?.avion?null:elevador()
  if(cabina){cabina.usar();ruidos.gesto(5);uiTime=-1e4;return}
  if(!p.seat?.avion&&!piso.enBus&&gente.hablar()){uiTime=-1e4;return}
- // Con un carro al lado y sin hambre, E sigue sirviendo para subirse.
+ // Con un carro al lado y sin hambre, F sigue sirviendo para subirse.
  const puesto=p.seat?.avion?null:puestoCercano(),cerca=p.seat?null:vehiculoAccion(piso)
  const cercaPas=p.seat||piso.enBus?null:red.vehiculoPasajero()
  const usarPas=!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
@@ -1149,10 +1149,14 @@ addEventListener('keydown',e=>{
  if(e.repeat)return
  if((!tactil||matchMedia('(any-pointer:fine)').matches)&&/^(Key[WASD]|Arrow(Left|Right|Up|Down))$/.test(e.code))raton.tomar()
  if(!p.seat)jugador.tecla(e.code)
- if(e.code==='KeyE'||e.code==='KeyF')use()
+ if(e.code==='KeyF'&&!e.isComposing){
+  const t=e.composedPath?.()[0]||e.target
+  const campo=t?.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(t?.tagName)||t?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]')
+  if(!campo)use()
+ }
  if(e.code==='KeyC')switchCam()
  if(e.code==='KeyV')panorama()
- if(e.code==='KeyR'){volver()}
+ if(e.code==='KeyR'&&!esPavlodar){volver()}
  if(e.code==='KeyB'&&p.seat&&!p.seat.avion&&!(e.repeat&&p.seat.real==='ambulancia'))pitar()
  if(e.code==='KeyM')audio()
  if(e.code==='KeyK'&&!p.seat?.pasajeroOnline)camello.alternar()
