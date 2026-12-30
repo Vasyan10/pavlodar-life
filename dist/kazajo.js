@@ -362,5 +362,8 @@ export default {
  "Servicios viales":"Автосервис және ЖҚС",
  "Alojamiento":"Тұрғын үй және қонақүй",
  "Lugar":"Орын",
- "Edificio":"Ғимарат"
+ "Edificio":"Ғимарат",
+  "{calle}, {numero}": "{calle}, {numero}",
+  "{nombre} · {calle}, {numero}": "{nombre} · {calle}, {numero}",
+  "{nombre} · {calle}": "{nombre} · {calle}"
 };

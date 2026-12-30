@@ -987,5 +987,8 @@ export default {
  "Servicios viales":"Автосервис и АЗС",
  "Alojamiento":"Жильё и отели",
  "Lugar":"Место",
- "Edificio":"Здание"
+ "Edificio":"Здание",
+"{calle}, {numero}":"{calle}, д. {numero}",
+"{nombre} · {calle}, {numero}":"{nombre} · {calle}, д. {numero}",
+"{nombre} · {calle}":"{nombre} · {calle}"
 };

@@ -823,5 +823,8 @@ export default {
  "Servicios viales":"Auto services",
  "Alojamiento":"Housing & hotels",
  "Lugar":"Place",
- "Edificio":"Building"
+ "Edificio":"Building",
+"{calle}, {numero}":"{calle}, {numero}",
+"{nombre} · {calle}, {numero}":"{nombre} · {calle}, {numero}",
+"{nombre} · {calle}":"{nombre} · {calle}"
 }
