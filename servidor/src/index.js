@@ -8,7 +8,7 @@ import {DurableObject} from 'cloudflare:workers'
 import {CUPO,Mesa,SALA_PAVLODAR,deCasa} from './plaza.js'
 
 export class Plaza extends DurableObject{
- constructor(ctx,env){super(ctx,env);this.mesa=new Mesa()}
+ constructor(ctx,env){super(ctx,env);this.mesa=new Mesa(undefined,undefined,{codigoDueno:env?.OWNER_CAR_CODE||''})}
  async fetch(request){
   if(request.headers.get('Upgrade')!=='websocket')return new Response('Se espera WebSocket',{status:426})
   const activos=this.ctx.getWebSockets().filter(w=>!w.deserializeAttachment()?.expulsado)
@@ -22,8 +22,10 @@ export class Plaza extends DurableObject{
   this.mesa.sumar(servidor,this.ctx.getWebSockets())
   return new Response(null,{status:101,webSocket:cliente})
  }
- webSocketMessage(ws,texto){
-  if(this.mesa.recibir(ws,texto,this.ctx.getWebSockets())===false)try{ws.close(1008,'Demasiados mensajes')}catch{}
+ async webSocketMessage(ws,texto){
+  const r=this.mesa.recibir(ws,texto,this.ctx.getWebSockets())
+  await this.mesa.esperar()
+  if(r===false)try{ws.close(1008,'Demasiados mensajes')}catch{}
  }
  webSocketClose(ws){this.salir(ws)}
  webSocketError(ws){this.salir(ws)}
