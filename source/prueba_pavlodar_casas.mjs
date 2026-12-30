@@ -1,4 +1,4 @@
-// Жилые дома Павлодара, первая партия: выбор типа устойчив, совпадает с этажностью, исключения соблюдены.
+// Жилые дома Павлодара, первая и вторая партии: выбор типа устойчив, совпадает с этажностью, исключения соблюдены.
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
@@ -16,14 +16,16 @@ for(const f of readdirSync(dir)){
  if(Array.isArray(d)&&Array.isArray(d[1]))for(const p of d[1])if(p?.[3]?.length>=3)predios.push(p)
 }
 const osobye=new Set(HITOS.map(h=>h.id))
-const schet={1:0,4:0,5:0,9:0}
+const schet={1:0,2:0,3:0,4:0,5:0,6:0,7:0,9:0}
 for(const p of predios){
  const tip=tipDoma(p),plantas=Math.round(p[1])
  assert.equal(tipDoma(p),tip,'выбор типа должен быть устойчивым')
  assert.equal(tipDoma(JSON.parse(JSON.stringify(p))),tip,'выбор типа не зависит от порядка обхода')
  if(!tip)continue
  schet[tip]++
- if(tip===1)assert.equal(plantas,5)
+ if(tip===1||tip===2||tip===3)assert.equal(plantas,5)
+ if(tip===6)assert.ok(plantas===9||plantas===10,'тип 6 только 9–10 этажей')
+ if(tip===7)assert.equal(plantas,12)
  if(tip===4||tip===5)assert.equal(plantas,9)
  if(tip===9)assert.equal(plantas,1)
  if(tip===5)assert.ok((p[5]?.[0]||'').includes('Назарбаева'),'тип 5 только вдоль Назарбаева')
@@ -32,11 +34,26 @@ for(const p of predios){
  assert.ok([0,1,5].includes(p[2]),'профиль '+p[2])
 }
 // Дома другой этажности остаются как есть.
-for(const p of predios)if(![1,5,9].includes(Math.round(p[1])))assert.equal(tipDoma(p),0)
+for(const p of predios)if(![1,5,9,10,12].includes(Math.round(p[1])))assert.equal(tipDoma(p),0)
+// Тип 8 отложен: шестиэтажки без типа.
+for(const p of predios)if([6,7,8,11].includes(Math.round(p[1])))assert.equal(tipDoma(p),0)
 for(const id of [2071587381,2035572061]){const p=predios.find(q=>q[0]===id);assert.ok(p,'нет дома '+id);assert.equal(tipDoma(p),5,'подтверждённый дом типа 5: '+id)}
 const naz=predios.filter(p=>Math.round(p[1])===9&&(p[5]?.[0]||'').includes('Назарбаева')).map(tipDoma).filter(Boolean)
 assert.ok(naz.includes(4)&&naz.includes(5),'на Назарбаева должны быть и тип 4, и тип 5')
-for(const t of [1,4,5,9])assert.ok(schet[t]>0,'нет домов типа '+t)
+for(const t of [1,2,3,4,5,6,7,9])assert.ok(schet[t]>0,'нет домов типа '+t)
+// Тип 2 и 3 — группой в одном квартале улицы Лермонтова; тип 3 — вариант типа 2.
+const gruppa=predios.filter(p=>[2,3].includes(tipDoma(p)))
+for(const p of gruppa)assert.ok((p[5]?.[0]||'').includes('Лермонтова'),'тип 2/3 вне Лермонтова: '+p[0])
+const centr=gruppa.find(p=>p[0]===2039717785);assert.ok(centr,'нет Лермонтова 110');assert.equal(tipDoma(centr),2,'Лермонтова 110 — тип 2')
+const cc=r=>{const x=r.reduce((s,v)=>s+v[0],0)/r.length,z=r.reduce((s,v)=>s+v[1],0)/r.length;return [x,z]}
+for(const p of gruppa){const [x,z]=cc(p[3]),[x0,z0]=cc(centr[3]);assert.ok(Math.hypot(x-x0,z-z0)<320,'тип 2/3 далеко от группы: '+p[0])}
+for(const id of [2030287654,2030287652]){const p=predios.find(q=>q[0]===id);assert.ok(p,'нет дома '+id);assert.equal(tipDoma(p),6,'дом типа 6 у пересечения Чокина и Павлова: '+id)}
+// Смесь: рядом с новыми типами остаются прежние.
+assert.ok(schet[1]>schet[2]+schet[3]&&schet[4]>0)
+const desyat=predios.filter(p=>Math.round(p[1])===10&&[0,1].includes(p[2])).map(tipDoma)
+assert.ok(desyat.includes(0)&&desyat.includes(6),'10 этажей: часть тип 6, часть без типа')
+const dvenad=predios.filter(p=>Math.round(p[1])===12&&[0,1].includes(p[2])).map(tipDoma)
+assert.ok(dvenad.includes(0)&&dvenad.includes(7),'12 этажей: часть тип 7, часть без типа')
 // Пример: пятиэтажка получает тип 1, торговый центр — нет.
 assert.equal(tipDoma([2033043091,4,3,[[0,0],[1,0],[1,1]]]),0)
 console.log('Типы домов Павлодара:',JSON.stringify(schet),'из',predios.length,'зданий')
@@ -66,7 +83,7 @@ console.log('Типы домов Павлодара:',JSON.stringify(schet),'и�
    if(Math.min(...q.map(v=>Math.hypot(v[0]-cx,v[2]-cz)))>70)return
    const y0=Math.min(...q.map(v=>v[1])),y1=Math.max(...q.map(v=>v[1]))
    if(y0<2.5||y1>32||y1-y0<8){return}
-   kuski.push({col:col16,u0:uv[0],u1:uv[6]})
+   kuski.push({v:uv[1],col:col16,u0:uv[0],u1:uv[6]})
   },box(){},rod(){}}
   edificios(b,d[1],2,[],d,null)
   for(const k of kuski){
@@ -86,4 +103,64 @@ console.log('Типы домов Павлодара:',JSON.stringify(schet),'и�
  }
  assert.ok(vsego>5,'нет красных полос типа 5')
  console.log('Полосы типа 5 по сетке окон, красных кусков:',vsego)
+}
+
+// Раскрой новых типов и типа 5: куски по целым пролётам; горизонтальные разрезы только
+// по линиям этажей (.16+k·шаг), у цоколя типа 3 или выше окон верхнего этажа.
+{
+ const {cvetDoma}=await import('../dist/casasPavlodar.js')
+ const {edificios}=await import('../dist/edificios.js')
+ const {mats,T}=await import('../dist/render.js')
+ for(const k of ['brick','clay','cement'])mats[k]??={map:{}};mats.sonda??={}
+ const obrazcy={2:['162_154',2039717785],3:['162_153',2055234844],6:['166_164',2030287654],7:['163_163',2035572084],5:['163_162',2071587381]}
+ for(const [tip,c,id] of Object.entries(obrazcy).map(([t,v])=>[+t,...v])){
+  const d=JSON.parse(gunzipSync(readFileSync(new URL(c+'.bin',dir))))
+  const p=d[1].find(q=>q[0]===id);assert.equal(tipDoma(p),tip,'образец типа '+tip)
+  const baza=new T.Color(cvetDoma(p)).getHexString()
+  const r=p[3],cx=r.reduce((s,v)=>s+v[0],0)/r.length,cz=r.reduce((s,v)=>s+v[1],0)/r.length
+  const kuski=[]
+  const b={g:{userData:{}},face(m,q,col,uv){
+   if(m!=='urbano'||!Array.isArray(q)||q.length!==4||!uv)return
+   if(Math.min(...q.map(v=>Math.hypot(v[0]-cx,v[2]-cz)))>45)return
+   const A=q[0],B=q[1],D=q[3]
+   if(Math.hypot(A[0]-B[0],A[2]-B[2])>.02||B[1]-A[1]<.3)return
+   kuski.push({v:uv[1],col:col&&col.getHexString?col.getHexString():col,u0:uv[0],u1:uv[6],y0:Math.min(A[1],D[1]),y1:B[1]})
+  },box(){},rod(){}}
+  edificios(b,d[1],2,[],d,null)
+  // Стена: куски с оконной сеткой (UV около 12000+).
+  const stena=kuski.filter(k=>Math.min(k.u0,k.u1)>1000&&k.y1>2)
+  assert.ok(stena.length>10,'нет стен типа '+tip)
+  const palitra={2:[baza,'e3bf3c','1f5a3c','3a3d40'],3:[baza,'e3bf3c','1f5a3c','3a3d40','a8322a','6e3a2c'],6:[baza,'7d3b30','c99a8c'],7:[baza,'a8503c','e8e4dc'],5:[baza,'8a4636','dbcdaf']}[tip]
+  const svoi=stena.filter(k=>palitra.includes(k.col))
+  const verh=Math.max(...svoi.map(k=>k.y1))
+  let drobnyh=0
+  for(const k of svoi){
+   const lo=Math.min(k.u0,k.u1),hi=Math.max(k.u0,k.u1)
+   if(hi-lo>1.001)continue
+   if(!(Math.floor(lo+1e-3)===Math.floor(hi-1e-3)||Math.abs(hi-Math.round(hi))<1e-3))drobnyh++
+  }
+  assert.equal(drobnyh,0,'тип '+tip+': разрез внутри пролёта')
+  if(tip===5){
+   // Красный верхний пояс не опускается ниже alto−.27−.12·шаг.
+   const krasnye=svoi.filter(k=>k.col==='8a4636'&&k.y0>verh-4)
+   assert.ok(krasnye.length>0,'нет верхнего пояса типа 5')
+   for(const k of krasnye)assert.ok(k.y0>=verh-.27-.12*3.14-.05||k.y1<=verh-4,'верхний пояс типа 5 режет окна: '+k.y0)
+  }else{
+   const cveta=new Set(svoi.map(k=>k.col))
+   assert.ok(cveta.size>=2,'тип '+tip+': фасад не раскрашен '+[...cveta])
+   const shag=(verh-.16-.27)/Math.round(p[1])
+   let ploho=0
+   for(const k of svoi)for(const y of [k.y0,k.y1]){
+    if(y<1||Math.abs(y-verh)<.01)continue
+    const kk=(y-.16)/shag
+    const liniya=Math.abs(kk-Math.round(kk))<.03
+    const cokol=tip===3&&Math.abs(y-(.16+.2*shag))<.05
+    const kray=tip===2&&y>=verh-.27-.08*shag-.05
+    const vhod=Math.abs(y-2.69)<.01 // существующий разрез над входом, был и до правки
+    if(!(liniya||cokol||kray||vhod))ploho++
+   }
+   assert.equal(ploho,0,'тип '+tip+': горизонтальный разрез не по линии этажа')
+  }
+  console.log('Тип '+tip+': кусков стены',svoi.length,'верх',verh.toFixed(2),'база',baza)
+ }
 }
