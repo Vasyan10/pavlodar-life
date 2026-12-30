@@ -2,7 +2,7 @@
 // Cada cuenta tiene su propio espacio con doble búfer (.0 / .1 + .ptr) para que un fallo
 // de cuota o una escritura interrumpida nunca dañe el guardado existente.
 
-export const CLAVES_CUENTA=['arsenal','casas','misiones','embudo','ropero','trabajos','nombre','sala']
+export const CLAVES_CUENTA=['arsenal','casas','misiones','embudo','ropero','trabajos','nombre','sala','garaje']
 export const CLAVES_COMPARTIDAS=[
  'bogotown.idioma','bogotown.sonido','bogotown.ciclovia',
  'bogota.resolucion','bogota.calidad','bogota.ahorro','bogota.paso','bogota.sliders',
