@@ -15,6 +15,7 @@ import {offsetPuente} from './viaductos.js'
 import {cierre} from './calzadaCerrada.js'
 import {ambulancias,darTurnos,acabarTurno,reiniciarTurnos} from './ambulancias.js'
 import {densidadZona} from './movilidad.js'
+import {autosDejadosCerca,semianchoTransversal,elegirDesvioLateral,chocaDejado} from './autosDejados.js'
 
 const {sin,cos,abs,min,max,atan2,hypot,ceil,floor}=Math
 const circulando=new Map(),indice=new Map(),desplazados=[]
@@ -573,7 +574,7 @@ function limite(q,r,p){
   if(!celda)continue
   for(const {q:t,estacionado} of celda){
    if(estacionado&&t!==p.seat&&t!==q&&!circulando.has(t))ceder(t,5.8+extra,2.04,1.13)
-   if(!estacionado&&t.desplazado===true)ceder(t,6.2+extra+sobra(t),2.04,1.3)
+   if(!estacionado&&t.desplazado===true&&!r.maniobra?.dejado)ceder(t,6.2+extra+sobra(t),2.04,1.3)
    const dx=t.x-q.x,dz=t.z-q.z
    if(q===t||abs(dx)>24||abs(dz)>24||abs((t.nivel||0)-(q.nivel||0))>2.4)continue
    const b=circulando.get(t)
@@ -655,7 +656,8 @@ function pasoLibre(q,p,x,z,a,h){
  if(!p.seat&&abs((p.nivel||0)-nivel)<=2.4&&
   abs((p.x-x)*v+(p.z-z)*u)<(q.contorno?.ancho??.98)+.6&&
   abs((p.x-x)*u-(p.z-z)*v+(q.contorno?.centro??0))<(q.contorno?.largo??2.24)+.86)return false
- return !alcanzaAuto(q,x,z,a,nivel,u,v)&&!cabeAuto(x,z,a,q,nivel,undefined,autosCercanos)
+ if(alcanzaAuto(q,x,z,a,nivel,u,v)||cabeAuto(x,z,a,q,nivel,undefined,autosCercanos))return false
+ return !chocaDejado(x,z,q,p.seat)
 }
 function despejado(q,r,p,desde,hasta,paso=.8){
  const n=ceil(abs(hasta-desde)/paso)
@@ -812,15 +814,74 @@ function alargarPaso(q,r,p){
   return
  }
 }
+
+const dejadosCerca=[]
+function dejadoDelante(q,r,p){
+ const u=sin(q.a),v=-cos(q.a)
+ let mejor=null
+ autosDejadosCerca(q.x,q.z,36,p.seat,dejadosCerca)
+ for(const t of dejadosCerca){
+  if(t===q)continue
+  if(abs((t.nivel||0)-(q.nivel||0))>2.4)continue
+  const dx=t.x-q.x,dz=t.z-q.z
+  const frente=dx*u+dz*v
+  if(frente<3.2||frente>32)continue
+  const lat=dz*u-dx*v
+  const holgura=(q.contorno?.ancho??.98)+semianchoTransversal(t,q.a)+.42
+  if(abs(lat)>=holgura)continue
+  if(!mejor||frente<mejor.frente)mejor={t,frente,lat,holgura}
+ }
+ return mejor
+}
+function vieneDeFrente(q,p,largo,latObjetivo,base){
+ const u=sin(q.a),v=-cos(q.a)
+ const mira=t=>{
+  if(!t||t===q||t.obj&&t.obj.visible===false)return false
+  if(abs((t.nivel||0)-(q.nivel||0))>2.4)return false
+  const dx=t.x-q.x,dz=t.z-q.z
+  const frente=dx*u+dz*v
+  if(frente<-10||frente>largo+48)return false
+  const lat=dz*u-dx*v+base
+  if(abs(lat-latObjetivo)>2.4)return false
+  return cos((t.a||0)-q.a)<-.25
+ }
+ for(const t of circulando.keys())if(mira(t))return true
+ if(p.seat&&mira(p.seat))return true
+ return false
+}
+function planearObjezd(q,r,p,apretado=false){
+ if(r.maniobra||r.reversa)return null
+ const visto=dejadoDelante(q,r,p)
+ if(!visto)return null
+ const {s}=tramoEn(r,r.d)
+ if(r.d+visto.frente+16>=r.l)return null
+ trayectoria(r,r.d,indiceTramo(r,r.d))
+ const base=centro[2]+(r.orilla||0)
+ const latObs=base+visto.lat
+ const holgura=visto.holgura-(apretado?.28:0)
+ const cambio=9
+ let fin=r.d+visto.frente+(visto.t.contorno?.largo??2.24)+cambio+4
+ if(fin>=r.l-2)fin=r.l-2
+ if(fin-r.d<cambio*2+4)return null
+ const contra=vieneDeFrente(q,p,fin-r.d,latObs,base)
+ const eleccion=elegirDesvioLateral({latObs,holgura,base,anchoVia:s.ancho,unico:!!s.unico,contraOcupado:contra})
+ if(!eleccion)return null
+ if(eleccion.contra&&vieneDeFrente(q,p,fin-r.d,eleccion.absLat,base))return null
+ const maniobra={inicio:r.d,fin,cambio,lateral:eleccion.shift,dejado:true}
+ if(!despejado(q,{...r,maniobra},p,r.d,fin,.45))return null
+ return maniobra
+}
 function resolverBloqueo(q,r,p){
  // El bus no adelanta ni se desvía: espera.
- if(q.bus)return
+ if(q.bus&&!dejadoDelante(q,r,p))return
  if(r.maniobra){
   const d=r.maniobra.inicio
   if(r.d-d>.2&&r.d-d<=(r.maniobra.urgente?16:10)&&despejado(q,r,p,r.d,d))
    r.reversa={d,retorno:{maniobra:null}}
   return
  }
+ const dejado=planearObjezd(q,r,p,(r.esperaDejado||0)>7)
+ if(dejado){r.maniobra=dejado;return}
  const directo=desvio(q,r,p,r.d)||sobrepaso(q,r,p,r.d)
  if(directo){Object.assign(r,directo);return}
  const d=r.d-8.5
@@ -1097,6 +1158,18 @@ function simular(p,dt,vecinas){
   }
   const marchaAtras=r.reversa
   let tope=marchaAtras?2:r.maniobra&&!r.maniobra.urgente?min(4.65,p.movilidad?.regular(q,r)??Infinity):min(limite(q,r,p),max(0,(r.l-r.d-2)*1.1))
+  if(!marchaAtras&&!r.maniobra&&!r.reversa&&r.d>=(r.explorarDejado??0)){
+   const dejado=dejadoDelante(q,r,p)
+   if(dejado&&dejado.frente>5.5){
+    r.explorarDejado=r.d+3
+    const salida=planearObjezd(q,r,p,(r.esperaDejado||0)>7)
+    if(salida){r.maniobra=salida;tope=min(tope,4.65)}
+    else{
+     tope=min(tope,max(0,(dejado.frente-6.4)*1.05))
+     if(dejado.frente<22)r.esperaDejado=(r.esperaDejado||0)+dt
+    }
+   }else if(!dejado)r.esperaDejado=0
+  }
   if(!marchaAtras&&!q.bus&&!q.enFila&&!r.maniobra&&!r.cediendo&&r.obstaculo&&r.d>=(r.explorar??0)){
    r.explorar=r.d+3
    const salida=sobrepaso(q,r,p,r.d)
