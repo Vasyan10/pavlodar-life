@@ -246,8 +246,7 @@ export function risovatNutroArok(b,predios){
   const spisok=arkiZdaniya(pr[0],pr[3])
   if(!spisok)continue
   const ring=pr[3]
-  for(const {poly,h} of spisok){const q={poly}
-   const poly=q.poly
+  for(const {poly,h} of spisok){
    // стороны проёма: две длинные стороны прямоугольника
    const storony=[]
    for(let i=0;i<poly.length;i++){
