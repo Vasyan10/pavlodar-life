@@ -34,6 +34,10 @@ function apodoActual(){
  return deCuenta||preferencia('nombre').trim().slice(0,MAX_NOMBRE)
 }
 // 5 Hz máx. al moverse, más un latido espaciado. Sin premio en dinero en Pavlodar para evitar abuso económico PvP.
+// Jugadores en el minimapa y en el mapa grande: sólo a esta distancia.
+const CERCA_MAPA=500
+// En Pavlodar no hay daño entre jugadores ni partidas a muerte.
+const SIN_PVP=esPavlodar
 const ENVIO=.2,KEEPALIVE_MS=25000,PREMIO=esPavlodar?0:2000,CUPO=50,MAX_REINTENTOS=4
 // Se dibuja con un pequeño atraso ajustado a 5 Hz, entre dos posiciones conocidas.
 const ATRASO=.24,ADELANTO=.35
@@ -87,6 +91,19 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   abrir.textContent=abierto?tr('Ocultar panel ×'):yo?tr('Mi sala'):tr('Jugar en línea')
  }
  abrir.onclick=()=>{if(panel.hidden){nombre=apodoActual();pintar()}mostrar(panel.hidden)}
+ // Tab abre y cierra la lista de jugadores en línea. No se toca mientras se escribe, con un menú abierto
+ // o cuando el foco está en un control: ahí Tab sigue moviendo el foco como siempre.
+ const MENUS_ABIERTOS='#barrio:not([hidden]),#help:not([hidden]),#tienda:not([hidden]),#ropa:not([hidden]),#ropero:not([hidden]),#taller:not([hidden]),#casa:not([hidden]),#charla:not([hidden]),#creditos:not([hidden]),#tecladoMando:not([hidden]),#finPartida:not([hidden]),#otraPestana,#cuentaCaja'
+ addEventListener('keydown',e=>{
+  if(e.key!=='Tab'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return
+  const el=document.activeElement
+  if(el&&el!==document.body&&el.id!=='game'&&(el.matches?.('input,textarea,select,a[href],[contenteditable],[tabindex]:not([tabindex="-1"])')||(el.tagName==='BUTTON'&&el.id!=='abrirSala'&&el.id!=='salaMando')))return
+  if(!form.hidden||document.querySelector(MENUS_ABIERTOS))return
+  if(document.getElementById('cargaInicial')?.hidden===false)return
+  e.preventDefault()
+  if(panel.hidden){nombre=apodoActual();pintar()}
+  mostrar(panel.hidden)
+ },true)
  hud.appendChild(abrir)
  mostrar(opciones.has('sala'))
  // Que escribir el nombre no mueva al jugador ni dispare atajos
@@ -123,11 +140,11 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    }
    return
   }
-  const lista=[...otros.values()].sort((a,b)=>(b.bajas||0)-(a.bajas||0)||a.nombre.localeCompare(b.nombre)).map(o=>`<li><span style="color:${o.color}">${esc(o.nombre||'…')}</span><i>${tr('{n} bajas',{n:o.bajas||0})} <button class="ir" data-id="${esc(o.id)}">${tr('Ir')}</button></i></li>`).join('')
+  const lista=[...otros.values()].sort((a,b)=>SIN_PVP?a.nombre.localeCompare(b.nombre):(b.bajas||0)-(a.bajas||0)||a.nombre.localeCompare(b.nombre)).map(o=>`<li><span style="color:${o.color}">${esc(o.nombre||'…')}</span><i>${SIN_PVP?'':tr('{n} bajas',{n:o.bajas||0})+' '}<button class="ir" data-id="${esc(o.id)}">${tr('Ir')}</button></i></li>`).join('')
   const estadoRed=yo?tr('{n} en línea',{n:otros.size+1}):reintentos>0?tr('Sin conexión · reintentando…'):tr('conectando…')
   panel.innerHTML=`<b>${esPavlodar?tr('Ciudad: Pavlodar'):tr('Sala {sala}',{sala:esc(sala)})}</b> · ${estadoRed}
-   <ul><li><span>${tr('{nombre} (tú)',{nombre:esc(nombre)})}</span><i>${tr('{n} bajas',{n:bajas})}</i></li>${lista}</ul>
-   <button class="partida">${partida?tr('Partida en juego'):tr('Empezar partida (10 bajas · 5 min)')}</button>
+   <ul><li><span>${tr('{nombre} (tú)',{nombre:esc(nombre)})}</span><i>${SIN_PVP?'':tr('{n} bajas',{n:bajas})}</i></li>${lista}</ul>
+   ${SIN_PVP?'':`<button class="partida">${partida?tr('Partida en juego'):tr('Empezar partida (10 bajas · 5 min)')}</button>`}
    <button class="invitar">${tr('Copiar invitación')}</button> <button class="gris salir">${tr('Salir')}</button>`
   panel.querySelector('.invitar').onclick=()=>{
    const url=new URL(location.href);url.pathname=sinIdioma(url.pathname);url.search='?sala='+encodeURIComponent(sala)
@@ -140,6 +157,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    irCon(o)
   }
   const boton=panel.querySelector('.partida')
+  if(!boton)return
   boton.disabled=!!partida
   boton.onclick=()=>{if(partida||!yo)return;enviar({t:'partida',dura:300,meta:10});empezarPartida(300,10,'')}
  }
@@ -291,7 +309,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   limpiarSala()
   if(!silencio){sala=pedida||sala;mostrar(false);pintar();say(tr('Saliste de la sala'))}
  }
- function enviar(m){if(ws?.readyState===1)ws.send(JSON.stringify(m))}
+ function enviar(m){if(SIN_PVP&&(m.t==='golpe'||m.t==='baja'||m.t==='puno'||m.t==='partida'))return;if(ws?.readyState===1)ws.send(JSON.stringify(m))}
  // Lo que cambia poco va aparte: en qué anda (carro, moto, bus) y sus bajas.
  function vehiculo(c){
   if(!c)return ''
@@ -441,8 +459,9 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   else if(m.t==='puno')o.ataque=0
   else if(m.t==='cae'){o.caida=0.001;linea('',tr('{nombre} cayó',{nombre:o.nombre||tr('Alguien')}),'#ff8a7a')}
   else if(m.t==='chat')linea(o.nombre||'…',m.texto.slice(0,120),o.color)
-  else if(m.t==='partida')empezarPartida(m.dura,m.meta,o.nombre)
+  else if(m.t==='partida'){if(!SIN_PVP)empezarPartida(m.dura,m.meta,o.nombre)}
   else if(m.t==='golpe'){
+   if(SIN_PVP)return
    const antes=salud.muerto
    // Los puños pegan completo, como a los peatones; las balas, a la mitad.
    salud.dañar(Math.min(120,+m.daño||0)*(m.p?1:.5),tr(m.c?'Te atropelló {nombre}':'Te dio {nombre}',{nombre:o.nombre||tr('alguien')}))
@@ -450,6 +469,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    if(!antes&&salud.muerto)enviar({t:'baja',a:m.de})
   }
   else if(m.t==='baja'){
+   if(SIN_PVP)return
    bajas++;if(PREMIO>0)arsenal.sumar(PREMIO);enviarFicha()
    linea('',tr('Le diste de baja a {nombre}',{nombre:o.nombre||tr('alguien')}),'#ffdb61')
    say(PREMIO>0?tr('¡Le diste de baja a {nombre}! +{plata}',{nombre:o.nombre||tr('alguien'),plata:pesos(PREMIO)}):tr('¡Le diste de baja a {nombre}!',{nombre:o.nombre||tr('alguien')}));pintar()
@@ -554,7 +574,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  // Rayo de una bala contra los demás jugadores (cilindro de pie, caja en carro).
  // Misma firma que tocarPeaton: devuelve {t,golpe(daño)} con t en [0,1] del tramo.
  function tocar(x,y,z,tx,ty,tz,radio=0){
-  if(!yo)return null
+  if(!yo||SIN_PVP)return null
   let mejor=null
   const u=tx-x,v=ty-y,w=tz-z
   for(const o of otros.values()){
@@ -642,6 +662,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   for(const o of otros.values()){
    if(!o.listo)continue
    const a=o.ahora,dx=(a.x-p.x)*scale,dz=(a.z-p.z)*scale,r=Math.hypot(dx,dz)
+   // Sólo jugadores a menos de CERCA_MAPA metros.
+   if(Math.hypot(a.x-p.x,a.z-p.z)>CERCA_MAPA)continue
    map.save();map.setTransform(1,0,0,1,0,0);map.translate(220,220)
    map.lineWidth=5;map.strokeStyle='#0b1518';map.fillStyle=o.caida?'#888':o.color
    if(r<185){
@@ -658,7 +680,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  return {
   tocar,mini,
   // Para el mapa grande (G)
-  puntos:()=>[...otros.values()].filter(o=>o.listo).map(o=>({x:o.ahora.x,z:o.ahora.z,nombre:o.nombre||'…',color:o.color})),
+  puntos:()=>[...otros.values()].filter(o=>o.listo&&Math.hypot(o.ahora.x-p.x,o.ahora.z-p.z)<=CERCA_MAPA).map(o=>({x:o.ahora.x,z:o.ahora.z,nombre:o.nombre||'…',color:o.color})),
   get activo(){return !!yo},
   // Los que van manejando, para que la ciclovía no ponga niños cerca.
   motores(lista){for(const o of otros.values())if(o.listo&&o.ahora.s)lista.push(o.ahora)},

@@ -15,10 +15,15 @@ export const deCasa=origen=>/^https:\/\/vasyan10\.github\.io$|^https?:\/\/(local
 
 // 5 Hz batching interval (ms). Near players receive every batch; distant ones every LEJOS batches.
 const CADA=180,CERCA=450,LEJOS=10,DATOS=11
+// Posiciones para los puntos del mapa: hasta aquí se mandan en cada paquete (5 Hz), más lejos una de cada diez.
+const CERCA_MAPA=520
 // Per-player rate limit: burst of 120 messages and 60/s sustained; persistent abuse closes socket.
 const RAFAGA=120,RITMO=60,PACIENCIA=400
 // Slow events (chat, match start, death): burst of 8 then 1/s. Hits only count within ALCANCE meters.
 const POCAS=8,LENTAS=new Set(['chat','partida','cae']),ALCANCE=200
+// Pavlodar es un juego tranquilo: el servidor no reparte golpes, bajas, puños ni partidas a muerte.
+// tiro se deja pasar: sólo dibuja el rastro de la bala y no hace daño por sí solo.
+const PVP=new Set(['golpe','baja','puno','partida'])
 const REENVIAR=new Set(['tiro','puno','golpe','baja','cae','chat','partida'])
 
 // Un solo aviso breve: entrega lo aplazado aunque nadie vuelva a mandar mensajes. No escribe en disco.
@@ -91,7 +96,7 @@ export class Mesa{
    this.avisar(j,JSON.stringify({t:'f',de:j.id,...j.f}),todos)
    return true
   }
-  if(!REENVIAR.has(m.t))return true
+  if(!REENVIAR.has(m.t)||PVP.has(m.t))return true
   if(LENTAS.has(m.t)){if(j.pocas<1)return true;j.pocas--}
   m.de=j.id
   const salida=JSON.stringify(m),solo=m.t==='golpe'||m.t==='baja'
@@ -114,7 +119,7 @@ export class Mesa{
   const lejos=this.vuelta%LEJOS===0
   for(const w of todos){
    const o=this.recordar(w),partes=[]
-   for(const [j,texto] of movidos)if(j!==o&&(lejos||j.nuevo&&this.cerca(j,o)))partes.push(texto)
+   for(const [j,texto] of movidos)if(j!==o&&(lejos||j.nuevo&&this.cerca(j,o,CERCA_MAPA)))partes.push(texto)
    if(partes.length)this.mandar(o,'{"t":"l","j":['+partes.join(',')+']}')
   }
   for(const [j] of movidos){j.nuevo=false;if(lejos)j.debe=false}
