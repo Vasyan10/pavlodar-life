@@ -13,9 +13,9 @@ const BAJO=-.4
 // Атлас 2048×1024. Прямоугольники в пикселях.
 const A={}
 function lienzoLetreros(){
- const c=document.createElement('canvas');c.width=2048;c.height=1024
+ const c=document.createElement('canvas');c.width=2048;c.height=1536
  const g=c.getContext('2d')
- g.clearRect(0,0,2048,1024)
+ g.clearRect(0,0,2048,1536)
  const texto=(t,x,y,font,color,extra={})=>{
   g.save();g.font=font;g.fillStyle=color;g.textBaseline='middle';g.textAlign=extra.align||'left'
   if(extra.spacing)g.letterSpacing=extra.spacing
@@ -53,34 +53,44 @@ function lienzoLetreros(){
  {
   const [x,y,w,h]=A.fix
   g.fillStyle='#1f9a3c';g.fillRect(x,y,w,h)
-  texto('FIX',x+150,y+h/2,'900 110px Arial','#ffffff')
-  texto('price',x+360,y+h/2+8,'bold 84px Arial','#ffffff')
+  // Надпись по центру плашки с полями.
+  g.font='900 100px Arial';const wF=g.measureText('FIX').width
+  g.font='bold 76px Arial';const wP=g.measureText('price').width
+  const x0=x+(w-90-(wF+30+wP))/2
+  texto('FIX',x0,y+h/2,'900 100px Arial','#ffffff')
+  texto('price',x0+wF+30,y+h/2+6,'bold 76px Arial','#ffffff')
   g.fillStyle='#ffffff'
-  for(let i=0;i<3;i++)for(let j=0;j<3;j++){g.beginPath();g.arc(x+640+i*26,y+45+j*30,7,0,Math.PI*2);g.fill()}
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){g.beginPath();g.arc(x+w-70+i*22,y+40+j*32,6,0,Math.PI*2);g.fill()}
  }
  // YAYA PARK: разноцветные объёмные буквы.
- A.yaya=[16,470,1000,230]
+ A.yaya=[16,1040,1100,250]
  {
-  g.fillStyle='#23272b';g.fillRect(16,470,1000,230)
+  g.fillStyle='#23272b';g.fillRect(16,1040,1100,250)
+  // Буквы подгоняются по ширине плашки с полями, чтобы последняя K не обрезалась.
   const letras=[...'YAYA PARK'],cols=['#2f6fd6','#f2c21a','#e0342b','#3fae49','#ffffff','#f08a1e','#2f9fd6','#d63f8f','#f2c21a']
-  g.font='900 170px Arial, sans-serif';g.textBaseline='middle'
-  let x=40
+  const [yx,yy,yw,yh]=A.yaya
+  const ширина=t=>{g.font='900 '+t+'px Arial, sans-serif';let w=0;for(const l of letras)w+=l===' '?t*.35:g.measureText(l).width+t*.05;return w+t*.1}
+  let tam=170
+  while(tam>40&&ширина(tam)>yw*.86)tam-=4
+  g.font='900 '+tam+'px Arial, sans-serif';g.textBaseline='middle'
+  let x=yx+(yw-ширина(tam))/2
+  const cy=yy+yh/2
   letras.forEach((l,i)=>{
-   if(l===' '){x+=60;return}
-   for(let k=8;k>=1;k--){g.fillStyle='#3a3a3a';g.fillText(l,x+k*1.6,585+k*1.8)}
-   g.fillStyle=cols[i];g.fillText(l,x,585)
-   x+=g.measureText(l).width+8
+   if(l===' '){x+=tam*.35;return}
+   for(let k=8;k>=1;k--){g.fillStyle='#3a3a3a';g.fillText(l,x+k*1.6,cy+k*1.8)}
+   g.fillStyle=cols[i];g.fillText(l,x,cy)
+   x+=g.measureText(l).width+tam*.05
   })
  }
  // CITY C CENTRE: белые буквы, между словами круглый знак.
  A.city=[16,730,1300,250]
  {
-  g.font='600 150px Arial, sans-serif';g.textBaseline='middle';g.fillStyle='#f4f4f2'
+  g.font='700 150px Arial, sans-serif';g.textBaseline='middle';g.fillStyle='#ffffff'
   g.letterSpacing='6px'
   g.fillText('CITY',40,855)
   const wC=g.measureText('CITY').width
   const cx=40+wC+120,cy=855
-  g.lineWidth=12;g.strokeStyle='#f4f4f2';g.beginPath();g.arc(cx,cy,72,Math.PI*.25,Math.PI*1.75);g.stroke()
+  g.lineWidth=12;g.strokeStyle='#ffffff';g.beginPath();g.arc(cx,cy,72,Math.PI*.25,Math.PI*1.75);g.stroke()
   g.beginPath();g.arc(cx+10,cy,34,Math.PI*.3,Math.PI*1.7);g.stroke()
   g.fillText('CENTRE',cx+120,855)
   g.letterSpacing='0px'
@@ -112,7 +122,7 @@ function materialLetreros(){
  mats.spawnLuz=new T.MeshBasicMaterial({map:t,vertexColors:true,side:T.DoubleSide,transparent:true,alphaTest:.35})
 }
 function uv(rect,espejo=false){
- const [x,y,w,h]=rect,u0=x/2048,u1=(x+w)/2048,v1=1-y/1024,v0=1-(y+h)/1024
+ const [x,y,w,h]=rect,u0=x/2048,u1=(x+w)/2048,v1=1-y/1536,v0=1-(y+h)/1536
  // порядок вершин: низ-начало, верх-начало, верх-конец, низ-конец
  return espejo?[u1,v0,u1,v1,u0,v1,u0,v0]:[u0,v0,u0,v1,u1,v1,u1,v0]
 }
@@ -275,7 +285,7 @@ function cityCentre(b,ring,nivel){
   if(mats.spawnLetreros)letrero(b,f,sC,L,11.3,H+.3,.15,A.lamas)
   if(mats.spawnLetreros){
    const c=(sC+L)/2
-   letrero(b,f,c-9,c+9,11.55,H+.05,.6,A.city)
+   letrero(b,f,c-9,c+9,11.55,H+.05,.6,A.city,true)
   }
   // вход и ступени
   panel(b,f,L-16,L-12.5,.0,3.0,.08,0x1d262c,'glass')
