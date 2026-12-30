@@ -1718,7 +1718,7 @@ function tick(now){
    scene.userData.vidaZonaG?.(dt)
    gente.actualizar(dt,now)
   }
-  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);taxiNpc?.actualizar(dt,now);escuela.actualizar(dt,now);gruz.actualizar(dt);gruzPerevozka.actualizar(dt);salon.actualizar();carga.lenta=!!gruz.lleva;jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);red.actualizar(dt,jugador.estado)}
+  if(cargaInicial.hidden){mision.actualizar(dt,now);camello.actualizar(dt,now);taxiNpc?.actualizar(dt,now);escuela.actualizar(dt,now);gruz.actualizar(dt);gruzPerevozka.actualizar(dt);salon.actualizar();carga.lenta=!!gruz.lleva;jugadorSalud.actualizar(dt);malos.actualizar(dt);ley.actualizar(dt,(jugador.estado.velocidad||0)<.5);mecanica.actualizar();if(!quieta)hogar.actualizar(dt);(()=>{const pas=p.seat?.pasajeroOnline?{x:p.x,z:p.z,a:p.a}:null;red.actualizar(dt,jugador.estado);if(pas&&p.seat?.pasajeroOnline){const da=Math.atan2(Math.sin(p.a-pas.a),Math.cos(p.a-pas.a));const cx=camera.position.x-pas.x,cz=camera.position.z-pas.z,sn=Math.sin(da),cs=Math.cos(da);camera.position.x=p.x+cx*cs+cz*sn;camera.position.z=p.z-cx*sn+cz*cs;camera.rotation.y-=da}})()}
   fachadas.actualizar({x:p.x,z:p.z,vx:p.v*sin(p.a),vz:-p.v*cos(p.a),dx:sin(p.a+p.aim),dz:-cos(p.a+p.aim)})
   if(now-uiTime>90){
    const volando=p.seat?.avion

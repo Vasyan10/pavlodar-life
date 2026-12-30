@@ -145,7 +145,8 @@ export function pribory({p,arsenal,say,activo=true}={}){
 
  function risovat(c){
   const vodit=!!c&&!c.avion
-  panel.hidden=!vodit
+  // Пассажир онлайн видит только скорость: состояние, бензин и пробег скрыты.
+  panel.hidden=!vodit||!!c.pasajeroOnline
   if(speed)speed.classList.toggle('bezTopliva',!!c&&!estToplivo(c))
   if(!vodit)return
   const per=document.getElementById('peredacha')
@@ -169,7 +170,7 @@ export function pribory({p,arsenal,say,activo=true}={}){
   if(posledniy&&posledniy!==c)sohranit(posledniy)
   posledniy=c||null
   if(c)podgotovit(c)
-  if(c&&c._px!=null&&!viajando){
+  if(c&&c._px!=null&&!viajando&&!c.pasajeroOnline&&!c.pasajeroNpc){
    const d=Math.hypot(c.x-c._px,c.z-c._pz)
    const predel=Math.max(18,(Math.abs(p.v)||0)*Math.max(dt,0.016)*4+8)
    if(d<=predel&&d>0.01){
