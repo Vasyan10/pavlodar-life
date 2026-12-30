@@ -238,17 +238,11 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
         conservados={}
         for m in base.get('place_names',[]):
             for id_ in m['osm_ids']:conservados[(id_,m['from'])]=m['to']
-        nombres_lugares=defaultdict(set)
         for e in datos['elements']:
             t=e['tags']
             k=(e['id'],t.get('name'))
             if 'building' not in t and 'highway' not in t and k in conservados:
                 t['name:ru']=conservados[k]
-                nombres_lugares[t['name']].add(conservados[k])
-        for lugar in datos.get('places',[]):
-            opciones=nombres_lugares.get(lugar[0],set())
-            if len(opciones)==1 and lugar[3] in ('park','recreation_ground','forest','garden'):
-                lugar[0]=next(iter(opciones))
     else:
         with gzip.open(archivo,'rt',encoding='utf-8') as f:datos=json.load(f)
     elementos=datos['elements']
