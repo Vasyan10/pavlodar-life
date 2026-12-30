@@ -168,8 +168,12 @@ export function kontsyOdnostoronnihKz(grafo){
    if(!s.unico||s.kb!==n.k)continue
    const dalee=n.inc.some(t=>t!==s&&t.unico&&t.ka===n.k&&t.nombre===s.nombre)
    if(n.inc.length<3&&dalee)continue
-   // У тупика нет дороги, с которой водитель мог бы въехать против движения.
-   if(n.inc.length<2)continue
+   // Другая дорога должна приводить транспорт к узлу: двусторонняя или
+   // односторонняя, заканчивающаяся здесь. На промежуточном узле выезды со
+   // служебных проездов («Проезд») не считаются перекрёстком. В настоящем конце
+   // одностороннего участка знак остаётся и тогда, когда сюда ведёт только «Проезд».
+   const podjezd=n.inc.some(t=>t!==s&&(!t.unico||t.kb===n.k)&&(!dalee||t.nombre!=='Проезд'))
+   if(!podjezd)continue
    if(ring.has(s)||razdelennaya(s,grafo))continue
    out.push({n,s,u:-s.u,v:-s.v})
   }
