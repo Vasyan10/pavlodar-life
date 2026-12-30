@@ -1034,7 +1034,7 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
    let color=piel?new T.Color(piel.color).multiplyScalar(piel.intensidad):aspecto.color
    // Жилые дома Павлодара первой партии: цвет по типу, остальная геометрия прежняя.
    const tipZh=esPavlodar&&!piel?tipDoma(predio):0
-   if(tipZh){const c=cvetDoma(predio);if(c!==null)color=new T.Color(c)}
+   if(tipZh){const c=cvetDoma(predio,nivel);if(c!==null)color=new T.Color(c)}
    const estilo=piel?.acabado??aspecto.estilo
    const serie=piel?.piel===2&&aspecto.serie===1?4:aspecto.serie
    const plantas=Math.max(1,Math.min(127,Math.round(pisos))), paso=alturas[uso]
@@ -1053,7 +1053,7 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
      const [a,c]=ring[j],[d,e]=ring[(j+1)%ring.length], l=(d-a)**2+(e-c)**2
      if(l>mayor){principal=j;mayor=l}
    }
-   const snyatPolosy=(tipZh===2||tipZh===3||tipZh===5||tipZh===6||tipZh===7)&&nivel===2?raskroyFasad(b,color,alto,paso,serie,estilo,tipZh):null
+   const snyatPolosy=(tipZh===2||tipZh===3||tipZh===5||tipZh===6||tipZh===7)&&nivel===2?raskroyFasad(b,color,alto,paso,serie,estilo,tipZh,ring):null
    try{
    cubierta(b,ring,alto,color,azotea,plantas,uso,serie,nivel,principal)
    const indice=nivel===2&&sector&&suelo?vecindad(suelo,sector):null
