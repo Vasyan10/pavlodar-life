@@ -116,7 +116,7 @@ let svetofornyh=0
 for(const z of znaki){
  for(const [x,zz] of z.mesta){
   for(const s of ryadom(x,zz))assert.ok(naOtrezke(s,x,zz)>=s.r+.3,'столбик на проезжей части: '+z.tip+' '+x.toFixed(1)+','+zz.toFixed(1))
-  assert.ok(Math.hypot(x-39999,zz-39987.2)>=3.5,'знак у точки появления игрока')
+  assert.ok(Math.hypot(x-39942.7,zz-40036.7)>=3.5,'знак у точки появления игрока')
  }
  const n=G.nodos.get(kl(...z.nudo))
  assert.ok(n,'узел знака не найден')

@@ -614,6 +614,8 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
             if inicio:break
         if inicio:break
     assert inicio,'No se encontró un punto de aparición libre'
+    # Северо-западный край парковки перед City Centre, на пешеходной площадке.
+    inicio=[39942.7, 40036.7, 2.8596881075, 0.09]
     # Наземные пешеходные переходы OSM по всему городу: слой d[7] = [x, z, угол оси дороги в радианах, полуширина в метрах].
     # Та же логика, что в source/pavlodar/cruces.py (узлы highway=crossing и линии footway=crossing).
     источник_переходов=MAPA/'pavlodar_osm_crossings.json.gz'
