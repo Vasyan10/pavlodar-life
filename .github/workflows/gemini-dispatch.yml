@@ -1,0 +1,52 @@
+name: 'Pavlodar Life — облачный ИИ'
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  dispatch:
+    if: ${{ github.event.sender.type == 'User' && github.actor == github.repository_owner && startsWith(github.event.comment.body, '@gemini-cli') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      command: ${{ steps.extract.outputs.command }}
+      additional_context: ${{ steps.extract.outputs.additional_context }}
+    steps:
+      - name: Определить команду
+        id: extract
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea
+        env:
+          REQUEST: ${{ github.event.comment.body }}
+        with:
+          script: |
+            const request = process.env.REQUEST || '';
+            const isApproval = request.startsWith('@gemini-cli /approve');
+            core.setOutput('command', isApproval ? 'approve' : 'invoke');
+            core.setOutput('additional_context', request.replace(/^@gemini-cli/, '').trim());
+
+  invoke:
+    needs: dispatch
+    if: ${{ needs.dispatch.outputs.command == 'invoke' }}
+    uses: ./.github/workflows/gemini-invoke.yml
+    permissions:
+      contents: read
+      id-token: write
+      issues: write
+      pull-requests: write
+    with:
+      additional_context: ${{ needs.dispatch.outputs.additional_context }}
+    secrets: inherit
+
+  plan-execute:
+    needs: dispatch
+    if: ${{ needs.dispatch.outputs.command == 'approve' }}
+    uses: ./.github/workflows/gemini-plan-execute.yml
+    permissions:
+      contents: write
+      id-token: write
+      issues: write
+      pull-requests: write
+    with:
+      additional_context: ${{ needs.dispatch.outputs.additional_context }}
+    secrets: inherit
