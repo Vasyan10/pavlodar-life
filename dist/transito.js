@@ -928,8 +928,10 @@ function simular(p,dt,vecinas){
   for(const q of ambulancias)if(!q.turno&&q!==p.seat&&q.exterior&&q.desplazado!==true)disponibles--
   // Множитель времени Павлодара поверх уровня игрока и плотности района.
   const tiempo=esPavlodar?factorAutosTiempo():1
-  const metaAutos=max(2,min(traffic.length,Math.round(traffic.length*cfgDensidad.escala*zona.autos*tiempo)))
-  const metaLocales=max(1,Math.round(cfgDensidad.locales*zona.autos*tiempo))
+  // На улицах Павлодара машин примерно вдвое меньше: люди перенесены в парки, на набережную и ко входам ТЦ.
+  const calle=esPavlodar?.5:1
+  const metaAutos=max(2,min(traffic.length,Math.round(traffic.length*cfgDensidad.escala*zona.autos*tiempo*calle)))
+  const metaLocales=max(1,Math.round(cfgDensidad.locales*zona.autos*tiempo*calle))
   let cupo=max(0,min(disponibles,metaAutos-quedanNucleo-desplazados.length))
   // Если машин больше цели (ночь, смена уровня), убираем только те, что далеко или вне поля зрения.
   if(circulando.size>cupo+quedanNucleo){

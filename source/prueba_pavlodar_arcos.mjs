@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {ARCOS,ARCOS_OSM} from '../dist/arcosDatos.js'
-import {arkiZdaniya,chastiBezArok,vProezdeArki} from '../dist/arcos.js'
+import {arkiZdaniya,chastiBezArok,vProezdeArki,risovatNutroArok} from '../dist/arcos.js'
 
 const dir=new URL('../dist/pavlodar/',import.meta.url)
 const zdaniya=[]
@@ -96,3 +96,89 @@ assert.equal(vProezdeArki(40170.25,42011.97),true,'точка остановки
 assert.equal(vProezdeArki(40226.13,42201.57),true,'точка остановки 1194684611 вне проезда')
 assert.equal(vProezdeArki(40000,40000),false,'точка появления ошибочно считается проездом арки')
 console.log('Pavlodar arcos: коридор проезда закрыт для стоящих машин')
+
+// Потолок проёма не должен выходить за контур здания: прямоугольник проёма
+// длиннее дома и раньше торчал плитой перед фасадом (Сатпаева 37 и 43).
+function ploshadGrani(pts){
+ let s=0
+ for(let i=1;i<pts.length-1;i++)s+=Math.abs((pts[i][0]-pts[0][0])*(pts[i+1][2]-pts[0][2])-(pts[i][2]-pts[0][2])*(pts[i+1][0]-pts[0][0]))
+ return s/2
+}
+let potolkov=0, snaruzhi=0
+for(const z of zdaniya){
+ const arki=arkiZdaniya(z.id,z.ring)
+ if(!arki)continue
+ const grani=[]
+ risovatNutroArok({face(m,pts){grani.push(pts)}},[[z.id,0,0,z.ring]])
+ const vysoty=arki.map(a=>a.h)
+ let ploshad=0
+ for(const pts of grani){
+  if(!pts.every(v=>Math.abs(v[1]-pts[0][1])<1e-6))continue
+  if(!vysoty.some(h=>Math.abs(pts[0][1]-h)<1e-6))continue
+  potolkov++
+  ploshad+=ploshadGrani(pts)
+  const cx=pts.reduce((s,v)=>s+v[0],0)/pts.length, cz=pts.reduce((s,v)=>s+v[2],0)/pts.length
+  for(const [x,zz] of [...pts.map(v=>[v[0],v[2]]),[cx,cz]]){
+   if(!vnutri(z.ring,x,zz)&&doKontura(z.ring,x,zz)>0.03)snaruzhi++
+  }
+ }
+ assert.ok(ploshad>1,'нет потолка проёма у здания '+z.id)
+}
+assert.equal(snaruzhi,0,'потолок арки выходит за контур здания: '+snaruzhi)
+assert.ok(potolkov>=ARCOS.length,'потолков меньше, чем зданий с арками')
+console.log(`Pavlodar arcos: потолки проёмов внутри контура, граней ${potolkov}`)
+
+// Без копланарных дубликатов (solid уже DoubleSide), потолок треугольниками вниз,
+// боковые стены — по оси проезда (Назарбаева 20 не замурована, у Сатпаева 253 / Толстого 68 / М. Жусупа 40 обе стены).
+import {obrezatArki} from '../dist/arcos.js'
+const proveritObeSteny=new Map([
+ [169855919,2], // Назарбаева 20 (глубина < ширины)
+ [359207688,6], // Сатпаева 253 (3 проёма -> 6 стен)
+ [16196328,2],  // Толстого 68
+ [333042366,2], // Машхура Жусупа 40
+ [536024346,2], // Сатпаева 37
+])
+let dubli=0, stenVsego=0
+for(const z of zdaniya){
+ const arki=arkiZdaniya(z.id,z.ring)
+ if(!arki)continue
+ const grani=[]
+ risovatNutroArok({face(m,pts,c){grani.push({m,pts,c})}},[[z.id,0,0,z.ring]],0x90a098)
+ const seen=new Set()
+ let sten=0
+ for(const {pts,c} of grani){
+  assert.ok(pts.length===3||pts.length===4,'грань проёма не треугольник и не четырёхугольник: '+z.id)
+  const cx=(pts.reduce((s,v)=>s+v[0],0)/pts.length).toFixed(2)
+  const cy=(pts.reduce((s,v)=>s+v[1],0)/pts.length).toFixed(2)
+  const cz=(pts.reduce((s,v)=>s+v[2],0)/pts.length).toFixed(2)
+  const key=cx+','+cy+','+cz
+  if(seen.has(key))dubli++
+  seen.add(key)
+  const goriz=pts.every(v=>Math.abs(v[1]-pts[0][1])<1e-6)
+  if(goriz){
+   assert.equal(pts.length,3,'потолок должен быть треугольником для local.face: '+z.id)
+   const [a,c1,c2]=pts
+   const ny=(c1[2]-a[2])*(c2[0]-a[0])-(c1[0]-a[0])*(c2[2]-a[2])
+   assert.ok(ny<=0,'нормаль потолка не направлена вниз: '+z.id)
+  }else{
+   assert.equal(pts.length,4,'боковая стена не четырёхугольник: '+z.id)
+   const minY=Math.min(...pts.map(v=>v[1]))
+   assert.ok(minY<0,'боковая стена не уходит ниже нуля: '+z.id)
+   sten++;stenVsego++
+  }
+  assert.notEqual(c,0xb9b0a2,'цвет стены не взят от фасада: '+z.id)
+  assert.notEqual(c,0x8f887c,'цвет потолка не взят от фасада: '+z.id)
+ }
+ for(const [osm,ozh] of proveritObeSteny){
+  const base=2000000000+osm%100000000
+  if(z.id>=base&&z.id<=base+20)assert.equal(sten,ozh,`число боковых стен у osm ${osm}: ${sten} != ${ozh}`)
+ }
+}
+assert.equal(dubli,0,'копланарные дубликаты граней в арках: '+dubli)
+// obrezatArki запоминает цвет фасада
+{
+ const rez=obrezatArki({face(){}},[arkiZdaniya(2036024346,zdaniya.find(z=>z.id===2036024346).ring)])
+ rez.face('urbano',[[0,0,0],[0,10,0],[5,10,0],[5,0,0]],{getHex:()=>0x8899aa},[0,0,0,1,1,1,1,0])
+ assert.equal(rez.cvet(),0x8899aa,'obrezatArki не запомнил цвет фасада')
+}
+console.log(`Pavlodar arcos: без копланарных дубликатов, боковых стен ${stenVsego}, цвет фасада подхватывается`)

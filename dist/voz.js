@@ -32,7 +32,7 @@ export function crearVoz({hud,say}){
  caja.id='vozCerca';caja.hidden=true
  caja.innerHTML=`<button type="button" class="vozPrincipal" aria-pressed="false"></button><button type="button" class="vozMudo" hidden></button><small class="vozEstado" hidden></small><div class="vozAudios" hidden></div>`
  const estilo=document.createElement('style')
- estilo.textContent=`#vozCerca{position:absolute;left:var(--mx);top:calc(var(--top) + 148px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:250px;pointer-events:auto;font-size:12px}
+ estilo.textContent=`#vozCerca{position:absolute;left:calc(var(--mx) + 118px);top:calc(var(--top) + 70px);z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:5px;max-width:250px;pointer-events:auto;font-size:12px}
   #vozCerca[hidden]{display:none}
   #vozCerca button{border:0;border-radius:16px;padding:6px 11px;background:#0b1518d9;color:#dfe9ec;font:650 12px system-ui;cursor:pointer;box-shadow:0 2px 9px #0005;white-space:nowrap}
   #vozCerca .vozPrincipal[aria-pressed=true]{background:#1f6f4ad9;color:#eafff1}
@@ -71,7 +71,8 @@ export function crearVoz({hud,say}){
   if(estado.textContent!==texto)estado.textContent=texto
   boton.classList.toggle('habla',activo&&hablandoPropio)
  }
- boton.onclick=()=>{nota('click',activo);if(activo)apagar(true);else encender()}
+ pintar()
+ boton.onclick=()=>{if(activo)apagar(true);else encender()}
  botonMudo.onclick=()=>{
   mudo=!mudo
   for(const t of flujo?.getAudioTracks()||[])t.enabled=!mudo
@@ -139,10 +140,10 @@ export function crearVoz({hud,say}){
  function crearPar(id,nombre){
   const pc=new RTCPeerConnection({iceServers:STUN})
   const q={id,nombre,pc,audio:null,medidor:null,pend:[],remoto:false,haciendoOferta:false,ignorado:false,cortes:false,habla:false,fallo:false,creado:performance.now(),reintentar:0,dist:0}
-  pares.set(id,q);todosPc.push(pc)
+  pares.set(id,q)
   if(flujo)for(const t of flujo.getAudioTracks())pc.addTrack(t,flujo)
   else pc.addTransceiver('audio',{direction:'recvonly'})
-  pc.onicecandidate=e=>{nota('cand',id,(e.candidate?.candidate||'end').slice(0,70))
+  pc.onicecandidate=e=>{
    const c=e.candidate
    mandarSenal(id,{k:'i',c:c?{candidate:c.candidate,sdpMid:c.sdpMid,sdpMLineIndex:c.sdpMLineIndex,usernameFragment:c.usernameFragment}:null})
   }
@@ -157,7 +158,7 @@ export function crearVoz({hud,say}){
    q.audio.play?.().catch(()=>{})
    q.medidor=medidor(stream)
   }
-  pc.onconnectionstatechange=()=>{nota('state',id,pc.connectionState,pc.iceConnectionState)
+  pc.onconnectionstatechange=()=>{
    if(pares.get(id)!==q)return
    if(pc.connectionState==='connected'){q.fallo=false;q.creado=performance.now()}
    if(pc.connectionState==='failed'){q.fallo=true;q.reintentar=performance.now()+REINTENTO_MS;cerrarPar(id,false,true)}
@@ -175,16 +176,14 @@ export function crearVoz({hud,say}){
   if(avisar)mandarSenal(id,{k:'b'})
   if(conservar)fallidos.set(id,q.reintentar)
  }
- const fallidos=new Map(),depurar=[],todosPc=[]
- const nota=(...x)=>{if(window.__voz){depurar.push(x.map(v=>String(v?.message||v)).join(' '));if(depurar.length>40)depurar.shift()}}
+ const fallidos=new Map()
 
  async function ofrecer(q){
   try{
    q.haciendoOferta=true
    await q.pc.setLocalDescription(await q.pc.createOffer())
-   nota('offer sdp cands',(q.pc.localDescription.sdp.match(/a=candidate/g)||[]).length,q.pc.iceGatheringState)
    mandarSenal(q.id,{k:'o',sdp:q.pc.localDescription.sdp})
-  }catch(e){nota('offer',e)}finally{q.haciendoOferta=false}
+  }catch(e){}finally{q.haciendoOferta=false}
  }
 
  // Negociación perfecta: el jugador con id menor es el cortés y cede ante una oferta simultánea.
@@ -210,7 +209,6 @@ export function crearVoz({hud,say}){
     for(const c of q.pend.splice(0))try{await q.pc.addIceCandidate(c)}catch{}
     if(d.k==='o'){
      await q.pc.setLocalDescription(await q.pc.createAnswer())
-     nota('answer sdp cands',(q.pc.localDescription.sdp.match(/a=candidate/g)||[]).length)
      mandarSenal(de,{k:'a',sdp:q.pc.localDescription.sdp})
     }
    }else if(d.k==='i'){
@@ -218,7 +216,7 @@ export function crearVoz({hud,say}){
     if(!q.remoto){if(q.pend.length<64)q.pend.push(c);return}
     try{await q.pc.addIceCandidate(c)}catch(e){if(!q.ignorado)throw e}
    }
-  }catch(e){nota('signal',d.k,e)}
+  }catch(e){}
  }
 
  function revisar(ahora,p,otros){
@@ -303,9 +301,8 @@ export function crearVoz({hud,say}){
    pendientes.clear();conVoz.clear();fallidos.clear();sesion=null;caja.hidden=true
   },
   // Para pruebas
-  estado:()=>({depurar:[...depurar],activo,mudo,sinMicro,sesion,conVoz:[...conVoz],pares:[...pares.values()].map(q=>({id:q.id,estado:q.pc.connectionState,sig:q.pc.signalingState,ice:q.pc.iceConnectionState,volumen:q.audio?.volume??null,dist:q.dist,pistas:q.audio?.srcObject?.getAudioTracks().length||0}))})
+  estado:()=>({activo,mudo,sinMicro,sesion,conVoz:[...conVoz],pares:[...pares.values()].map(q=>({id:q.id,estado:q.pc.connectionState,sig:q.pc.signalingState,ice:q.pc.iceConnectionState,volumen:q.audio?.volume??null,dist:q.dist,pistas:q.audio?.srcObject?.getAudioTracks().length||0}))})
  }
  // Sólo para pruebas locales (?servidor=ws://127.0.0.1:…)
- if(new URLSearchParams(location.search).has('servidor'))window.__voz=()=>api.estado()
  return api
 }

@@ -62,18 +62,18 @@ export class Mesa{
  recordar(ws){
   let j=this.gente.get(ws)
   if(!j){
-   const {id,nombre='',f=null}=ws.deserializeAttachment()||{}
-   this.gente.set(ws,j={ws,id,nombre,d:null,f,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!ws.deserializeAttachment()?.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
-
+   const {id,nombre='',f=null,secreto=null,expulsado=false}=ws.deserializeAttachment()||{}
+   this.gente.set(ws,j={ws,id,nombre,d:null,f,secreto,expulsado,pocas:POCAS,golpeo:null,nuevo:false,debe:false,fichas:RAFAGA,visto:this.ahora(),ultimoQ:0,sobra:0,voz:!!ws.deserializeAttachment()?.voz,vozFichas:VOZ_RAFAGA,vozVisto:this.ahora()})
   }
   return j
  }
  sumar(ws,todos){
   const usados=new Set(todos.filter(w=>w!==ws).map(w=>this.recordar(w).id))
   let id;do id=Math.random().toString(36).slice(2,7);while(id.length<5||usados.has(id))
-  ws.serializeAttachment({id,nombre:''})
+  const secreto=crypto.randomUUID()
+  ws.serializeAttachment({id,nombre:'',secreto})
   this.recordar(ws)
-  ws.send(JSON.stringify({t:'hola',v:2,id,cupo:CUPO,jugadores:todos.filter(w=>w!==ws).map(w=>this.recordar(w)).filter(j=>j.nombre).map(j=>({id:j.id,nombre:j.nombre,d:j.d,f:j.f}))}))
+  ws.send(JSON.stringify({t:'hola',v:2,id,secreto,cupo:CUPO,jugadores:todos.filter(w=>w!==ws).map(w=>this.recordar(w)).filter(j=>j.nombre&&!j.expulsado).map(j=>({id:j.id,nombre:j.nombre,d:j.d,f:j.f}))}))
  }
  // Returns false when the connection must be closed for flooding.
  frenar(j){
@@ -83,8 +83,12 @@ export class Mesa{
   j.sobra++
   return j.sobra<=PACIENCIA?null:false
  }
- mandar(j,texto){try{j.ws.send(texto)}catch{}}
+ mandar(j,texto){if(j.expulsado)return;try{j.ws.send(texto)}catch{}}
+ guardar(j){
+  j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,secreto:j.secreto,voz:!!j.voz,...(j.expulsado?{expulsado:true}:{})})
+ }
  recibir(ws,texto,todos){
+  if(ws.deserializeAttachment()?.expulsado)return true
   const j=this.recordar(ws),paso=this.frenar(j)
   if(!paso)return paso
   if(typeof texto!=='string'||texto.length>LARGO_VOZ)return true
@@ -116,6 +120,20 @@ export class Mesa{
   }
   if(m.t==='entrar'){
    const estaba=!!j.nombre
+   // Sólo quien conoce el secreto emitido para su conexión anterior puede cerrar esa conexión.
+   const anteriores=Array.isArray(m.anteriores)?m.anteriores.slice(-3):[]
+   for(const a of anteriores){
+    if(!a||typeof a.id!=='string'||typeof a.secreto!=='string'||!a.secreto)continue
+    for(const w of todos){
+     if(w===ws)continue
+     const o=this.recordar(w)
+     if(o.expulsado||o.id!==a.id||!o.secreto||o.secreto!==a.secreto)continue
+     o.expulsado=true;o.nuevo=false;o.debe=false;o.secreto=null
+     this.guardar(o);this.gente.delete(w)
+     if(o.nombre)this.avisar(o,JSON.stringify({t:'sale',de:o.id}),todos.filter(x=>x!==w&&x!==ws))
+     try{w.close(1000,'Reconectado')}catch{}
+    }
+   }
    j.nombre=(typeof m.nombre==='string'?m.nombre:'').replace(/[\u0000-\u001f]/g,'').trim().slice(0,MAX_NOMBRE)||'Jugador'
    this.guardar(j)
    if(!estaba)this.avisar(j,JSON.stringify({t:'entrar',de:j.id,nombre:j.nombre}),todos)
@@ -145,7 +163,6 @@ export class Mesa{
   return true
  }
  // Guarda el estado de voz en el adjunto para que sobreviva a la hibernación.
- guardar(j){try{j.ws.serializeAttachment({id:j.id,nombre:j.nombre,f:j.f,voz:j.voz})}catch{}}
  voz(j,m,todos){
   if(j.pocas<1)return true
   j.pocas--
@@ -180,7 +197,7 @@ export class Mesa{
    const o=this.recordar(w)
    if(o.id!==m.a||o===j)continue
    // 'b' (colgar) llega aunque el otro ya se haya alejado o apagado la voz.
-   if(d.k!=='b'&&(!o.voz||!j.d||!o.d||!this.cerca(j,o,VOZ_ALCANCE)))return true
+   if(d.k!=='b'&&(!o.voz||!this.cerca(j,o,VOZ_ALCANCE)))return true
    if(d.k==='b'&&!o.voz&&!j.voz)return true
    this.mandar(o,JSON.stringify({t:'vs',de:j.id,d}))
    break
@@ -188,10 +205,11 @@ export class Mesa{
   return true
  }
  cerca(a,b,d=CERCA){return !a.d||!b.d||Math.hypot(a.d[0]-b.d[0],a.d[1]-b.d[1])<d}
- avisar(j,texto,todos){for(const w of todos)if(w!==j.ws)this.mandar(this.recordar(w),texto)}
+ avisar(j,texto,todos){for(const w of todos)if(w!==j.ws){const o=this.gente.get(w);if(o)this.mandar(o,texto);else if(!w.deserializeAttachment()?.expulsado)this.mandar(this.recordar(w),texto)}}
  repartir(todos){
   this.ultimo=this.ahora();this.vuelta++
   const movidos=[]
+  todos=todos.filter(w=>!this.recordar(w).expulsado)
   for(const w of todos){const j=this.recordar(w);if(j.nuevo||j.debe){movidos.push([j,JSON.stringify([j.id,...j.d])]);j.debe=true}}
   const lejos=this.vuelta%LEJOS===0
   for(const w of todos){
@@ -207,6 +225,7 @@ export class Mesa{
   return todos.map(w=>this.recordar(w)).filter(j=>t-j.visto>(j.nombre?120e3:15e3)).sort((a,b)=>a.visto-b.visto)[0]?.ws
  }
  salir(ws,todos){
+  if(ws.deserializeAttachment()?.expulsado){this.gente.delete(ws);return}
   const j=this.gente.get(ws)??this.recordar(ws)
   this.gente.delete(ws)
   if(j.nombre)this.avisar(j,JSON.stringify({t:'sale',de:j.id}),todos.filter(w=>w!==ws))

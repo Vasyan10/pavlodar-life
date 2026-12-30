@@ -226,7 +226,7 @@ export function casas({hud,say,gente,liberar,p,auto,curar,alPagar,parqueo,mundo}
  const vivos=new Map()
  let reloj=0
  // El deportivo no tiene pintura propia: se guarda sin color.
- const guardable=c=>c&&!c.avion&&!c.ride&&!c.tm&&!c.bus&&c.obj&&(c.sport||c.pintura?.color)
+ const guardable=c=>c&&!c.avion&&!c.ride&&!c.tm&&!c.bus&&!c.deTrabajo&&c.obj&&(c.sport||c.pintura?.color)
  const propioDeLaCalle=c=>cars.includes(c)&&!c.pool
  function registro(c){
   return {placa:c.num,especial:!!c.especial,real:c.real||null,perfil:c.perfilGeometria??-1,familia:c.id,color:c.pintura?.color?c.pintura.color.getHex():null,sport:!!c.sport,taxi:!!c.taxi,salud:Math.round(c.salud??100)}
