@@ -890,7 +890,7 @@ export function protagonista(T,scene,{persona,armasReales,sinEquipo=false}={}){
  }
  // Sentado en una bicicleta o una moto de rides.js, ya puesta en su sitio. Dice si se encarga de dibujar al piloto.
  function montar(dt,q,v){
-  const b=q.obj.userData.montura,andando=abs(v)>.35
+  const b=q.obj?.userData?.montura,andando=abs(v)>.35
   if(!cuerpo||!b)return false
   if(montura!==q){montura=q;parado=andando?0:1}
   parado=max(0,min(1,parado+(andando?-5:4)*dt))
