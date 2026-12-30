@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {CUPO,MAX_NOMBRE,SALA_PAVLODAR,Mesa,deCasa} from '../servidor/src/plaza.js'
-import {SERVIDOR_ONLINE,resolverServidor,coordenadasValidas,autoConexionPermitida} from '../dist/redConfig.js'
+import {SERVIDOR_ONLINE,SERVIDOR_RESERVA,servidoresDisponibles,resolverServidor,coordenadasValidas,autoConexionPermitida} from '../dist/redConfig.js'
 
 const leer=rel=>readFileSync(new URL(rel,import.meta.url),'utf8')
 
@@ -35,7 +35,7 @@ for(const mal of [
 ])assert.equal(deCasa(mal),false,'Debe rechazar '+String(mal))
 
 // 2. Configuración del cliente y sin referencias a salas.bogo.town
-assert.equal(SERVIDOR_ONLINE,'wss://pavlodar-life-online.vasavirimeev.workers.dev')
+assert.equal(SERVIDOR_ONLINE,'wss://pavlodar-life-online.pages.dev')
 assert.equal(resolverServidor(SERVIDOR_ONLINE,''),SERVIDOR_ONLINE)
 assert.equal(resolverServidor(SERVIDOR_ONLINE,'?servidor=ws://127.0.0.1:8887'),'ws://127.0.0.1:8887','La prueba local manda sobre el servidor publicado')
 assert.equal(resolverServidor(SERVIDOR_ONLINE,'?servidor=wss://evil.example'),SERVIDOR_ONLINE,'Un ?servidor= ajeno no cambia el servidor')
@@ -321,6 +321,55 @@ assert.equal(SALA_PAVLODAR,'pavlodar')
  assert.equal(ok('127.0.0.1','?servidor=ws://127.0.0.1:8887',bot),true)
  assert.equal(ok('localhost','?prueba=1&servidor=ws://localhost:8887',headless),true)
  assert.equal(ok('127.0.0.1','?servidor=wss://pavlodar-life-online.vasavirimeev.workers.dev',bot),false)
+}
+
+
+// Reconexión: el servidor cierra sólo la conexión anterior cuyo secreto conoce el cliente.
+{
+ let hora=1000
+ let sala=new Mesa(()=>hora,null)
+ const viejo=crearWs(),amigo=crearWs(),atacante=crearWs(),nuevo=crearWs()
+ const listaSockets=[viejo,amigo]
+ for(const w of listaSockets)sala.sumar(w,listaSockets)
+ const enviar=(w,m)=>{hora+=300;return sala.recibir(w,JSON.stringify(m),listaSockets)}
+ enviar(viejo,{t:'entrar',nombre:'Vasyan'}) // cliente anterior: sin campos adicionales
+ enviar(amigo,{t:'entrar',nombre:'Amigo'})
+ const hola=viejo.enviados.find(m=>m.t==='hola')
+ assert.equal(typeof hola.secreto,'string')
+ assert.equal(amigo.enviados.find(m=>m.t==='entrar').secreto,undefined)
+ assert.equal(viejo.deserializeAttachment().secreto,hola.secreto)
+ enviar(viejo,{t:'f',ve:'',b:0,v:100})
+ assert.equal(viejo.deserializeAttachment().secreto,hola.secreto)
+
+ sala=new Mesa(()=>hora,null) // hibernación
+ listaSockets.push(atacante);sala.sumar(atacante,listaSockets)
+ const ha=atacante.enviados.find(m=>m.t==='hola')
+ assert.equal(JSON.stringify(ha.jugadores).includes(hola.secreto),false)
+ let cerrado=0
+ viejo.close=()=>{cerrado++}
+ enviar(atacante,{t:'entrar',nombre:'Atacante',anteriores:[{id:hola.id,secreto:'incorrecto'},{id:hola.id}]})
+ assert.equal(cerrado,0)
+ assert.equal(sala.gente.has(viejo),true)
+
+ listaSockets.push(nuevo);sala.sumar(nuevo,listaSockets)
+ amigo.enviados.length=0
+ enviar(nuevo,{t:'entrar',nombre:'Vasyan',anteriores:[{id:hola.id,secreto:hola.secreto}]})
+ assert.equal(cerrado,1)
+ assert.equal(sala.gente.has(viejo),false)
+ assert.deepEqual(amigo.enviados.filter(m=>m.t==='sale'||m.t==='entrar').map(m=>[m.t,m.de]),
+  [['sale',hola.id],['entrar',nuevo.deserializeAttachment().id]])
+ sala.salir(viejo,listaSockets) // cierre tardío
+ assert.equal(amigo.enviados.filter(m=>m.t==='sale').length,1)
+ enviar(viejo,{t:'entrar',nombre:'Fantasma'})
+ const observador=crearWs();listaSockets.push(observador);sala.sumar(observador,listaSockets)
+ const nombres=observador.enviados[0].jugadores.map(j=>j.nombre).sort()
+ assert.deepEqual(nombres,['Amigo','Atacante','Vasyan'].sort())
+ assert.equal(sala.gente.has(amigo),true)
+
+ assert.equal(SERVIDOR_RESERVA,'wss://pavlodar-life-online.vasavirimeev.workers.dev')
+ assert.deepEqual(servidoresDisponibles(SERVIDOR_ONLINE,''),[SERVIDOR_ONLINE,SERVIDOR_RESERVA])
+ assert.deepEqual(servidoresDisponibles(SERVIDOR_ONLINE,'?servidor=ws://127.0.0.1:8887'),['ws://127.0.0.1:8887'])
+ assert.deepEqual(servidoresDisponibles('',''),[])
 }
 
 console.log('OK prueba_servidor_online')

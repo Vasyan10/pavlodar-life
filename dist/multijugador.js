@@ -20,7 +20,7 @@ import {tr,sinIdioma} from './idioma.js'
 import {leerPartida,guardarPartida,apodoCuentaActiva,estadoAlmacen} from './almacenCuenta.js'
 import {doble,glifo,segun} from './leyendas.js'
 import {esPavlodar} from './pavlodarMundo.js'
-import {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas,autoConexionPermitida} from './redConfig.js'
+import {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas,autoConexionPermitida,servidoresDisponibles} from './redConfig.js'
 export {SERVIDOR_ONLINE,SALA_PAVLODAR,MAX_NOMBRE,resolverServidor,coordenadasValidas}
 
 const opciones=new URLSearchParams(globalThis.location?.search||'')
@@ -50,6 +50,10 @@ const COLORES=['#ff5c5c','#4fc3ff','#ffd84f','#7dff9b','#ff8cf0','#4f7dff','#c6f
 
 export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,ir}){
  const servidor=resolverServidor()
+ const direcciones=esPavlodar?servidoresDisponibles():[servidor]
+ let direccion=0
+ // Sesiones propias anteriores: al volver, el servidor cierra la conexión que quedó colgada.
+ let sesionesAnteriores=[]
  const autoPermitido=esPavlodar&&autoConexionPermitida()
  let salidaManual=false,autoHecho=false,tiempoConexion=0,corteDesde=0,conservar=false,avisoCorte=0,finConservar=0,estabaEnLinea=false
  let ws=null,yo=null,nombre=apodoActual(),sala=esPavlodar?SALA_PAVLODAR:(opciones.get('sala')||preferencia('sala')||'parche')
@@ -346,7 +350,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   desconectar(true)
   if(nueva){pedida=sala;intento=1;entro=false;reintentos=0}
   let w,abrio=false
-  try{w=new WebSocket(servidor+'/plaza/'+encodeURIComponent(sala))}catch{
+  try{w=new WebSocket((direcciones[direccion]||servidor)+'/plaza/'+encodeURIComponent(sala))}catch{
    if(esPavlodar){
     w={readyState:3,close(){},send(){}};ws=w;yo=null
     programarFallo(w,{})
@@ -381,6 +385,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    const otra=!esPavlodar&&!abrio&&!entro&&globalThis.navigator?.onLine!==false
    if(otra){intento=intento%5+1;sala=intento>1?pedida.slice(0,30)+'-'+intento:pedida}
    if(esPavlodar){
+    if(direcciones.length>1)direccion=(direccion+1)%direcciones.length
     if(!corteDesde){
      corteDesde=Date.now();conservar=!!yo
      avisoCorte=setTimeout(()=>{if(!yo)pintar()},3000)
@@ -561,6 +566,14 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    if(yo||m.de||typeof m.id!=='string'||!Array.isArray(m.jugadores)||m.jugadores.length>=CUPO||
       m.jugadores.some(j=>typeof j?.id!=='string'||typeof j.nombre!=='string'))return
    clearTimeout(tiempoConexion)
+   let anteriores=[]
+   if(esPavlodar){
+    anteriores=sesionesAnteriores.filter(a=>a.id!==m.id)
+    const propios=new Set(anteriores.map(a=>a.id))
+    m={...m,jugadores:m.jugadores.filter(j=>!propios.has(j.id))}
+    // Se conservan varias por si la reconexión se corta antes de que el servidor reciba entrar.
+    sesionesAnteriores=[...anteriores.filter(a=>a.secreto),...((typeof m.secreto==='string'&&m.secreto)?[{id:m.id,secreto:m.secreto}]:[])].slice(-3)
+   }
    if(esPavlodar&&corteDesde){
     const presentes=new Set(m.jugadores.map(j=>j.id))
     for(const [id,o] of [...otros])if(!presentes.has(id)||id===m.id){quitar(o);otros.delete(id)}
@@ -568,7 +581,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    }
    yo=m.id;reintentos=0
    if(esPavlodar){estabaEnLinea=true;indicador()}else mostrar(false)
-   ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar({t:'entrar',nombre});enviarPosicion(true)
+   ultimaPose=ultimaFicha='';movioPendiente=false;repetirFinal=0;enviar(esPavlodar&&anteriores.length?{t:'entrar',nombre,anteriores:anteriores.filter(a=>a.secreto)}:{t:'entrar',nombre});enviarPosicion(true)
    for(const j of m.jugadores){
     const previo=esPavlodar?otros.get(j.id):null
     if(previo){
@@ -584,10 +597,11 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    pintar();acercarse();return
   }
   if(m.t==='l'){
-   if(Array.isArray(m.j))for(const [id,...d] of m.j)if(typeof id==='string'&&id&&id!==yo&&id.length<=32&&(otros.has(id)||otros.size<CUPO-1))posicion(otro(id),d)
+   if(Array.isArray(m.j))for(const [id,...d] of m.j)if(typeof id==='string'&&id&&id!==yo&&id.length<=32&&!(esPavlodar&&sesionesAnteriores.some(a=>a.id===id))&&(otros.has(id)||otros.size<CUPO-1))posicion(otro(id),d)
    acercarse();return
   }
   if(!yo||typeof m.de!=='string'||!m.de||m.de===yo||m.de.length>32)return
+  if(esPavlodar&&m.de&&sesionesAnteriores.some(a=>a.id===m.de))return
   if(!otros.has(m.de)&&(otros.size>=CUPO-1||m.t!=='entrar'))return
   if(m.t==='entrar'&&typeof m.nombre!=='string')return
   if(m.t==='chat'&&!(typeof m.texto==='string'&&m.texto.trim()&&m.texto.length<=120))return

@@ -2,7 +2,8 @@
 // Dirección del servidor desplegado; si está vacía, el cliente no se conecta. En pruebas locales se admite ?servidor=ws://127.0.0.1:8787 (sólo localhost).
 import {esPavlodar,PAVLODAR} from './pavlodarMundo.js'
 
-export const SERVIDOR_ONLINE='wss://pavlodar-life-online.vasavirimeev.workers.dev'
+export const SERVIDOR_ONLINE='wss://pavlodar-life-online.pages.dev'
+export const SERVIDOR_RESERVA='wss://pavlodar-life-online.vasavirimeev.workers.dev'
 export const SALA_PAVLODAR='pavlodar'
 export const MAX_NOMBRE=20
 
@@ -18,6 +19,16 @@ export function resolverServidor(base=SERVIDOR_ONLINE,search=globalThis.location
   }catch{}
  }
  return String(base||'').trim().replace(/\/+$/,'')
+}
+
+// Tras un fallo se alterna entre la dirección principal y la de reserva.
+// Una prueba con ?servidor= local usa únicamente ese servidor.
+export function servidoresDisponibles(base=SERVIDOR_ONLINE,search=globalThis.location?.search||''){
+ const principal=resolverServidor(base,search)
+ if(!principal)return []
+ const local=resolverServidor('',search)
+ if(local||base!==SERVIDOR_ONLINE||!SERVIDOR_RESERVA)return [principal]
+ return [principal,SERVIDOR_RESERVA]
 }
 
 export function coordenadasValidas(x,z,pavlodar=esPavlodar){
