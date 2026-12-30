@@ -10,6 +10,7 @@ const TEXTOS={
  licencia:['Лицензия: {nombre}','License: {nombre}','Лицензия: {nombre}','Licencia: {nombre}'],
  taxi:['Такси','Taxi','Такси','Taxi'],
  carga:['Грузоперевозки','Freight','Жүк тасымалы','Carga'],
+ dalnoboi:['Дальнобой','Long-haul','Алыс қашықтыққа тасымал','Larga distancia'],
  quedan:['осталось {tiempo}','{tiempo} left','қалды: {tiempo}','quedan {tiempo}'],
  no:['нет','none','жоқ','no tiene'],
  vencida:['срок истёк','expired','мерзімі аяқталды','vencida'],
@@ -95,7 +96,7 @@ export function puedeTrabajarConLicencia(tipo){
 function nombre(tipo){return TEXTOS[tipo]?L(tipo):configLicenciaTrabajo(tipo)?.nombre||tipo}
 function lugar(tipo){
  const p=puntoLicenciaTrabajo(tipo)
- return (tipo==='taxi'?L('region'):tipo==='carga'?L('depot'):configLicenciaTrabajo(tipo)?.nombre||'')+(p?.oficina?L('oficina'):'')
+ return (tipo==='taxi'?L('region'):tipo==='carga'||tipo==='dalnoboi'?L('depot'):configLicenciaTrabajo(tipo)?.nombre||'')+(p?.oficina?L('oficina'):'')
 }
 export const avisoLicenciaTrabajo=tipo=>L('necesita',{nombre:nombre(tipo),lugar:lugar(tipo)})
 export const finLicenciaTrabajo=()=>L('fin')

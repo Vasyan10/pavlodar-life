@@ -7,7 +7,7 @@ src=Path(sys.argv[1] if len(sys.argv)>1 else '/workspace/shared/kabinety.json')
 dst=Path(__file__).resolve().parents[1]/'dist/licenciasTrabajoConfig.js'
 data=json.loads(src.read_text(encoding='utf-8'))
 entries={e['id']:e for e in data.get('kabinety',[]) if isinstance(e,dict) and 'id' in e}
-aliases={'taxi':['taxi-region','region','centroTrabajo'],'carga':['truck-depot-bekmakhanova','carga','gruzPloshadka']}
+aliases={'taxi':['taxi-region','region','centroTrabajo'],'carga':['truck-depot-bekmakhanova','carga','gruzPloshadka'],'dalnoboi':['truck-depot-bekmakhanova','carga','gruzPloshadka']}
 lines=dst.read_text(encoding='utf-8').splitlines()
 for i,line in enumerate(lines):
  for tipo,keys in aliases.items():

@@ -1,14 +1,15 @@
 // Городские грузоперевозки, часть 1: аренда грузовика на площадке, заказ NPC, погрузка и доставка.
 // Площадка и точки погрузки: /workspace/shared/obekty.json, loadingPoint и accessPath.
 // Ставки: /workspace/shared/ceny.json, designSuggestion.city_freight.
-// КамАЗ, улучшенный КамАЗ после 10 доставок и фура после 20. Позже: свой грузовик, заказы игроков, дальнобой.
+// КамАЗ, улучшенный КамАЗ после 10 доставок и фура после 20. Дальнобой после 30 доставок. Позже: свой грузовик, заказы игроков.
 // Модель грузовика nhr и форма прицепа взяты из существующих моделей игры.
 import {tr} from './idioma.js'
 import {registrarLugar} from './lugaresJuego.js'
 import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {doble,glifo} from './leyendas.js'
-import {umbralTrabajoAbierto} from './umbralesTrabajo.js'
+import {umbralTrabajoAbierto,UMBRALES_TRABAJO} from './umbralesTrabajo.js'
+import {MIN_DALNOBOI,HORARIO_DALNOBOI,RUTAS_DALNOBOI} from './dalnoboi.js'
 import {puedeTrabajarConLicencia,avisoLicenciaTrabajo,estadoLicenciaTrabajoTexto,finLicenciaTrabajo,textoLicenciaTrabajo,pintarBloqueLicenciaTrabajo,posicionDespachadorTrabajo,salirOficinaTrabajo} from './licenciasTrabajo.js'
 
 export const PLATAFORMA_GRUZ={
@@ -65,6 +66,9 @@ export const NIVEL_CAMION=[
  {id:'kamaz_mejor',desde:10,modelo:'nhr',multiplicador:1.15,nombre:'KamAZ mejorado',color:0x2563a8,rendimiento:[13.5,4,4.6]},
  {id:'semi',desde:20,modelo:'nhr',multiplicador:1.3,nombre:'Tractocamión con semirremolque',color:0x9f302b,rendimiento:[13.5,3.2,4]},
 ]
+
+export const NIVEL_DALNOBOI={...NIVEL_CAMION[2],multiplicador:1,dalnoboi:true}
+export const PEDIDOS_DALNOBOI=UMBRALES_TRABAJO.largaDistancia
 
 export function nivelCamionAbierto(nivel,entregas,licencia){
  return !!nivel&&umbralTrabajoAbierto(entregas,nivel.desde,!!licencia)
@@ -130,6 +134,11 @@ export function elegirPedidoGruz(lista,x,z,historial=[],nivel=NIVEL_CAMION[0]){
   for(const punto of lista){
    if(punto===origen)continue
    const d=distPuntos(origen,punto)
+   if(nivel.dalnoboi){
+    const larga=RUTAS_DALNOBOI[origen.id]?.[punto.id]
+    if(larga&&larga[0]>=MIN_DALNOBOI)out.push({punto,d,ruta:larga[0],tiempo:larga[1]})
+    continue
+   }
    const ruta=metrosRutaGruz(origen,punto)
    if(ruta<MIN_REIS_GRUZ||ruta>TOPE_REIS_GRUZ||d>MAX_REIS_GRUZ)continue
    out.push({punto,d,ruta})
@@ -170,6 +179,10 @@ export function elegirPedidoGruz(lista,x,z,historial=[],nivel=NIVEL_CAMION[0]){
   previo=conocido?metrosRutaGruz(conocido,origen):Math.round(mejor*1.27)
  }
  previo=Math.min(MAX_PREVIO_GRUZ,Math.max(0,previo))
+ if(nivel.dalnoboi){
+  const tiempo=elegido.tiempo+6+previo/12
+  return {origen,destino:elegido.punto,metros:elegido.d,ruta:elegido.ruta,previo,tiempo,bruta:Math.round(HORARIO_DALNOBOI*tiempo/3600)}
+ }
  return {origen,destino:elegido.punto,metros:elegido.d,ruta:elegido.ruta,previo,bruta:pagoGruz(elegido.ruta+previo,nivel.multiplicador)}
 }
 
@@ -261,7 +274,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
 
  let registro={}
  try{registro=JSON.parse(leerPartida('carga'))||{}}catch{}
- const totales={entregas:registro.entregas|0,ganado:registro.ganado||0}
+ const totales={entregas:registro.entregas|0,ganado:registro.ganado||0,dalnoboi:registro.dalnoboi|0,ganadoDalnoboi:registro.ganadoDalnoboi||0}
  const guardar=()=>guardarPartida('carga',JSON.stringify(totales))
 
  const estilo=document.createElement('style')
@@ -309,7 +322,11 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  let restaurarCamion=null
 
  const pedidosTaxi=()=>camello?.totales?.taxi|0
- const puertaAbierta=()=>prueba&&pruebaSalto || umbralTrabajoAbierto(pedidosTaxi(),PEDIDOS_TAXI_GRUZ,!!tieneLicencia())
+ let largo=false
+ const tipoLicencia=()=>largo?'dalnoboi':'carga'
+ const puertaAbierta=()=>largo
+  ?umbralTrabajoAbierto(totales.entregas,PEDIDOS_DALNOBOI,!!tieneLicencia())
+  :prueba&&pruebaSalto || umbralTrabajoAbierto(pedidosTaxi(),PEDIDOS_TAXI_GRUZ,!!tieneLicencia())
 
  function ponerMarca(q){
   marca.visible=!!q
@@ -317,7 +334,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  }
 
  function elegirPedido(){
-  if(!puedeTrabajarConLicencia('carga')){terminar(finLicenciaTrabajo());return}
+  if(!puedeTrabajarConLicencia(tipoLicencia())){terminar(finLicenciaTrabajo());return}
   const x=camion?.x??p.x, z=camion?.z??p.z
   const pedido=elegirPedidoGruz(PUNTOS_GRUZ,x,z,historial,nivelTurno)
   if(!pedido){
@@ -360,13 +377,14 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  function арендовать(){
   if(turno){say(tr('Ya estás en un turno de carga urbana'));cerrar();return}
   if(!tieneLicencia()){say(tr('Para carga urbana se requiere licencia de conducir'));cerrar();return}
-  if(!puedeTrabajarConLicencia('carga')){say(avisoLicenciaTrabajo('carga'));return}
+  if(!puedeTrabajarConLicencia(tipoLicencia())){say(avisoLicenciaTrabajo(tipoLicencia()));return}
   if(!puertaAbierta()){
-   say(tr('La carga urbana se abre después de {n} pedidos de taxi. Ahora: {m}',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()}))
+   if(largo)say(tr('La larga distancia se abre después de {n} entregas de carga urbana. Ahora: {m}',{n:PEDIDOS_DALNOBOI,m:totales.entregas}))
+   else say(tr('La carga urbana se abre después de {n} pedidos de taxi. Ahora: {m}',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()}))
    cerrar();return
   }
   if(ocupado()||camello?.activo){say(tr('Termina primero el trabajo actual'));cerrar();return}
-  const nivel=nivelElegido
+  const nivel=largo?NIVEL_DALNOBOI:nivelElegido
   if(!nivelCamionAbierto(nivel,totales.entregas,tieneLicencia())){
    say(tr('Este camión se abre después de {n} entregas',{n:nivel.desde}));return
   }
@@ -407,9 +425,11 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   const лицензия=tieneLicencia()
   let estado=''
   if(!лицензия)estado=tr('Se requiere licencia de conducir.')
-  else if(!abiertoДоступ)estado=tr('Se abre después de {n} pedidos de taxi. Ahora: {m}.',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()})
+  else if(!abiertoДоступ)estado=largo
+   ?tr('La larga distancia se abre después de {n} entregas de carga urbana. Ahora: {m}',{n:PEDIDOS_DALNOBOI,m:totales.entregas})
+   :tr('Se abre después de {n} pedidos de taxi. Ahora: {m}.',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()})
   else estado=tr('Alquiler del camión: 10% de cada pago, sin adelanto.')
-  const eleccion=turno?'':'<div><p>'+tr('Elige un camión')+'</p>'+NIVEL_CAMION.map(n=>{
+  const eleccion=turno?'':largo?'<p>'+tr('Tractocamión con semirremolque')+'</p>':'<div><p>'+tr('Elige un camión')+'</p>'+NIVEL_CAMION.map(n=>{
    const libre=nivelCamionAbierto(n,totales.entregas,tieneLicencia())||(prueba&&pruebaSalto&&n.id==='kamaz')
    const elegido=nivelElegido===n
    const pago=Math.round(n.multiplicador*100)
@@ -419,14 +439,24 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   }).join('')+'</div>'
   const accion=turno
    ?'<button data-fin="1">'+tr('Terminar turno')+'</button>'
-   :'<button data-rent="1"'+(лицензия&&abiertoДоступ?'':' disabled')+'>'+tr('Alquilar camión')+'</button>'
-  caja.innerHTML='<header><h3>'+tr('Carga urbana')+'</h3><button class="salir">'+doble(tr('Salir (F)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
+   :'<button data-rent="1"'+(лицензия&&abiertoДоступ?'':' disabled')+'>'+tr(largo?'Alquilar tractocamión':'Alquilar camión')+'</button>'
+  const modos=turno?'':'<div>'+[['carga',tr('Carga urbana'),!largo],['dalnoboi',tr('Larga distancia'),largo]].map(([id,nombre,activo])=>
+   '<button data-modo="'+id+'" aria-pressed="'+activo+'"'+(activo?' style="outline:2px solid #fff"':'')+'>'+nombre+'</button>').join('')+'</div>'
+  caja.innerHTML='<header><h3>'+tr(largo?'Larga distancia':'Carga urbana')+'</h3><button class="salir">'+doble(tr('Salir (F)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
    +'<p>'+PLATAFORMA_GRUZ.nombre+', '+PLATAFORMA_GRUZ.direccion+'</p>'
+   +modos
    +'<p>'+estado+'</p>'
-   +'<p>'+tr('Viajes completados: {n}',{n:totales.entregas})+'</p>'
+   +'<p>'+tr('Viajes completados: {n}',{n:largo?totales.dalnoboi:totales.entregas})+'</p>'
    +eleccion
    +accion
-  pintarBloqueLicenciaTrabajo(caja,'carga',{jugador:p,say})
+  pintarBloqueLicenciaTrabajo(caja,tipoLicencia(),{jugador:p,say})
+  for(const boton of caja.querySelectorAll?.('[data-modo]')??[]){
+   boton.onclick=()=>{
+    if(turno)return
+    largo=boton.dataset?.modo==='dalnoboi'
+    pintarПанель()
+   }
+  }
   caja.querySelector('.salir').onclick=cerrar
   for(const boton of caja.querySelectorAll?.('[data-nivel]')??[]){
    boton.onclick=()=>{
@@ -465,7 +495,8 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    const pago=bruto-alquiler
    arsenal.sumar(pago)
    turnoViajes++;turnoPago+=pago
-   totales.entregas++;totales.ganado+=pago
+   if(largo){totales.dalnoboi++;totales.ganadoDalnoboi+=pago}
+   else{totales.entregas++;totales.ganado+=pago}
    guardar()
    cargado=false
    say(tr('Entregado: {lugar}. +{plata} · alquiler 10%: −{renta}',{lugar:etiquetaPunto(destino),plata:pesos(pago),renta:pesos(alquiler)}))
@@ -485,10 +516,10 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   else if(fase==='llevar')obj=tr('Entrega: {lugar}. Detente y pulsa F',{lugar:etiquetaPunto(destino)})
   const meta=fase==='llevar'?destino:fase==='recoger'?origen:camion
   const dist=meta?Math.round(Math.hypot(meta.x-p.x,meta.z-p.z))+' м':''
-  hudTurno.innerHTML='<b>'+tr('Carga urbana')+'</b><div>'+obj+'</div><div>'+dist+' · '+pesos(turnoPago)+' · '+tr('viajes: {n}',{n:totales.entregas})+'</div>'
+  hudTurno.innerHTML='<b>'+tr(largo?'Larga distancia':'Carga urbana')+'</b><div>'+obj+'</div><div>'+dist+' · '+pesos(turnoPago)+' · '+tr('viajes: {n}',{n:largo?totales.dalnoboi:totales.entregas})+'</div>'
    +(pedidoFijo?'<div>'+tr('Pedido: {km} km por carretera · {plata} después del alquiler',{km:(pedidoFijo.ruta/1000).toFixed(1),plata:pesos(pedidoFijo.bruta-Math.round(pedidoFijo.bruta*arriendo))})+'</div>':'')
-   +'<div>'+estadoLicenciaTrabajoTexto('carga')+'</div>'
-   +(puedeTrabajarConLicencia('carga')?'':'<div>'+textoLicenciaTrabajo('terminar')+'</div>')
+   +'<div>'+estadoLicenciaTrabajoTexto(tipoLicencia())+'</div>'
+   +(puedeTrabajarConLicencia(tipoLicencia())?'':'<div>'+textoLicenciaTrabajo('terminar')+'</div>')
    +'<button data-fin="1">'+tr('Terminar turno')+'</button>'
   hudTurno.querySelector('[data-fin]').onclick=e=>{e.stopPropagation();terminar()}
  }
@@ -527,7 +558,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    return lista
   },
   terminar,
-  estado:()=>({nivel:nivelTurno.id,turno,fase,origen,destino,ruta:pedidoFijo?.ruta??null,previo:pedidoFijo?.previo??null,bruta:pedidoFijo?.bruta??null,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo,modelo:camion.real,largo:(camion.semilargo||0)*2,remolque:!!camion.obj?.getObjectByName?.('semirremolqueGruz')}:null,pruebaSalto,plata:arsenal.plata,jugador:{x:p.x,z:p.z,a:p.a,v:p.v,seat:p.seat===camion}}),
+  estado:()=>({modo:largo?'dalnoboi':'carga',dalnoboi:totales.dalnoboi,nivel:nivelTurno.id,turno,fase,origen,destino,ruta:pedidoFijo?.ruta??null,previo:pedidoFijo?.previo??null,bruta:pedidoFijo?.bruta??null,entregas:totales.entregas,taxi:pedidosTaxi(),camion:camion?{x:camion.x,z:camion.z,visible:camion.obj?.visible,deTrabajo:camion.deTrabajo,modelo:camion.real,largo:(camion.semilargo||0)*2,remolque:!!camion.obj?.getObjectByName?.('semirremolqueGruz')}:null,pruebaSalto,plata:arsenal.plata,jugador:{x:p.x,z:p.z,a:p.a,v:p.v,seat:p.seat===camion}}),
   abrirPrueba(){if(prueba){pruebaSalto=true;abrir();return true}return false},
   pruebaIr(x,z){
    if(!prueba)return false

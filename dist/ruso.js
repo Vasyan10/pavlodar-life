@@ -1,5 +1,8 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "Larga distancia":"Дальнобой",
+ "Alquilar tractocamión":"Арендовать фуру",
+ "La larga distancia se abre después de {n} entregas de carga urbana. Ahora: {m}":"Дальнобой открывается после {n} городских грузовых доставок. Сейчас: {m}",
  "KamAZ":"КамАЗ",
  "KamAZ mejorado":"Улучшенный КамАЗ",
  "Tractocamión con semirremolque":"Фура",
@@ -1400,7 +1403,7 @@ export default {
  "Camión alquilado. El alquiler del 10% se descuenta de cada pago. Sube al camión.":"КамАЗ арендован. Аренда 10% удерживается с каждой выплаты. Сядьте в грузовик.",
  "Se requiere licencia de conducir.":"Нужны водительские права.",
  "Se abre después de {n} pedidos de taxi. Ahora: {m}.":"Откроется после {n} заказов такси. Сейчас: {m}.",
- "Alquiler del camión: 10% de cada pago, sin adelanto.":"Аренда КамАЗа: 10% с каждой выплаты, без предоплаты.",
+ "Alquiler del camión: 10% de cada pago, sin adelanto.":"Аренда грузовика: 10% с каждой выплаты, без предоплаты.",
  "Terminar turno":"Закончить смену",
  "Alquilar camión":"Арендовать КамАЗ",
  "Viajes completados: {n}":"Выполнено рейсов: {n}",
