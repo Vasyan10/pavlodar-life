@@ -61,6 +61,7 @@ jobs:
           node source/prueba_tecla_r.mjs
           node --experimental-vm-modules source/prueba_objezd_dejados.mjs
           node source/prueba_taxi_propio.mjs
+          node source/prueba_stavki_taxi_courier.mjs
           node source/prueba_carga_urbana.mjs
           python3 source/versionar_modulos.py --revisar
   deploy:

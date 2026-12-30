@@ -979,5 +979,11 @@ export default {
  "Trabaja de taxista en tu propio auto, sin auto de servicio ni alquiler.":"Өз көлігіңізбен таксист болып жұмыс істеңіз, қызметтік көліксіз және жалдаусыз.",
  "Ya estás en un turno de taxi en tu auto.":"Сіз өз көлігіңізбен такси ауысымындасыз.",
  "Primero llama a tu auto: /car o el botón del garaje en el teléfono.":"Алдымен өз көлігіңізді шақырыңыз: /car немесе телефондағы гараж түймесі.",
- "Taxi en tu auto · Sube a tu auto para empezar el turno":"Өз көлігіңізбен такси · Ауысымды бастау үшін өз көлігіңізге отырыңыз"
+ "Taxi en tu auto · Sube a tu auto para empezar el turno":"Өз көлігіңізбен такси · Ауысымды бастау үшін өз көлігіңізге отырыңыз",
+ "Pago: {base} + {metro} por km":"Төлем: {base} + км үшін {metro}",
+ "Alquiler 10%: −{plata}":"Жалдау 10%: −{plata}",
+ "Alquiler retenido: {plata}":"Жалдау үшін ұсталды: {plata}",
+ "Alquiler 10%: retenido {plata}":"Жалдау 10%: ұсталды {plata}",
+ "Alquiler del vehículo: 10% de cada pago, sin adelanto. En un turno medio de 1 hora es unos {plata}.":"Көлікті жалдау: әр төлемнің 10%-ы, алдын ала төлемсіз. Орташа бір сағаттық ауысымға шамамен {plata}.",
+ "No tienes dinero: aun así puedes alquilar, el alquiler se descuenta solo de los pagos.":"Ақшаңыз жоқ, бірақ көлікті жалға алуға болады: жалдау ақысы тек төлемдерден ұсталады."
 };
