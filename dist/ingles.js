@@ -3,6 +3,7 @@
 export default {
 "Pavlodar":"Pavlodar",
 "Pavlodar / Kazajistán":"Pavlodar / Kazakhstan",
+"Explora Pavlodar en 3D a pie, en carro o en moto y trabaja en taxi o domicilios. Gratis, desde el navegador y sin instalar nada.":"Explore Pavlodar in 3D on foot, by car or motorcycle, and work as a taxi driver or courier. Free, right in your browser, nothing to install.",
 "Mapa de Pavlodar":"Map of Pavlodar",
 
  "Bogotown: el juego de Bogotá en 3D":"Bogotown: a 3D open-world game set in Bogotá",
