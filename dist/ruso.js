@@ -1066,5 +1066,12 @@ export default {
  "No hay espacio suficiente en el navegador para guardar. Libera espacio y vuelve a intentarlo.":"В браузере недостаточно места для сохранения. Освободите место и попробуйте снова.",
  "Este navegador no permite proteger contraseñas en esta conexión. Abre el juego por HTTPS o localhost.":"Браузер не может защитить пароли при этом соединении. Откройте игру по HTTPS или на localhost.",
  "Demasiados intentos. Espera {s} s y vuelve a intentarlo.":"Слишком много попыток. Подождите {s} с и попробуйте снова.",
- "No se pudo completar la operación. Vuelve a intentarlo.":"Не удалось выполнить действие. Попробуйте ещё раз."
+ "No se pudo completar la operación. Vuelve a intentarlo.":"Не удалось выполнить действие. Попробуйте ещё раз.",
+ "El servidor en línea aún no está activo. El modo de un jugador funciona con normalidad.":"Онлайн-сервер ещё не запущен. Одиночная игра работает как обычно.",
+ "Ciudad: Pavlodar":"Город: Павлодар",
+ "No se pudo conectar al servidor en línea. Puedes seguir jugando solo.":"Не удалось подключиться к онлайн-серверу. Можно продолжать игру в одиночном режиме.",
+ "Sin conexión · reintentando…":"Нет связи · переподключение…",
+ "Cuenta: {nombre}":"Аккаунт: {nombre}",
+ "¡Le diste de baja a {nombre}!":"Ты выбил {nombre}!",
+ "¡Ganaste la partida!":"Ты выиграл раунд!",
 };
