@@ -83,7 +83,7 @@ const m=new Function(...nombres,codigo)(...nombres.map(k=>ctx[k]))
 
 assert.equal(L.marcarLugar('centroTrabajo'),true)
 assert.equal(m.marca,L.destinoLugar(centro))
-assert.deepEqual([m.marca[2],m.marca[3]],[C.x,C.z])
+assert.deepEqual([m.marca[2],m.marca[3]],[marcaCentro.x,marcaCentro.z])
 
 const trabajo=['Trabajo','',40200,39100]
 m.fijar(trabajo);ocupado=true
