@@ -157,7 +157,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   cargado=false
   fase='recoger'
   ponerMarca(origen)
-  say(tr('Заказ: заберите груз — {lugar}',{lugar:etiquetaPunto(origen)}))
+  say(tr('Pedido: recoge la carga en {lugar}',{lugar:etiquetaPunto(origen)}))
  }
 
  function liberar(){
@@ -175,22 +175,22 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   ponerMarca(null)
   liberar()
   hudTurno.hidden=true
-  const итог=turnoViajes?tr(' · рейсов: {n}, {plata}',{n:turnoViajes,plata:pesos(turnoPago)}):''
-  say((motivo||tr('Смена грузоперевозок закончена'))+итог)
+  const итог=turnoViajes?tr(' · viajes: {n}, {plata}',{n:turnoViajes,plata:pesos(turnoPago)}):''
+  say((motivo||tr('Terminó el turno de carga urbana'))+итог)
  }
 
  function арендовать(){
-  if(turno){say(tr('Смена грузоперевозок уже идёт'));cerrar();return}
-  if(!tieneLicencia()){say(tr('Для грузоперевозок нужны водительские права'));cerrar();return}
+  if(turno){say(tr('Ya estás en un turno de carga urbana'));cerrar();return}
+  if(!tieneLicencia()){say(tr('Para carga urbana se requiere licencia de conducir'));cerrar();return}
   if(!puertaAbierta()){
-   say(tr('Грузоперевозки откроются после {n} заказов такси. Сейчас: {m}',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()}))
+   say(tr('La carga urbana se abre después de {n} pedidos de taxi. Ahora: {m}',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()}))
    cerrar();return
   }
-  if(ocupado()||camello?.activo){say(tr('Сначала закончите текущую работу'));cerrar();return}
+  if(ocupado()||camello?.activo){say(tr('Termina primero el trabajo actual'));cerrar();return}
   const nivel=NIVEL_CAMION[0]
   const q=parqueo.prestar({modelo:nivel.modelo,color:0xd97706,placa:'KZ 153 GR'})
   if(!q){
-   say(tr('Сейчас нет свободного грузовика'))
+   say(tr('No hay un camión libre ahora'))
    cerrar();return
   }
   const L=PLATAFORMA_GRUZ.camion
@@ -201,7 +201,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   camion=q
   turno=true;turnoViajes=0;turnoPago=0;fase='abordar'
   ponerMarca(camion)
-  say(tr('КамАЗ арендован. Аренда 10% удерживается с каждой выплаты. Сядьте в грузовик.'))
+  say(tr('Camión alquilado. El alquiler del 10% se descuenta de cada pago. Sube al camión.'))
   cerrar()
   pintarHud()
  }
@@ -221,16 +221,16 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   const abiertoДоступ=puertaAbierta()
   const лицензия=tieneLicencia()
   let estado=''
-  if(!лицензия)estado=tr('Нужны водительские права.')
-  else if(!abiertoДоступ)estado=tr('Откроется после {n} заказов такси. Сейчас: {m}.',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()})
-  else estado=tr('Аренда КамАЗа: 10% с каждой выплаты, без предоплаты.')
+  if(!лицензия)estado=tr('Se requiere licencia de conducir.')
+  else if(!abiertoДоступ)estado=tr('Se abre después de {n} pedidos de taxi. Ahora: {m}.',{n:PEDIDOS_TAXI_GRUZ,m:pedidosTaxi()})
+  else estado=tr('Alquiler del camión: 10% de cada pago, sin adelanto.')
   const accion=turno
-   ?'<button data-fin="1">'+tr('Закончить смену')+'</button>'
-   :'<button data-rent="1"'+(лицензия&&abiertoДоступ?'':' disabled')+'>'+tr('Арендовать КамАЗ')+'</button>'
-  caja.innerHTML='<header><h3>'+tr('Грузоперевозки')+'</h3><button class="salir">'+doble(tr('Выйти (F)'),tr('Выйти')+' '+glifo('B'))+'</button></header>'
+   ?'<button data-fin="1">'+tr('Terminar turno')+'</button>'
+   :'<button data-rent="1"'+(лицензия&&abiertoДоступ?'':' disabled')+'>'+tr('Alquilar camión')+'</button>'
+  caja.innerHTML='<header><h3>'+tr('Carga urbana')+'</h3><button class="salir">'+doble(tr('Salir (F)'),tr('Salir')+' '+glifo('B'))+'</button></header>'
    +'<p>'+PLATAFORMA_GRUZ.nombre+', '+PLATAFORMA_GRUZ.direccion+'</p>'
    +'<p>'+estado+'</p>'
-   +'<p>'+tr('Выполнено рейсов: {n}',{n:totales.entregas})+'</p>'
+   +'<p>'+tr('Viajes completados: {n}',{n:totales.entregas})+'</p>'
    +accion
   caja.querySelector('.salir').onclick=cerrar
   const rent=caja.querySelector('[data-rent]')
@@ -251,7 +251,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    cargado=true
    fase='llevar'
    ponerMarca(destino)
-   say(tr('Груз погружен. Везите: {lugar}',{lugar:etiquetaPunto(destino)}))
+   say(tr('Carga recogida. Llévala a {lugar}',{lugar:etiquetaPunto(destino)}))
    pintarHud()
    return true
   }
@@ -265,7 +265,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
    totales.entregas++;totales.ganado+=pago
    guardar()
    cargado=false
-   say(tr('Доставлено: {lugar}. +{plata} · аренда 10%: −{renta}',{lugar:etiquetaPunto(destino),plata:pesos(pago),renta:pesos(alquiler)}))
+   say(tr('Entregado: {lugar}. +{plata} · alquiler 10%: −{renta}',{lugar:etiquetaPunto(destino),plata:pesos(pago),renta:pesos(alquiler)}))
    elegirPedido()
    pintarHud()
    return true
@@ -277,19 +277,19 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
   if(!turno){hudTurno.hidden=true;return}
   hudTurno.hidden=false
   let obj=''
-  if(fase==='abordar')obj=tr('Сядьте в арендованный грузовик')
-  else if(fase==='recoger')obj=tr('Погрузка: {lugar}. Остановитесь и нажмите F',{lugar:etiquetaPunto(origen)})
-  else if(fase==='llevar')obj=tr('Доставка: {lugar}. Остановитесь и нажмите F',{lugar:etiquetaPunto(destino)})
+  if(fase==='abordar')obj=tr('Sube al camión alquilado')
+  else if(fase==='recoger')obj=tr('Carga: {lugar}. Detente y pulsa F',{lugar:etiquetaPunto(origen)})
+  else if(fase==='llevar')obj=tr('Entrega: {lugar}. Detente y pulsa F',{lugar:etiquetaPunto(destino)})
   const meta=fase==='llevar'?destino:fase==='recoger'?origen:camion
   const dist=meta?Math.round(Math.hypot(meta.x-p.x,meta.z-p.z))+' м':''
-  hudTurno.innerHTML='<b>'+tr('Грузоперевозки')+'</b><div>'+obj+'</div><div>'+dist+' · '+pesos(turnoPago)+' · '+tr('рейсов: {n}',{n:totales.entregas})+'</div>'
-   +'<button data-fin="1">'+tr('Закончить смену')+'</button>'
+  hudTurno.innerHTML='<b>'+tr('Carga urbana')+'</b><div>'+obj+'</div><div>'+dist+' · '+pesos(turnoPago)+' · '+tr('viajes: {n}',{n:totales.entregas})+'</div>'
+   +'<button data-fin="1">'+tr('Terminar turno')+'</button>'
   hudTurno.querySelector('[data-fin]').onclick=e=>{e.stopPropagation();terminar()}
  }
 
  function actualizar(){
   if(!turno)return
-  if(camion&&camion.salud===0){terminar(tr('Грузовик сломан, смена закончена'));return}
+  if(camion&&camion.salud===0){terminar(tr('El camión se averió, terminó el turno'));return}
   if(fase==='abordar'&&p.seat===camion){
    elegirPedido()
   }
@@ -301,7 +301,7 @@ export function cargaUrbana({T,scene,p,altura,say,hud,gente,parqueo,ubicarAuto,p
  const api={
   usar,
   actualizar,
-  viajar(){if(turno)terminar(tr('Смена грузоперевозок закончена'))},
+  viajar(){if(turno)terminar(tr('Terminó el turno de carga urbana'))},
   mini(map,scale){
    if(puntoMini&&Math.hypot(PLATAFORMA_GRUZ.x-p.x,PLATAFORMA_GRUZ.z-p.z)<900)puntoMini(map,p,PLATAFORMA_GRUZ.x,PLATAFORMA_GRUZ.z,scale,'#e0a030')
    const d=fase==='llevar'?destino:fase==='recoger'?origen:fase==='abordar'?camion:null
