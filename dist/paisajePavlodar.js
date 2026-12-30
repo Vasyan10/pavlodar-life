@@ -130,6 +130,11 @@ function recursos(){
    flor1:mat(0xe8b62c),
    flor2:mat(0xd9483b),
    flor3:mat(0xf2efe6),
+   gazonSkvera:planoMat(0x719443),
+   ploshchadSkvera:planoMat(0xcbbfb5),
+   vodaSkvera:mat(0x4aa3d8,{side:T.DoubleSide}),
+   siluet:mat(0x29292c,{side:T.DoubleSide}),
+   kontur:new T.MeshBasicMaterial({color:0xffdfaa,side:T.DoubleSide}),
   }
  }
  return res
@@ -139,6 +144,68 @@ const _m=new T.Matrix4(),_p=new T.Vector3(),_q=new T.Quaternion(),_s=new T.Vecto
 function mat4(x,y,z,sx,sy,sz,ry=0,rx=0,rz=0){
  _p.set(x,y,z);_e.set(rx,ry,rz,'YXZ');_q.setFromEuler(_e);_s.set(sx,sy,sz)
  return _m.compose(_p,_q,_s).clone()
+}
+
+// Плоский силуэт танцующей пары с тёплым контуром; общий для всех экземпляров.
+function geometriyaPary(){
+ if(res.geo.para)return
+ const loops=[[[-0.21,2.82],[-0.14,2.79],[-0.16,2.71],[-0.03,2.29],[0.1,2.08],[0.12,2.17],[0.07,2.22],[0.06,2.34],[0.08,2.4],[0.2,2.48],[0.34,2.4],[0.4,2.04],[0.52,1.97],[0.94,2.29],[1.0,2.27],[0.98,2.21],[0.56,1.85],[0.31,1.95],[0.32,1.84],[0.27,1.68],[0.4,1.35],[0.67,1.19],[0.57,1.12],[0.65,1.05],[0.86,0.58],[0.98,0.5],[1.0,0.44],[0.94,0.42],[0.8,0.51],[0.51,1.01],[0.3,1.16],[0.19,1.19],[0.07,0.71],[0.02,0.09],[-0.01,0.06],[-0.18,0.07],[-0.16,0.13],[-0.07,0.14],[0.0,1.11],[-0.06,1.09],[-0.29,1.22],[-0.02,1.39],[0.1,1.64],[0.05,1.76],[-0.02,1.66],[-0.32,1.63],[-0.35,1.58],[-0.37,1.36],[-0.31,1.27],[-0.31,0.62],[-0.36,0.15],[-0.27,0.14],[-0.24,0.06],[-0.27,0.03],[-0.45,0.04],[-0.49,0.08],[-0.47,0.7],[-0.53,1.05],[-0.64,0.65],[-1.03,0.08],[-1.19,0.04],[-1.22,0.12],[-1.11,0.17],[-0.8,0.72],[-0.69,1.31],[-0.75,1.79],[-0.82,1.72],[-0.86,1.46],[-0.74,1.31],[-0.75,1.24],[-0.82,1.24],[-0.97,1.4],[-0.95,1.78],[-0.72,2.13],[-0.59,2.13],[-0.59,2.21],[-0.67,2.32],[-0.64,2.49],[-0.58,2.55],[-0.49,2.56],[-0.4,2.49],[-0.36,2.4],[-0.31,2.72]],[[-0.21,2.58],[-0.28,2.09],[-0.32,2.01],[-0.29,1.92],[-0.32,1.73],[-0.07,1.77],[0.03,1.95],[-0.13,2.23]]]
+ const shape=new T.Shape(loops[0].map(([x,y])=>new T.Vector2(x,y)))
+ for(const h of loops.slice(1))shape.holes.push(new T.Path(h.map(([x,y])=>new T.Vector2(x,y))))
+ const flat=new T.ShapeGeometry(shape).toNonIndexed()
+ const src=flat.attributes.position,front=[],light=[]
+ for(const side of [-1,1]){
+  for(let i=0;i<src.count;i+=3){
+   const ids=side>0?[i,i+1,i+2]:[i,i+2,i+1]
+   for(const j of ids)front.push(src.getX(j),src.getY(j),side*.035)
+  }
+ }
+ for(const loop of loops)for(let i=0;i<loop.length;i++){
+  const a=loop[i],b=loop[(i+1)%loop.length],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)
+  if(L<1e-6)continue
+  const ux=dx/L,uy=dy/L,w=.027
+  const q=[
+   [a[0]-ux*.012-uy*w,a[1]-uy*.012+ux*w],
+   [a[0]-ux*.012+uy*w,a[1]-uy*.012-ux*w],
+   [b[0]+ux*.012+uy*w,b[1]+uy*.012-ux*w],
+   [b[0]+ux*.012-uy*w,b[1]+uy*.012+ux*w]]
+  for(const side of [-1,1])for(const j of [0,1,2,0,2,3])light.push(q[j][0],q[j][1],side*.047)
+  const A=[a[0],a[1],-.035],B=[b[0],b[1],-.035],C=[b[0],b[1],.035],D=[a[0],a[1],.035]
+  for(const v of [A,B,C,A,C,D])front.push(...v)
+ }
+ flat.dispose()
+ const make=v=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();g.computeBoundingSphere();return g}
+ res.geo.para=make(front);res.geo.konturPary=make(light)
+}
+
+// Центр арки — середина фактического покрытия игры; стойки выносятся за оба края.
+function centrArki(a,zony){
+ if(!zony)return a
+ const nx=Math.cos(a.ang),nz=-Math.sin(a.ang),ux=Math.sin(a.ang),uz=Math.cos(a.ang)
+ const local=zony.filter(zn=>{
+  if(zn[0]!==5||!zn[1]?.length)return false
+  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
+  for(const p of zn[1]){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1])}
+  return a.x>=x0-10&&a.x<=x1+10&&a.z>=z0-10&&a.z<=z1+10
+ })
+ const paved=(o,f=0)=>naDorozhkeIgry(a.x+nx*o+ux*f,a.z+nz*o+uz*f,local)
+ let start=0
+ if(!paved(0)){
+  let found=false
+  for(let k=1;k<=20&&!found;k++)for(const sg of [-1,1])if(!found&&paved(sg*k*.1)){start=sg*k*.1;found=true}
+  if(!found)return a
+ }
+ let lo=Infinity,hi=-Infinity
+ for(const f of [-.2,0,.2]){
+  let l=start,h=start
+  if(!paved(start,f))continue
+  while(l>-10&&paved(l-.05,f))l-=.05
+  while(h<10&&paved(h+.05,f))h+=.05
+  lo=Math.min(lo,l);hi=Math.max(hi,h)
+ }
+ if(!Number.isFinite(lo)||!Number.isFinite(hi))return a
+ const mid=(lo+hi)/2
+ return {...a,x:a.x+nx*mid,z:a.z+nz*mid,w:Math.max(a.w,hi-lo+.8)}
 }
 
 function crearInst(geo,material,lista,castShadow,receiveShadow,g){
@@ -370,19 +437,21 @@ function construirEnGrupo(datos,d,n,g){
 
 
  // 9. Парк влюблённых: фонари, арки-сердца, скульптура пары, сосны и ели. Дорожки парка рисует игра.
- const bStolb=[],bShar=[],bArka=[],bFigura=[],bHvoya=[],bPobelka=[]
+ const bStolb=[],bShar=[],bArka=[],bHvoya=[],bPobelka=[]
  for(const [x,z] of datos.fonari||[]){
   if(!libre(x,z,0.8,0.6))continue
   const y=altura(x,z)
   bStolb.push(mat4(x,y+1.7,z,0.12,3.4,0.12))
   bShar.push(mat4(x,y+3.55,z,0.46,0.46,0.46))
  }
- for(const a of datos.arki||[]){
-  const y=altura(a.x,a.z),nx=Math.cos(a.ang),nz=-Math.sin(a.ang),hw=a.w*0.5
+ for(const ishodnaya of datos.arki||[]){
+  const a=centrArki(ishodnaya,zony)
+  const y=altura(a.x,a.z),nx=Math.cos(a.ang),nz=-Math.sin(a.ang),hw=a.w*.5
+  if(![-1,1].every(sg=>libre(a.x+nx*hw*sg,a.z+nz*hw*sg,.3,.3)))continue
   for(const sg of [-1,1]){
    const px=a.x+nx*hw*sg,pz=a.z+nz*hw*sg
-   bArka.push(mat4(px,altura(px,pz)+1.6,pz,0.12,3.2,0.12,a.ang))
-   tverdoe(px,pz,0.3,0.3,a.ang)
+   bArka.push(mat4(px,altura(px,pz)+1.6,pz,.12,3.2,.12,a.ang))
+   tverdoe(px,pz,.3,.3,a.ang)
   }
   // верх арки в форме сердца: две плавные дуги от стоек к середине
   const bez=(t,P0,P1,P2,P3)=>{const u=1-t;return [0,1].map(j=>u*u*u*P0[j]+3*u*u*t*P1[j]+3*u*t*t*P2[j]+t*t*t*P3[j])}
@@ -390,21 +459,29 @@ function construirEnGrupo(datos,d,n,g){
    const N=12
    let prev=[hw,3.2]
    for(let k=1;k<=N;k++){
-    const q=bez(k/N,[hw,3.2],[hw*1.55,6.6],[hw*0.25,6.1],[0,4.8])
+    const q=bez(k/N,[hw,3.2],[hw*1.55,6.6],[hw*.25,6.1],[0,4.8])
     const x0=prev[0]*sg,y0=prev[1],x1=q[0]*sg,y1=q[1]
     const mx=(x0+x1)/2,my=(y0+y1)/2
-    let dx=x1-x0,dy=y1-y0
-    bArka.push(mat4(a.x+nx*mx,y+my,a.z+nz*mx,Math.hypot(dx,dy)+0.06,0.13,0.13,a.ang,0,Math.atan2(dy,dx)))
+    const dx=x1-x0,dy=y1-y0
+    bArka.push(mat4(a.x+nx*mx,y+my,a.z+nz*mx,Math.hypot(dx,dy)+.06,.13,.13,a.ang,0,Math.atan2(dy,dx)))
     prev=q
    }
   }
  }
+ const bPara=[],bKonturPary=[]
  for(const [x,z,ang] of datos.skulptury||[]){
+  const c=Math.cos(ang),s=Math.sin(ang)
+  if(![-1.2,0,1.2].every(u=>libre(x+c*u,z-s*u,.6,.6)))continue
+  geometriyaPary()
   const y=altura(x,z)
-  bPiedra.push(mat4(x,y+0.15,z,2.2,0.3,1.4,ang))
-  bFigura.push(mat4(x-0.35,y+1.15,z,0.42,1.7,0.36,ang))
-  bFigura.push(mat4(x+0.35,y+1.1,z,0.46,1.6,0.38,ang))
-  tverdoe(x,z,2.2,1.4,ang)
+  bPiedraOsc.push(mat4(x,y+.08,z,2.65,.16,.65,ang))
+  bPara.push(mat4(x,y+.13,z,1,1,1,ang))
+  bKonturPary.push(mat4(x,y+.13,z,1,1,1,ang))
+  tverdoe(x,z,2.65,.65,ang)
+ }
+ if(bPara.length){
+  crearInst(R.geo.para,R.mat.siluet,bPara,fino,n>0,g)
+  crearInst(R.geo.konturPary,R.mat.kontur,bKonturPary,false,false,g)
  }
  for(const [x,z,h,tipo] of datos.derevyaPark||[]){
   if(!libre(x,z,1.6,1.4)||cercaArbol(x,z,4.5,arbolesBase))continue
@@ -421,10 +498,228 @@ function construirEnGrupo(datos,d,n,g){
    bCopa0.push(mat4(x,y+h*0.62,z,rad,rad*0.76,rad,x*0.5))
   }
  }
+
+ // 10. Центральный сквер. Покрытие вырезается при загрузке по дорогам, зданиям и дорожкам игры.
+ if(datos.skverPokrov?.length){
+  const pokrov=datos.skverPokrov
+  let ax=Infinity,az=Infinity,bx=-Infinity,bz=-Infinity
+  for(const [x,z,w,l] of pokrov){ax=Math.min(ax,x-w/2);az=Math.min(az,z-l/2);bx=Math.max(bx,x+w/2);bz=Math.max(bz,z+l/2)}
+  const obst=[]
+  const dobavit=(pts,tipo,lim=0)=>{
+   if(!pts||pts.length<2)return
+   let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
+   for(const p of pts){x0=Math.min(x0,p[0]);z0=Math.min(z0,p[1]);x1=Math.max(x1,p[0]);z1=Math.max(z1,p[1])}
+   x0-=lim;z0-=lim;x1+=lim;z1+=lim
+   if(x1<ax||x0>bx||z1<az||z0>bz)return
+   obst.push({pts,tipo,lim,x0,z0,x1,z1})
+  }
+  for(const zn of zony||[])if(zn[0]>=3)dobavit(zn[1],'poly')
+  for(const b of predios||[])dobavit(b[3],'poly')
+  for(const v of vias||[]){
+   const r=v[3],lim=v[0]/100+.1
+   if(r)for(let k=1;k<r.length;k++)dobavit([r[k-1],r[k]],'via',lim)
+  }
+  for(const f of datos.skverFontan||[])dobavit(f.pts,'poly')
+
+  const segRect=(a,b,x0,z0,x1,z1)=>{
+   let t0=0,t1=1
+   const dx=b[0]-a[0],dz=b[1]-a[1]
+   for(let i=0;i<4;i++){
+    const p=i===0?-dx:i===1?dx:i===2?-dz:dz
+    const q=i===0?a[0]-x0:i===1?x1-a[0]:i===2?a[1]-z0:z1-a[1]
+    if(Math.abs(p)<1e-12){if(q<0)return false;continue}
+    const t=q/p
+    if(p<0){if(t>t1)return false;if(t>t0)t0=t}
+    else{if(t<t0)return false;if(t<t1)t1=t}
+   }
+   return true
+  }
+  const toDlya=(x0,z0,x1,z1,lista)=>{
+   const out=[]
+   for(const o of lista){
+    if(o.x1<x0||o.x0>x1||o.z1<z0||o.z0>z1)continue
+    if(o.tipo==='via'){
+     out.push(o);continue
+    }
+    const p=o.pts
+    let hit=enPoligono((x0+x1)/2,(z0+z1)/2,p)
+    for(let i=0,j=p.length-1;i<p.length&&!hit;j=i++)hit=segRect(p[j],p[i],x0,z0,x1,z1)
+    if(hit)out.push(o)
+   }
+   return out
+  }
+  // Пространственная сетка ускоряет поиск препятствий для каждого прямоугольника.
+  const setka=new Map(),SH=8
+  obst.forEach((o,id)=>{
+   for(let i=Math.floor(Math.max(o.x0,ax)/SH);i<=Math.floor(Math.min(o.x1,bx)/SH);i++)
+    for(let j=Math.floor(Math.max(o.z0,az)/SH);j<=Math.floor(Math.min(o.z1,bz)/SH);j++){
+     const k=i+','+j
+     if(!setka.has(k))setka.set(k,[])
+     setka.get(k).push(id)
+    }
+  })
+
+  const ox=(ax+bx)/2,oz=(az+bz)/2
+  const poverhnosti=[[],[]]
+  const zanyato=(o,x,z)=>o.tipo==='via'
+   ?distSeg2(x,z,o.pts[0][0],o.pts[0][1],o.pts[1][0],o.pts[1][1])<o.lim*o.lim
+   :enPoligono(x,z,o.pts)
+  const vydat=(x0,z0,x1,z1,kind)=>{
+   const v=poverhnosti[kind],h=kind?.174:.168
+   const p=[[x0,z0],[x0,z1],[x1,z1],[x1,z0]]
+   for(const i of [0,1,2,0,2,3])v.push(p[i][0]-ox,altura(p[i][0],p[i][1])+h,p[i][1]-oz)
+  }
+  const rezat=(x0,z0,x1,z1,kind,lista)=>{
+   const bl=toDlya(x0,z0,x1,z1,lista)
+   if(!bl.length){vydat(x0,z0,x1,z1,kind);return}
+   const w=x1-x0,l=z1-z0,mx=(x0+x1)/2,mz=(z0+z1)/2
+   const corners=[[x0,z0],[x0,z1],[x1,z1],[x1,z0]]
+   // Один полигон полностью закрывает прямоугольник.
+   for(const o of bl)if(o.tipo==='poly'&&corners.every(c=>enPoligono(c[0],c[1],o.pts))){
+    let edge=false
+    for(let i=0,j=o.pts.length-1;i<o.pts.length&&!edge;j=i++)edge=segRect(o.pts[j],o.pts[i],x0,z0,x1,z1)
+    if(!edge)return
+   }
+   if(Math.max(w,l)<=.5){
+    if(!bl.some(o=>zanyato(o,mx,mz)))vydat(x0,z0,x1,z1,kind)
+    return
+   }
+   if(w>=l){rezat(x0,z0,mx,z1,kind,bl);rezat(mx,z0,x1,z1,kind,bl)}
+   else{rezat(x0,z0,x1,mz,kind,bl);rezat(x0,mz,x1,z1,kind,bl)}
+  }
+  for(const [x,z,w,l,kind] of pokrov){
+   const ids=new Set()
+   for(let i=Math.floor((x-w/2)/SH);i<=Math.floor((x+w/2)/SH);i++)
+    for(let j=Math.floor((z-l/2)/SH);j<=Math.floor((z+l/2)/SH);j++)
+     for(const id of setka.get(i+','+j)||[])ids.add(id)
+   rezat(x-w/2,z-l/2,x+w/2,z+l/2,kind,[...ids].map(id=>obst[id]))
+  }
+  poverhnosti.forEach((v,kind)=>{
+   if(!v.length)return
+   const geo=new T.BufferGeometry()
+   geo.setAttribute('position',new T.Float32BufferAttribute(v,3))
+   const norm=new Float32Array(v.length)
+   for(let i=1;i<norm.length;i+=3)norm[i]=1
+   geo.setAttribute('normal',new T.BufferAttribute(norm,3))
+   geo.computeBoundingSphere()
+   const mesh=new T.Mesh(geo,kind?R.mat.ploshchadSkvera:R.mat.gazonSkvera)
+   mesh.position.set(ox,0,oz)
+   mesh.receiveShadow=n>0
+   mesh.matrixAutoUpdate=false;mesh.updateMatrix()
+   mesh.name=kind?'skver-ploshchad':'skver-gazon'
+   mesh.userData.esPaisaje=true
+   g.add(mesh)
+  })
+
+  const ochistit=(x,z,r,mVia=1,mEd=.8)=>{
+   if(r<=0)return libre(x,z,mVia,mEd)&&!naDorozhkeIgry(x,z,zony)
+   const pts=[[x,z],[x+r,z],[x-r,z],[x,z+r],[x,z-r]]
+   return pts.every(([a,b])=>libre(a,b,mVia,mEd)&&!naDorozhkeIgry(a,b,zony))
+  }
+  const st=[],sh=[]
+  for(const [x,z,h,tipo] of datos.skverDerevya||[]){
+   if(!ochistit(x,z,.6,2.4,2.2)||cercaArbol(x,z,5.5,arbolesBase))continue
+   const y=altura(x,z)
+   if(tipo===2){
+    bTronco.push(mat4(x,y+h*.15,z,.34,h*.30,.34))
+    bHvoya.push(mat4(x,y+h*.36,z,h*.38,h*.42,h*.38))
+    bHvoya.push(mat4(x,y+h*.62,z,h*.29,h*.40,h*.29))
+    bHvoya.push(mat4(x,y+h*.86,z,h*.18,h*.34,h*.18))
+   }else if(tipo===1){
+    bTronco.push(mat4(x,y+h*.25,z,.40,h*.50,.40))
+    bAlamo.push(mat4(x,y+h*.60,z,h*.30,h*.80,h*.30,x+z))
+   }else{
+    bTronco.push(mat4(x,y+h*.25,z,.38,h*.50,.38))
+    const rad=h*.56
+    bCopa0.push(mat4(x,y+h*.62,z,rad,rad*.76,rad,x*.5))
+    if(fino)bCopa1.push(mat4(x+.35,y+h*.78,z-.25,rad*.72,rad*.62,rad*.72,z*.5))
+   }
+  }
+  // Типовые фонари и скамейки: на аэрофото 2021 года их вид неразличим.
+  for(const [x,z] of datos.skverFonari||[]){
+   if(!ochistit(x,z,.25,.8,.6)||cercaArbol(x,z,1,arbolesBase))continue
+   const y=altura(x,z)
+   st.push(mat4(x,y+2.1,z,.13,4.2,.13))
+   sh.push(mat4(x,y+4.35,z,.48,.50,.48))
+   tverdoe(x,z,.2,.2,0)
+  }
+  for(const [x,z,ang] of datos.skverSkameyki||[]){
+   const c=Math.cos(ang),s=Math.sin(ang)
+   if(!ochistit(x,z,0,1,.8)||cercaArbol(x,z,1.4,arbolesBase))continue
+   if(![-.9,.9].every(u=>[-.28,.28].every(v=>ochistit(x+c*u+s*v,z-s*u+c*v,0,1,.8))))continue
+   const y=altura(x,z)
+   bMadera.push(mat4(x,y+.44,z,1.8,.08,.52,ang))
+   bMadera.push(mat4(x-s*.24,y+.76,z-c*.24,1.8,.36,.07,ang,-.18,0))
+   for(const u of [-.72,.72])bHierro.push(mat4(x+c*u,y+.22,z-s*u,.08,.44,.48,ang))
+  }
+  for(const [x,z] of datos.skverKlumby||[]){
+   if(!ochistit(x,z,.45,.8,.8))continue
+   const y=altura(x,z)
+   bTierra.push(mat4(x,y+.18,z,1,.06,1))
+   bFlor[2].push(mat4(x,y+.34,z,.65,.30,.65))
+  }
+  crearInst(R.geo.cyl,R.mat.hierro,st,false,n>0,g)
+  crearInst(R.geo.esfera,R.mat.shar,sh,false,false,g)
+
+  for(const f of datos.skverFontan||[]){
+   const p=f.pts
+   if(!libre(f.x,f.z,.8,.8))continue
+   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
+   const shape=new T.Shape()
+   for(let i=0;i<p.length-1;i++){
+    const [x,z]=p[i]
+    x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)
+    if(i)shape.lineTo(x-f.x,-(z-f.z));else shape.moveTo(x-f.x,-(z-f.z))
+    const [x2,z2]=p[i+1],dx=x2-x,dz=z2-z,L=Math.hypot(dx,dz)
+    if(L<.05)continue
+    const mx=(x+x2)/2,mz=(z+z2)/2,ry=Math.atan2(dx,dz)
+    if(!libre(mx,mz,.4,.4))continue
+    bBordilloRojo.push(mat4(mx,altura(mx,mz)+.38,mz,.45,.62,L+.12,ry))
+   }
+   const y=altura(f.x,f.z)
+   const wg=new T.ShapeGeometry(shape)
+   wg.rotateX(-Math.PI/2)
+   const pos=wg.attributes.position
+   for(let i=0;i<pos.count;i++)pos.setY(i,altura(pos.getX(i)+f.x,pos.getZ(i)+f.z)+.53)
+   pos.needsUpdate=true
+   wg.computeVertexNormals();wg.computeBoundingSphere()
+   const water=new T.Mesh(wg,R.mat.vodaSkvera)
+   water.position.set(f.x,0,f.z);water.name='skver-fontan'
+   water.matrixAutoUpdate=false;water.updateMatrix();water.userData.esPaisaje=true
+   g.add(water)
+
+   // Упрощённые ярусы в центре чаши; весь фонтан остаётся внутри контура OSM.
+   for(const [rad,h,yy] of [[5.0,.45,.68],[3.2,.35,1.35],[1.7,.3,1.95]]){
+    bBordilloRojo.push(mat4(f.x,y+yy,f.z,rad*1.35,h,rad*.85))
+    bAgua.push(mat4(f.x,y+yy+h/2+.015,f.z,rad*1.35-.45,.04,rad*.85-.45))
+   }
+   bBordilloRojo.push(mat4(f.x,y+1.65,f.z,.7,2.3,.7))
+
+   // Коллизии только внутри чаши фонтана, площадка вокруг остаётся проходимой.
+   for(let z=z0;z<z1;z+=1){
+    const zm=Math.min(z+.5,z1)
+    let start=null
+    const flush=(end)=>{
+     if(start!==null){
+      const cx=(start+end)/2
+      const depth=Math.min(1,z1-z);if(libre(cx,zm,.4,.4))tverdoe(cx,zm,end-start,depth,0)
+      start=null
+     }
+    }
+    for(let x=x0;x<x1;x+=.5){
+     const xe=Math.min(x+.5,x1),ze=Math.min(z+1,z1)
+     const ok=[[x,z],[xe,z],[x,ze],[xe,ze],[(x+xe)/2,zm]].every(q=>enPoligono(q[0],q[1],p))
+     if(ok&&start===null)start=x
+     if(!ok)flush(x)
+    }
+    flush(x1)
+   }
+  }
+ }
+
  crearInst(R.geo.cyl,R.mat.hierro,bStolb,false,n>0,g)
  crearInst(R.geo.esfera,R.mat.shar,bShar,false,false,g)
  crearInst(R.geo.box,R.mat.hierro,bArka,false,n>0,g)
- crearInst(R.geo.box,R.mat.figura,bFigura,false,n>0,g)
  crearInst(R.geo.hvoya,R.mat.hvoya,bHvoya,fino,n>0,g)
  crearInst(R.geo.cyl,R.mat.pobelka,bPobelka,false,false,g)
 

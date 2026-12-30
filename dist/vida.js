@@ -5,6 +5,8 @@ import {altura} from './relieve.js'
 import {densidadZona} from './movilidad.js'
 import {factorPeatonesTiempo} from './horaKazajstan.js'
 import {esPavlodar} from './pavlodarMundo.js'
+import {HITOS} from './pavlodarDatos.js'
+import {SENDEROS_PAVLODAR} from './senderosPavlodar.js'
 import {invasionTM} from './carrilTM.js'
 import {bloqueoTM} from './pisoTM.js'
 import {hueco94,islote94} from './hundido.js'
@@ -1497,12 +1499,141 @@ function recortarPoperek(ruta){
  return salida
 }
 
+
+// Павлодар: на улицах остаётся примерно половина прохожих.
+// Остальные идут по дорожкам парков и набережной и у входов в ТЦ.
+// Общий лимит видимых NPC не увеличивается. Переход дороги только по d[7].
+let senderosNab=null,cargaNab=null,nabListos=false
+const lugaresPorCelda=new Map()
+function dentroPavl(x,z,ring){
+ let dentro=false
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const xi=ring[i][0],zi=ring[i][1],xj=ring[j][0],zj=ring[j][1]
+  if((zi>z)!==(zj>z)&&x<(xj-xi)*(z-zi)/(zj-zi+1e-12)+xi)dentro=!dentro
+ }
+ return dentro
+}
+function ejePoligono(ring){
+ const n=ring.length
+ if(n<3)return null
+ let mx=0,mz=0
+ for(const q of ring){mx+=q[0];mz+=q[1]}
+ mx/=n;mz/=n
+ let xx=0,zz=0,xz=0
+ for(const q of ring){const dx=q[0]-mx,dz=q[1]-mz;xx+=dx*dx;zz+=dz*dz;xz+=dx*dz}
+ const tr=xx+zz,disc=Math.max(0,tr*tr/4-(xx*zz-xz*xz)),l1=tr/2+Math.sqrt(disc)
+ let ux,uz
+ if(Math.abs(xz)>1e-6){ux=l1-zz;uz=xz}
+ else if(xx>=zz){ux=1;uz=0}
+ else{ux=0;uz=1}
+ const L=Math.hypot(ux,uz)||1
+ ux/=L;uz/=L
+ let pmin=Infinity,pmax=-Infinity,wmin=Infinity,wmax=-Infinity
+ for(const q of ring){
+  const pr=(q[0]-mx)*ux+(q[1]-mz)*uz
+  const pw=-(q[0]-mx)*uz+(q[1]-mz)*ux
+  if(pr<pmin)pmin=pr;if(pr>pmax)pmax=pr
+  if(pw<wmin)wmin=pw;if(pw>wmax)wmax=pw
+ }
+ return {mx,mz,ux,uz,len:pmax-pmin,ancho:wmax-wmin,pmin,pmax}
+}
+function piezaLugar(x,z,u,v,a,b,semilla){
+ const X1=x+a*u,X2=x+b*u,Z1=z+a*v,Z2=z+b*v
+ return {x,z,u,v,a,b,ancho:0,pareja:false,semilla,inicio:tiempo,rutas:null,lugar:true,
+  x0:Math.min(X1,X2)-3,x1:Math.max(X1,X2)+3,z0:Math.min(Z1,Z2)-3,z1:Math.max(Z1,Z2)+3}
+}
+function agregarLinea(grupo,pts,paso){
+ for(let i=1;i<pts.length;i++){
+  const [x,z]=pts[i-1],[X,Z]=pts[i],L=Math.hypot(X-x,Z-z)
+  if(L<8)continue
+  const n=Math.max(1,Math.ceil(L/paso)),u=(X-x)/L,v=(Z-z)/L
+  for(let h=0;h<n;h++){
+   const a=h*L/n+.4,b=(h+1)*L/n-.4
+   if(b-a<6)continue
+   const semilla=Math.abs(Math.round(x*311-z*67+h*173))
+   grupo.push(piezaLugar(x,z,u,v,a,b,semilla))
+  }
+ }
+}
+function parquesCerca(datos,vecinas){
+ const parques=[]
+ for(const d of vecinas)for(const a of d[2]||[])if(a[0]===1)parques.push(a[1])
+ if(!parques.length)for(const a of datos[2]||[])if(a[0]===1)parques.push(a[1])
+ return parques
+}
+function rutasLugares(datos,vecinas){
+ const grupo=[]
+ const id0=datos.id
+ const senderos=id0&&SENDEROS_PAVLODAR[id0]
+ if(senderos)for(const linea of senderos)agregarLinea(grupo,linea.pts||[],22)
+ const id=datos.id
+ if(id){
+  const [ci,cj]=id.split('_').map(Number)
+  for(const h of HITOS){
+   if(h.categoria!=='mall'||!h.acceso)continue
+   const [x,z,ang]=h.acceso
+   if(Math.round(x/256)!==ci||Math.round((z+115)/256)!==cj)continue
+   const u=Math.sin(ang),v=-Math.cos(ang)
+   const semilla=Math.abs(Math.round(x*197+z*53))
+   // У входа в ТЦ днём должно быть заметно больше людей: несколько коротких маршрутов вдоль входа.
+   for(let k=0;k<6;k++){
+    const вдоль=(k-2.5)*8.5
+    for(const поперёк of [-2.2,0,2.2]){
+     const px=x+u*вдоль - v*поперёк
+     const pz=z+v*вдоль + u*поперёк
+     grupo.push(piezaLugar(px,pz,u,v,-4.2,4.2,semilla+k*17+Math.round(поперёк*3)))
+    }
+   }
+  }
+ }
+ return grupo
+}
+function cargarNaberezhnaya(){
+ if(cargaNab||!esPavlodar)return
+ cargaNab=fetch('pavlodar-paisaje/indice.json').then(r=>r.ok?r.json():{celdas:{}}).then(async ind=>{
+  const celdas=ind.celdas||{}
+  const out={}
+  await Promise.all(Object.keys(celdas).map(async id=>{
+   try{
+    const r=await fetch('pavlodar-paisaje/'+id+'.json?v='+celdas[id])
+    const d=r.ok?await r.json():null
+    if(d&&d.senderos&&d.senderos.length)out[id]=d.senderos
+   }catch{}
+  }))
+  senderosNab=out
+  nabListos=true
+ }).catch(()=>{senderosNab={};nabListos=true})
+}
+function resolverLugar(t){
+ const L=t.b-t.a
+ if(L<5.5)return []
+ const vel=1.02+(t.semilla%11)*.035
+ return [{inicio:t.inicio,suelo:.289,tipo:t.semilla%4,x:t.x+t.a*t.u,z:t.z+t.a*t.v,u:t.x+t.b*t.u,v:t.z+t.b*t.v,len:L,f:(t.semilla%919)/460,vel,lugar:true}]
+}
+function cercaLugarPavl(x,z){
+ for(const h of HITOS){
+  if(h.categoria!=='mall'||!h.acceso)continue
+  const dx=h.acceso[0]-x,dz=h.acceso[1]-z
+  if(dx*dx+dz*dz<110*110)return true
+ }
+ const ci=Math.round(x/256),cj=Math.round((z+115)/256)
+ for(let i=ci-1;i<=ci+1;i++)for(let j=cj-1;j<=cj+1;j++){
+  const lista=SENDEROS_PAVLODAR[i+'_'+j]
+  if(!lista)continue
+  for(const linea of lista)for(const q of linea.pts||[]){
+   const dx=q[0]-x,dz=q[1]-z
+   if(dx*dx+dz*dz<90*90)return true
+  }
+ }
+ return false
+}
 function aceras(vecinas,p){
  const dx=p.x-centroX,dz=p.z-centroZ
- if(dx*dx+dz*dz<144&&vecinas.length===caminantes.size){
+ if(esPavlodar)cargarNaberezhnaya()
+ if(dx*dx+dz*dz<144&&vecinas.length===caminantes.size&&!(esPavlodar&&nabListos&&!lugaresPorCelda.size)){
   let estable=true
   for(const datos of vecinas)if(!caminantes.has(datos)){estable=false;break}
-  if(estable)return proximas
+  if(estable&&!(esPavlodar&&nabListos&&lugaresPorCelda.get('_nab')!==senderosNab))return proximas
  }
  centroX=p.x;centroZ=p.z
  const viasCambiaron=esPavlodar&&prepararViasPavl(vecinas)
@@ -1523,6 +1654,7 @@ function aceras(vecinas,p){
     const n=Math.ceil(L/31),u=(X-x)/L,v=(Z-z)/L
     for(let h=0;h<n;h++){
      const semilla=Math.abs(Math.round(x*437-z*89+h*211)),pareja=semilla%6===0
+     if(esPavlodar&&semilla%4)continue
      const a=h*L/n+1.64,b=(h+1)*L/n-1.64
      const ancho=pareja?.76:.89+semilla%5*.185
      const X0=x-v*ancho,Z0=z+u*ancho
@@ -1544,6 +1676,30 @@ function aceras(vecinas,p){
    t.rutas=recortarPoperek(resolverTramo(t))
   }
   incluir(t.rutas)
+ }
+ if(esPavlodar){
+  if(nabListos)lugaresPorCelda.set('_nab',senderosNab)
+  for(const datos of vecinas){
+   let grupo=lugaresPorCelda.get(datos)
+   if(!grupo||grupo.nab!==senderosNab){
+    if(grupo)for(const t of grupo)if(t.rutas)for(const q of t.rutas)if(q.g)retirar(q)
+    grupo=rutasLugares(datos,vecinas)
+    grupo.nab=senderosNab
+    lugaresPorCelda.set(datos,grupo)
+   }
+   for(const t of grupo){
+    if(!t.rutas){
+     if(t.x0>centroX+margen||t.x1<centroX-margen||t.z0>centroZ+margen||t.z1<centroZ-margen)continue
+     t.rutas=recortarPoperek(resolverLugar(t))
+    }
+    incluir(t.rutas)
+   }
+  }
+  for(const [datos,grupo] of lugaresPorCelda){
+   if(datos==='_nab'||vecinas.includes(datos))continue
+   for(const t of grupo)if(t.rutas)for(const q of t.rutas)if(q.g)retirar(q)
+   lugaresPorCelda.delete(datos)
+  }
  }
  return proximas
 }
@@ -1743,7 +1899,12 @@ export function vida(p,dt,now,vecinas,inicial=false){
  const zona=densidadZona(p.x,p.z,vecinas)
  if(p.movilidad)p.movilidad.zona=zona
  const factorPeatones=escalaPeatones*zona.peatones*(esPavlodar?factorPeatonesTiempo(zona.zona):1)
- const limiteActual=max(2,min(mobile?14:26,Math.round(limite*factorPeatones)))
+ let limiteActual=max(2,min(mobile?14:26,Math.round(limite*factorPeatones)))
+ // У входов ТЦ и в парках дневной лимит видимых пешеходов выше: иначе там видно не больше шести человек.
+ if(esPavlodar&&cercaLugarPavl(p.x,p.z)){
+  const ritmo=factorPeatonesTiempo('media')
+  limiteActual=max(limiteActual,Math.round((mobile?13:19)*ritmo))
+ }
  let cupoFrontal=max(1,limiteActual-(p.atienden|0)),cupoTrasero=max(1,Math.round((mobile?1:3)*factorPeatones))
  for(let i=0;i<cerca.length;i++){
   const q=cerca[i]

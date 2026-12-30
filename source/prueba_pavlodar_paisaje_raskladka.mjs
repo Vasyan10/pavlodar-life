@@ -149,6 +149,124 @@ for (const f of readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'indic
 }
 assert.ok(parkObj >= 20, 'мало объектов Парка влюблённых: ' + parkObj)
 assert.ok(arki >= 1, 'нет арок Парка влюблённых')
+// Центральный сквер: отдельные данные OSM, без повторной отрисовки существующих дорожек.
+const skverGeo = JSON.parse(readFileSync(new URL('../map-source/osm-centralnyy-skver.geojson', import.meta.url), 'utf8'))
+const skverFeat = id => skverGeo.features.find(f => f.properties.osm_id === id)
+assert.ok(skverFeat(57944029) && skverFeat(390862891), 'нет контура Центрального сквера или его фонтана')
+const skverPoly = skverFeat(57944029).geometry.coordinates[0].map(toXZ)
+const skverFontan = skverFeat(390862891).geometry.coordinates[0].map(toXZ)
+const skverPaths = skverGeo.features.filter(f => f.geometry.type === 'LineString' && f.properties.highway)
+  .map(f => ({id: f.properties.osm_id, pts: f.geometry.coordinates.map(toXZ)}))
+assert.ok(skverPaths.length >= 20, 'мало дорожек Центрального сквера в OSM')
+const skverBeds = new Map(skverGeo.features.filter(f => f.geometry.type === 'Polygon' &&
+  (f.properties.landuse === 'flowerbed' || ['flowerbed', 'garden'].includes(f.properties.leisure)))
+  .map(f => [f.properties.osm_id, f.geometry.coordinates[0].map(toXZ)]))
+const skverZoni = [], skverDerevyaIgry = [], skverDorogi = [], skverZdaniya = []
+{
+ const { gunzipSync } = await import('node:zlib')
+ for (const id of ['156_156', '156_157']) {
+  const raw = readFileSync(new URL('../dist/pavlodar/' + id + '.bin', import.meta.url))
+  const d = JSON.parse((raw[0] === 31 && raw[1] === 139 ? gunzipSync(raw) : raw).toString('utf8'))
+  for (const z of d[2]) if (z[0] === 5) {
+   const xs = z[1].map(p => p[0]), zs = z[1].map(p => p[1])
+   skverZoni.push({p: z[1], x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs)})
+  }
+  skverDerevyaIgry.push(...d[3]); skverDorogi.push(...d[0]); skverZdaniya.push(...d[1])
+ }
+}
+const skverCounts = {gazon: 0, ploshchad: 0, derevya: 0, skameyki: 0, fonari: 0, fontan: 0}
+const skverBenches = new Set()
+for (const f of readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'indice.json')) {
+ const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8'))
+ const bad = (kind, x, z, why) => problemy.push(f + ' Центральный сквер: ' + kind + ' (' + x.toFixed(2) + ',' + z.toFixed(2) + ') ' + why)
+ for (const s of d.senderos || []) for (const q of s.pts) {
+  if (vnutri(q[0], q[1], skverPoly)) bad('дорожка', q[0], q[1], 'повторно рисует дорожки игры')
+ }
+ for (const [x, z, w, l, kind] of d.skverPokrov || []) {
+  assert.ok(w > 0 && l > 0 && w <= 8 && l <= 8 && (kind === 0 || kind === 1), 'неверное покрытие Центрального сквера')
+  skverCounts[kind ? 'ploshchad' : 'gazon'] += w * l
+  if (!vnutri(x, z, skverPoly)) bad('покрытие', x, z, 'вне контура')
+  if (vnutri(x, z, skverFontan)) bad('покрытие', x, z, 'внутри фонтана')
+  const cell = Math.round(x / 256) + '_' + Math.round((z + 115) / 256) + '.json'
+  if (cell !== f) bad('покрытие', x, z, 'в чужой клетке')
+ }
+ const groups = [
+  ['дерево', d.skverDerevya || [], 0.8, 'derevya'],
+  ['скамейка', d.skverSkameyki || [], 0.95, 'skameyki'],
+  ['фонарь', d.skverFonari || [], 0.3, 'fonari'],
+  ['клумба', d.skverKlumby || [], 0.4, null],
+ ]
+ for (const [kind, arr, r, count] of groups) for (const o of arr) {
+  const [x, z] = o
+  if (count) skverCounts[count]++
+  if (!vnutri(x, z, skverPoly)) bad(kind, x, z, 'вне контура')
+  if (vnutri(x, z, skverFontan) || dline(x, z, skverFontan) < r) bad(kind, x, z, 'в фонтане')
+  for (const pp of skverPaths) {
+   const dd = dline(x, z, pp.pts)
+   if (dd < 1.2 + r - 0.02) bad(kind, x, z, 'на дорожке OSM ' + pp.id + ' (' + dd.toFixed(2) + ' м)')
+  }
+  if (skverZoni.some(q => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && vnutri(x, z, q.p))) bad(kind, x, z, 'на дорожке игры')
+  for (const v of skverDorogi) if (dline(x, z, v[3]) < v[0] / 100 + r) bad(kind, x, z, 'на дороге')
+  for (const b of skverZdaniya) if (b[3]?.length >= 3 && (vnutri(x, z, b[3]) || dline(x, z, [...b[3], b[3][0]]) < r)) bad(kind, x, z, 'в здании')
+  if (kind === 'дерево' && skverDerevyaIgry.some(t => Math.hypot(t[0] - x, t[1] - z) < 5.5)) bad(kind, x, z, 'дублирует дерево игры')
+  if (kind === 'клумба') {
+   const bed = skverBeds.get(o[2])
+   if (!bed || !vnutri(x, z, bed)) bad(kind, x, z, 'клумба отсутствует в OSM')
+  }
+  if (kind === 'скамейка' && o[3]) skverBenches.add(o[3])
+ }
+ for (const fn of d.skverFontan || []) {
+  skverCounts.fontan++
+  assert.equal(fn.osm, 390862891)
+  assert.equal(fn.pts.length, skverFontan.length, 'контур фонтана Центрального сквера изменён')
+  fn.pts.forEach((p, i) => assert.ok(Math.hypot(p[0] - skverFontan[i][0], p[1] - skverFontan[i][1]) < 0.02, 'фонтан Центрального сквера смещён'))
+ }
+}
+for (const f of skverGeo.features) if (f.properties.amenity === 'bench') {
+ assert.ok(skverBenches.has(f.properties.osm_id), 'нет скамейки OSM ' + f.properties.osm_id)
+}
+assert.ok(skverCounts.gazon > 15000 && skverCounts.ploshchad > 1000, 'мало газонов или площадки Центрального сквера')
+assert.ok(skverCounts.derevya >= 40 && skverCounts.skameyki >= 15 && skverCounts.fonari >= 15 && skverCounts.fontan === 1,
+ 'мало объектов Центрального сквера: ' + JSON.stringify(skverCounts))
+console.log('OK Центральный сквер:', skverCounts)
+
+// Арки Парка влюблённых центрируются по покрытию игры, стойки стоят вне покрытия.
+{
+ const src = readFileSync(new URL('../dist/paisajePavlodar.js', import.meta.url), 'utf8')
+ const part = (from, to) => {
+  const a = src.indexOf(from), b = src.indexOf(to, a)
+  assert.ok(a >= 0 && b > a, 'не найдена функция ' + from)
+  return src.slice(a, b)
+ }
+ const code = part('function enPoligono(', 'function enVia(') + part('function naDorozhkeIgry(', 'function construirEnGrupo(') +
+   part('function centrArki(', 'function crearInst(') + String.fromCharCode(10) + 'return centrArki'
+ const centr = new Function(code)()
+ const { gunzipSync } = await import('node:zlib')
+ let checked = 0
+ for (const f of readdirSync(dir).filter(f => f.endsWith('.json') && f !== 'indice.json')) {
+  const d = JSON.parse(readFileSync(new URL(f, dir), 'utf8'))
+  if (!d.arki?.length) continue
+  const raw = readFileSync(new URL('../dist/pavlodar/' + f.replace('.json', '.bin'), import.meta.url))
+  const game = JSON.parse((raw[0] === 31 && raw[1] === 139 ? gunzipSync(raw) : raw).toString('utf8'))
+  const paved = (x, z) => game[2].some(z0 => z0[0] === 5 && vnutri(x, z, z0[1]))
+  for (const original of d.arki) {
+   const a = centr(original, game[2]), nx = Math.cos(a.ang), nz = -Math.sin(a.ang)
+   assert.ok(paved(a.x, a.z), 'центр арки не на покрытии игры')
+   for (const sg of [-1, 1]) {
+    const x = a.x + nx * a.w / 2 * sg, z = a.z + nz * a.w / 2 * sg
+    for (const u of [-.15, 0, .15]) for (const v of [-.15, 0, .15]) {
+     assert.ok(!paved(x + nx * u + Math.sin(a.ang) * v, z + nz * u + Math.cos(a.ang) * v), 'стойка арки на покрытии игры: ' + a.osm)
+    }
+   }
+   const reach = sg => { let t = 0; while (t < 10 && paved(a.x + nx * sg * (t + .1), a.z + nz * sg * (t + .1))) t += .1; return t }
+   assert.ok(Math.abs(reach(1) - reach(-1)) < .5, 'арка не по центру покрытия игры: ' + a.osm)
+   checked++
+  }
+ }
+ assert.equal(checked, 2, 'должны быть проверены обе арки')
+ console.log('OK арки: центр по покрытию игры, стойки вне покрытия')
+}
+
 if (problemy.length) { console.error(problemy.slice(0, 40).join('\n')); console.error('всего проблем:', problemy.length) }
 assert.equal(problemy.length, 0, 'объекты ландшафта перекрывают проходы, велодорожки или фонтаны')
 console.log('OK raskladka: проверено объектов', n, 'проходов', prohody.length, 'велодорожек', velo.length, 'фонтанов', fontCount)

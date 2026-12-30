@@ -11,6 +11,9 @@ import {adaptarMisiones} from './pavlodarJugable.js'
 //  seguir   seguir a un carro del tráfico sin perderlo ni pegarse
 // Opciones: limite (total), sinChoques y domicilio (paga según el carro).
 import {puntoMini} from './personajes.js'
+import {MISION_INICIAL,progresoInicial,completarLlegadaInicial} from './inicio.js'
+import {distancia} from './cartografia.js'
+import {etiquetaLugar,marcarLugar} from './lugaresJuego.js'
 import {leerPartida,guardarPartida} from './almacenCuenta.js'
 import {arsenal,pesos} from './arsenal.js'
 import {traffic} from './cars.js'
@@ -83,7 +86,9 @@ const RADIO=14,CLAVE='bogotown.misiones',EMBUDO='bogotown.embudo'
 // (En los mapas el destino viaja como '#ffdb61' y cartografia.colorMapa lo pinta turquesa.)
 const MORADO=0xb05cff,DESTINO=0x64f5e0
 
-export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
+export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar,inicio=false}){
+ const progreso=inicio?progresoInicial():null
+ let inicial=progreso?.paso===MISION_INICIAL.pasos[0].id?MISION_INICIAL.pasos[0]:null
  let guardado={}
  try{guardado=JSON.parse(leerPartida('misiones'))||{}}catch{}
  let hechas=new Set((Array.isArray(guardado.hechas)?guardado.hechas:[]).filter(id=>MISIONES.some(m=>m.id===id)))
@@ -125,7 +130,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
  document.head.appendChild(estilo)
  const panel=document.createElement('button')
  panel.id='mision';panel.title=tr('Misión actual')
- panel.onclick=e=>{e.stopPropagation();if(actual)cancelar();else say(tr('Busca los puntos morados del mapa y habla con la persona.'))}
+ panel.onclick=e=>{e.stopPropagation();if(actual)cancelar();else if(inicial)say(texto(inicial));else say(tr('Busca los puntos morados del mapa y habla con la persona.'))}
  hud.appendChild(panel)
  const cuadro=document.createElement('div')
  cuadro.id='charla';cuadro.hidden=true
@@ -164,13 +169,14 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
   return []
  }
  function colocarMetas(){
-  const lista=destinos()
+  const lista=actual?destinos():inicial?[inicial.lugar]:[]
   metas.forEach((g,i)=>{const d=lista[i];g.visible=!!d;if(d){g.position.set(d.x,altura(d.x,d.z),d.z)}})
   api.sucio=true
  }
  function texto(s){
   if(s.tipo==='carro')return segun(tr('Consigue un carro (E junto a uno)'),tr('Consigue un carro (Y junto a uno)'))
   if(s.tipo==='varios')return tr('{texto} · faltan {n}',{texto:tr(s.texto)||tr('Pasa por todos los puntos'),n:pendientes.size})
+  if(s.lugarId)return tr(s.texto,{lugar:etiquetaLugar(s.lugarId)})
   return tr(s.texto)||tr('Llega a {lugar}',{lugar:tr(lugar(s.lugar).nombre)})
  }
 
@@ -205,6 +211,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
   colocarMetas();pintar()
  }
  function limpiarPaso(){seguido=null;flecha.visible=false}
+ function restaurarInicial(){actual=null;colocarMetas()}
  function avanzar(){
   paso++
   if(paso>=actual.pasos.length)return completar()
@@ -214,7 +221,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
   const m=actual
   if(charla)cerrarCharla()
   if(m)anotar(m.id,'fallos')
-  actual=null;limpiarPaso();for(const g of metas)g.visible=false;api.sucio=true
+  limpiarPaso();restaurarInicial()
   say(motivo||tr('Misión cancelada. {nombre} te sigue esperando.',{nombre:tr(m?.personaje.nombre||'El personaje')}));pintar()
  }
  function completar(){
@@ -227,13 +234,16 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
   if(hechas.size>=MISIONES.length){hechas.clear();extra=tr(' · ¡Hiciste todos los encargos! Vuelven a empezar.')}
   guardar();arsenal.sumar(pago);anotar(m.id,'logros');alCompletar?.(m.id)
   say(tr('¡Misión cumplida! +{plata}',{plata:pesos(pago)})+extra)
-  actual=null;limpiarPaso();for(const g of metas)g.visible=false;api.sucio=true;pintar()
+  limpiarPaso();restaurarInicial();pintar()
  }
 
  let ultimoPanel=''
  function pintar(dist){
   let html
-  if(!actual){
+  if(!actual&&inicial){
+   const d=dist??Math.hypot(inicial.lugar.x-p.x,inicial.lugar.z-p.z)
+   html=`<b>${tr(MISION_INICIAL.titulo)}</b><div class="obj">${texto(inicial)}</div><div class="meta"><span>${distancia(d)}</span></div>`
+  }else if(!actual){
    html=`<b>${tr('Misiones')}</b><div class="obj"><span class="morado">● ${tr('{n} encargos en los puntos morados',{n:MISIONES.filter(m=>!hechas.has(m.id)).length})}</span></div>`
   }else{
    const s=actual.pasos[paso]
@@ -243,10 +253,27 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
    const n=actual.pasos.length
    html=`<b>${tr(actual.titulo)}</b><div class="obj">${texto(s)}</div><div class="meta"><span>${n>1?tr('Paso {n} de {total}',{n:paso+1,total:n}):''}${n>1&&dist!=null?' · ':''}${dist!=null?Math.round(dist)+' m':''}</span>${tiempo}</div>`
   }
-  if(html!==ultimoPanel){panel.classList.toggle('activa',!!actual);panel.innerHTML=html;ultimoPanel=html}
+  if(html!==ultimoPanel){panel.classList.toggle('activa',!!actual||!!inicial);panel.innerHTML=html;ultimoPanel=html}
  }
 
  api.actualizar=(dt,now)=>{
+  if(inicial){
+   const d=Math.hypot(inicial.lugar.x-p.x,inicial.lugar.z-p.z)
+   if(d<=inicial.radio){
+    // No se termina si no se pudo guardar.
+    if(completarLlegadaInicial()){
+     inicial=null;if(!actual)colocarMetas()
+     anotar(MISION_INICIAL.id,'logros');alCompletar?.(MISION_INICIAL.id)
+     const marcado=marcarLugar('centroTrabajo')
+     say(marcado
+      ?tr('Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}. Ruta marcada.',{lugar:etiquetaLugar('centroTrabajo')})
+      :tr('Llegaste al АвтоЦОН. El examen estará disponible pronto. Mientras tanto, trabaja de repartidor (K en moto o bicicleta) o de taxista: {lugar}.',{lugar:etiquetaLugar('centroTrabajo')}))
+    }
+   }else if(!actual){
+    const k=1+.12*Math.sin(now/260)
+    for(const g of metas){g.userData.aro.scale.set(k,k,k);g.userData.columna.material.opacity=.2+.1*Math.sin(now/400)}
+   }
+  }
   if(!actual){pintar();return}
   const s=actual.pasos[paso]
   const k=1+.12*Math.sin(now/260)
@@ -301,6 +328,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
   api.sucio=false
   if(!actual){
    for(const q of gente)if(disponible(q))puntoMini(map,p,q.g.position.x,q.g.position.z,scale,'#b05cff')
+   if(inicial){puntoMini(map,p,inicial.lugar.x,inicial.lugar.z,scale,'#ffdb61',true);api.sucio=true}
    return
   }
   for(const d of destinos())puntoMini(map,p,d.x,d.z,scale,'#ffdb61',true)
@@ -312,9 +340,14 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas,alCompletar}){
  // Puntos para el plano grande de la ciudad (G)
  api.puntos=()=>{
   if(actual)return destinos().map(d=>({...d,nombre:tr(d.nombre),color:'#ffdb61',clave:true}))
-  return gente.filter(disponible).map(q=>({x:q.g.position.x,z:q.g.position.z,nombre:tr(q.nombre),color:'#b05cff'}))
+  const normales=gente.filter(disponible).map(q=>({x:q.g.position.x,z:q.g.position.z,nombre:tr(q.nombre),color:'#b05cff'}))
+  return inicial?[{...inicial.lugar,nombre:etiquetaLugar('autoczon'),color:'#ffdb61',clave:true},...normales]:normales
  }
+ // El encargo inicial no bloquea otras misiones, trabajos ni viajes.
+ Object.defineProperty(api,'inicial',{get:()=>!!inicial})
+ api.rutaInicial=()=>!actual&&inicial?{x:inicial.lugar.x,z:inicial.lugar.z,nombre:etiquetaLugar('autoczon'),color:'#7c3aed',fuente:'misionInicial'}:null
 
+ if(inicial)colocarMetas()
  pintar()
  return api
 }

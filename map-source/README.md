@@ -70,3 +70,7 @@ python source/versionar_modulos.py
 ~~~
 
 При сборке из `.gpkg` компилятор автоматически использует файлы из `map-source/`.
+
+### `pavlodar_osm_crossings.json.gz`
+
+Наземные пешеходные переходы: узлы `highway=crossing` (563) и линии `footway=crossing` (342), а также пешеходные мосты и тоннели для исключения разноуровневых переходов. Получено 30 декабря 2026 года через `https://maps.mail.ru/osm/tools/overpass/api/interpreter`; данные OSM на 2026-12-30T13:30:29Z (мосты и тоннели — 13:31:30Z). Запросы в границах карты (52.1931, 76.8599, 52.4504, 77.2049) записаны в полях `query` и `grade_query`. `nodes`: `[id, lat, lon, теги]`; `ways` и `grade_separated`: `[id, узлы, [[lat, lon], …], теги]` (у `grade_separated` перед id стоит тип элемента). Оставлены только теги, нужные для переходов. Слой `d[7]` клеток заполняет `source/pavlodar/cruces.py`. © OpenStreetMap contributors, ODbL 1.0.
