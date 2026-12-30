@@ -1,3 +1,5 @@
+import {factorAutosTiempo} from './horaKazajstan.js'
+import {esPavlodar} from './pavlodarMundo.js'
 import {cierre} from './calzadaCerrada.js'
 // Tráfico ligero. Los circuitos se comparten con los carros, pero cada piloto
 // decide su velocidad y su posición lateral. El jugador conserva sus monturas.
@@ -251,7 +253,7 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
  const enVista=(dx,dz)=>dx*fx+dz*fz+8>hypot(dx,dz)*.45
  // Sin piloto, la montura queda en el suelo hasta que alguien la levante.
  if(m.monturas)for(const q of m.monturas)if(q.vuelco&&!q.vuelco.quieta)recuperar(q,p,dt,bloqueo,pose)
- const limiteLigeros=max(2,Math.round(m.ligeros.length*escalaRodantes*(m.zona?.autos??1)))
+ const limiteLigeros=max(1,Math.round(m.ligeros.length*escalaRodantes*(m.zona?.autos??1)*(esPavlodar?factorAutosTiempo():1)))
  let activosLigeros=0
  for(const o of m.ligeros)if(o.activo)activosLigeros++
  for(const q of m.ligeros){
@@ -268,6 +270,9 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
    if(q.vuelco.t>20&&!enVista(dx,dz)){restaurar(q);q.activo=q.obj.visible=false;q.ruta=null}
   }
   if(q.vuelco){recuperar(q,p,dt,bloqueo,pose);continue}
+  if(q.activo&&q!==p.seat&&activosLigeros>limiteLigeros&&!enVista(q.x-p.x,q.z-p.z)){
+   q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--;continue
+  }
   const nuevo=!q.activo,bici=q.tipo==='bike'
   if(nuevo){
    if(activosLigeros>=limiteLigeros)continue
@@ -281,7 +286,7 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
   if(!nuevo&&!q.enFila&&q.marcha<.3){
    q.parado=(q.parado||0)+dt
    const distP=hypot(q.x-p.x,q.z-p.z)
-   if(q.parado>5.5&&(distP>20||!enVista(q.x-p.x,q.z-p.z))){
+   if(q.parado>5.5&&!enVista(q.x-p.x,q.z-p.z)){
     q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--;continue
    }
   }else if(!nuevo&&q.marcha>=.3)q.parado=0
@@ -296,7 +301,7 @@ export function circular(p,dt,fuera,iniciar,muestra,bloqueo,pose,trazar,inicial=
   const d=q.d+min(q.marcha*dt,q.hastaRojo??Infinity)
   if(!nuevo&&!(q.fuera?muestra(q,d):trazar(q,d))){
    const distP=hypot(q.x-p.x,q.z-p.z)
-   if(distP>20||!enVista(q.x-p.x,q.z-p.z)){q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--}
+   if(!enVista(q.x-p.x,q.z-p.z)){q.activo=q.obj.visible=false;q.ruta=null;activosLigeros--}
    else{q.marcha=0;q.parado=(q.parado||0)+dt}
    continue
   }

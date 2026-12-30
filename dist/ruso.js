@@ -984,5 +984,18 @@ export default {
   "Más tráfico en avenidas y calles principales.": "Более плотный поток на проспектах и главных улицах.",
   "Poca gente en las aceras.": "Мало пешеходов на тротуарах.",
   "Más gente cerca de tiendas y centros comerciales.": "Больше людей у ТЦ и крупных магазинов, меньше в тихих кварталах.",
-  "Calles muy concurridas, sobre todo en zonas comerciales.": "Много людей на улицах, особенно возле торговых центров."
+  "Calles muy concurridas, sobre todo en zonas comerciales.": "Много людей на улицах, особенно возле торговых центров.",
+  "La cantidad de tráfico y peatones sigue la hora de Pavlodar: más en las horas punta de los días laborables, menos de día y poca de noche.": "Количество машин и пешеходов зависит от времени в Павлодаре: больше в час пик по будням, меньше днём и мало ночью.",
+  "Hora de Pavlodar: {hora} ({dia}, {periodo})": "Время в Павлодаре: {hora} ({dia}, {periodo})",
+  "de noche": "ночь",
+  "por la mañana": "утро",
+  "de día": "день",
+  "por la tarde": "вечер",
+  "domingo": "воскресенье",
+  "lunes": "понедельник",
+  "martes": "вторник",
+  "miércoles": "среда",
+  "jueves": "четверг",
+  "viernes": "пятница",
+  "sábado": "суббота"
 }

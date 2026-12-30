@@ -359,5 +359,18 @@ export default {
   "Más tráfico en avenidas y calles principales.": "Даңғылдар мен басты көшелерде тығызырақ қозғалыс.",
   "Poca gente en las aceras.": "Тротуарларда адам аз.",
   "Más gente cerca de tiendas y centros comerciales.": "СО мен ірі дүкендер маңында адам көбірек, тыныш аудандарда азырақ.",
-  "Calles muy concurridas, sobre todo en zonas comerciales.": "Көшелерде, әсіресе сауда аймақтарында адам өте көп."
+  "Calles muy concurridas, sobre todo en zonas comerciales.": "Көшелерде, әсіресе сауда аймақтарында адам өте көп.",
+  "La cantidad de tráfico y peatones sigue la hora de Pavlodar: más en las horas punta de los días laborables, menos de día y poca de noche.": "Көлік пен жаяу жүргіншілер саны Павлодар уақытына байланысты: жұмыс күндері қарбалас сағатта көбірек, күндіз азырақ, түнде аз.",
+  "Hora de Pavlodar: {hora} ({dia}, {periodo})": "Павлодар уақыты: {hora} ({dia}, {periodo})",
+  "de noche": "түн",
+  "por la mañana": "таңертең",
+  "de día": "күндіз",
+  "por la tarde": "кеш",
+  "domingo": "жексенбі",
+  "lunes": "дүйсенбі",
+  "martes": "сейсенбі",
+  "miércoles": "сәрсенбі",
+  "jueves": "бейсенбі",
+  "viernes": "жұма",
+  "sábado": "сенбі"
 }

@@ -3,6 +3,8 @@ import {prepararCupe} from './coupe.js'
 import {inflar} from './inflar.js'
 import {altura} from './relieve.js'
 import {densidadZona} from './movilidad.js'
+import {factorPeatonesTiempo} from './horaKazajstan.js'
+import {esPavlodar} from './pavlodarMundo.js'
 import {invasionTM} from './carrilTM.js'
 import {bloqueoTM} from './pisoTM.js'
 import {hueco94,islote94} from './hundido.js'
@@ -1642,7 +1644,7 @@ export function vida(p,dt,now,vecinas,inicial=false){
  consultaPeatones.x=Infinity;consultaPeatones.preparada=false
  const zona=densidadZona(p.x,p.z,vecinas)
  if(p.movilidad)p.movilidad.zona=zona
- const factorPeatones=escalaPeatones*zona.peatones
+ const factorPeatones=escalaPeatones*zona.peatones*(esPavlodar?factorPeatonesTiempo(zona.zona):1)
  const limiteActual=max(2,min(mobile?14:26,Math.round(limite*factorPeatones)))
  let cupoFrontal=max(1,limiteActual-(p.atienden|0)),cupoTrasero=max(1,Math.round((mobile?1:3)*factorPeatones))
  for(let i=0;i<cerca.length;i++){

@@ -820,5 +820,18 @@ export default {
   "Más tráfico en avenidas y calles principales.": "Heavier traffic on avenues and main streets.",
   "Poca gente en las aceras.": "Few people on the sidewalks.",
   "Más gente cerca de tiendas y centros comerciales.": "More people near shops and shopping centers.",
-  "Calles muy concurridas, sobre todo en zonas comerciales.": "Busy sidewalks, especially around shopping areas."
+  "Calles muy concurridas, sobre todo en zonas comerciales.": "Busy sidewalks, especially around shopping areas.",
+  "La cantidad de tráfico y peatones sigue la hora de Pavlodar: más en las horas punta de los días laborables, menos de día y poca de noche.": "Traffic and pedestrians follow Pavlodar time: more at rush hour on weekdays, fewer during the day and few at night.",
+  "Hora de Pavlodar: {hora} ({dia}, {periodo})": "Pavlodar time: {hora} ({dia}, {periodo})",
+  "de noche": "night",
+  "por la mañana": "morning",
+  "de día": "daytime",
+  "por la tarde": "evening",
+  "domingo": "Sunday",
+  "lunes": "Monday",
+  "martes": "Tuesday",
+  "miércoles": "Wednesday",
+  "jueves": "Thursday",
+  "viernes": "Friday",
+  "sábado": "Saturday"
 }

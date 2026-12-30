@@ -1,4 +1,5 @@
 import {esPavlodar,PAVLODAR,PARADAS} from './pavlodarMundo.js'
+import {horaKazajstan,tiempoKazajstan,factoresActuales} from './horaKazajstan.js'
 import {R,ritmo,FIJAS,calidadGuardada} from './nivelGrafico.js'
 import {uso,claseVehiculo} from './uso.js'
 import {sereno} from './luzDelDia.js'
@@ -31,7 +32,7 @@ import {tocaVehiculo,calleCercana,estacionar,cabeAuto,patrullas,ejeCercano} from
 import {aparicion,zonaAlAzar,puntoEn} from './aparicion.js'
 import {altura,cargarRelieve,cargarPagina,pendiente,asentar} from './relieve.js'
 import {cerros} from './cerros.js'
-import {suavizado,hour,horaLocal,cambiarAngular,lenteReferencia,enfocar,lenteActual,lighting} from './render.js'
+import {suavizado,hour,horaLocal,horaManualURL,cambiarAngular,lenteReferencia,enfocar,lenteActual,lighting} from './render.js'
 import {cine,lentePara,acercarLente,toma,rezago,brazo} from './lente.js'
 import {actualizarTramos,materialTela} from './tramos.js'
 import {anticiparExcavacion} from './desniveles.js'
@@ -860,6 +861,24 @@ selector('peatones',modoPeatones,{
  try{localStorage.setItem(clavePeatones,v)}catch{}
  fijarDensidadPeatones(v)
 })
+// Nota bajo el menú de tráfico: la densidad sigue la hora de Pavlodar.
+if(esPavlodar){
+ const caja=document.querySelector('#menuTrafico .opciones')?.parentNode
+ if(caja){
+  const nota=document.createElement('small'),reloj=document.createElement('small')
+  nota.id='notaHoraTrafico';reloj.id='relojTrafico'
+  nota.textContent=tr('La cantidad de tráfico y peatones sigue la hora de Pavlodar: más en las horas punta de los días laborables, menos de día y poca de noche.')
+  caja.append(nota,reloj)
+  const periodos={noche:tr('de noche'),manana:tr('por la mañana'),dia:tr('de día'),tarde:tr('por la tarde')}
+  const dias=[tr('domingo'),tr('lunes'),tr('martes'),tr('miércoles'),tr('jueves'),tr('viernes'),tr('sábado')]
+  setInterval(()=>{
+   if($('#help').hidden)return
+   const t=tiempoKazajstan(),f=factoresActuales(),dos=n=>String(n).padStart(2,'0')
+   const per=t.hora<6||t.hora>=22?'noche':t.hora<11?'manana':t.hora<17?'dia':'tarde'
+   reloj.textContent=tr('Hora de Pavlodar: {hora} ({dia}, {periodo})',{hora:dos(t.horas)+':'+dos(t.minutos),dia:dias[t.dia],periodo:periodos[per]})
+  },1000)
+ }
+}
 selector('ciclovia',modoCiclovia,{real:tr('Domingos y festivos, de 7 a. m. a 2 p. m., como en Bogotá.'),siempre:tr('Abierta todos los días, a cualquier hora.'),
  no:tr('Sin ciclovía: todas las calles con carros.')},v=>{
  modoCiclovia=v
@@ -900,9 +919,26 @@ if(probar){
 document.addEventListener('visibilitychange',()=>{suavizado.invalidar();contador?.reiniciar()})
 renderer.domElement.addEventListener('webglcontextrestored',suavizado.invalidar)
 const horaControl=$('#hora'),horaTexto=$('#horaTexto')
+// Hora de Pavlodar: mientras el jugador no mueva el control de hora, el reloj y la luz siguen el tiempo real de Pavlodar.
+let horaAutomatica=esPavlodar&&!horaManualURL,horaPuesta=horaLocal,revisionReloj=0
+function seguirHoraKazajstan(now){
+ if(!horaAutomatica||now<revisionReloj)return
+ revisionReloj=now+1000
+ if(horaLocal!==horaPuesta){horaAutomatica=false;return}
+ const h=horaKazajstan()
+ if(Math.abs(h-horaLocal)>1/120){
+  lighting(h);horaPuesta=horaLocal
+  $('#luz').textContent=tr(h>=16?'Ver de día':'Ver al atardecer')
+ }
+ if(paused){horaControl.value=Math.round(horaLocal*2)/2;indicarHora(horaLocal)}
+}
+// Para pruebas: estado del reloj.
+globalThis.__relojPavlodar=()=>({automatica:horaAutomatica,horaLocal,kz:tiempoKazajstan(),factores:factoresActuales()})
 let esperaHora
 function indicarHora(h){
- const texto=region==='ru-RU'||region==='kk-KZ'?String(Math.floor(h)%24).padStart(2,'0')+(h%1?':30':':00'):tr(h<12?'{h} a. m.':'{h} p. m.',{h:(Math.floor(h)%12||12)+(h%1?':30':':00')})
+ // Con el reloj de Pavlodar se muestran los minutos reales; el control manual sigue en pasos de media hora.
+ const m=Math.round((h%1)*60),mm=':'+String(m===60?0:m).padStart(2,'0'),hh=Math.floor(h+(m===60?.5:0))%24
+ const texto=region==='ru-RU'||region==='kk-KZ'?String(hh).padStart(2,'0')+mm:tr(h<12?'{h} a. m.':'{h} p. m.',{h:(hh%12||12)+mm})
  horaTexto.textContent=texto
  horaControl.setAttribute('aria-valuetext',texto)
 }
@@ -916,18 +952,19 @@ function aplicarHora(){
  if(paused)draw(null,null,avioneta)
 }
 horaControl.oninput=()=>{
+ horaAutomatica=false
  indicarHora(horaControl.valueAsNumber)
  clearTimeout(esperaHora)
  esperaHora=setTimeout(aplicarHora,140)
 }
 horaControl.onchange=aplicarHora
 function pause(){
- if(paused){aplicarHora();$('#sinMando').hidden=true}
+ if(paused){aplicarHora();if(horaAutomatica)indicarHora(horaLocal);$('#sinMando').hidden=true}
  else{
   // Lo que con mando sólo vive en la interfaz, repetido en la pausa.
   $('#salaMando').hidden=!$('#abrirSala');$('#chatMando').hidden=$('#chat .abrir')?.hidden!==false
   $('#cancelarMando').hidden=!$('#mision')?.classList.contains('activa')
-  horaControl.value=horaLocal;$('#zoomMando').value=escalaMini
+  horaControl.value=Math.round(horaLocal*2)/2;$('#zoomMando').value=escalaMini
   indicarHora(horaLocal)
  }
  mostrarFiltro()
@@ -1289,6 +1326,7 @@ function tick(now){
   requestAnimationFrame(tick);return
  }
  const dt=cargaInicial.hidden?max(0,min(.09,(now-then)/1000)):1/60;then=now
+ seguirHoraKazajstan(now)
  const inicioTick=medicionVuelo?performance.now():0
  // Desde lo alto no se distinguen carros ni peatones. Su reloj se detiene hasta bajar.
  const quieta=sinVida||!!avioneta?.lejosDeLaCalle()

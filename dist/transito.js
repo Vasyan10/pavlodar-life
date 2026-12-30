@@ -1,4 +1,6 @@
 import {numeroCarriles} from './demarcacion.js'
+import {factorAutosTiempo} from './horaKazajstan.js'
+import {esPavlodar} from './pavlodarMundo.js'
 // Reutiliza los coches del núcleo en las calles de los sectores cercanos.
 import {traffic,cars,moveTraffic,mostrarAutos} from './cars.js'
 import {ubicarAuto,cabeAuto} from './espacio.js'
@@ -33,17 +35,8 @@ const DENSIDADES_TRANSITO={
 let densidadTransito='normal'
 export function fijarDensidadTransito(nivel){
  if(!(nivel in DENSIDADES_TRANSITO))return
+ // Только запоминаем уровень: лишние машины убирает simular, и лишь вне поля зрения.
  densidadTransito=nivel
- const cfg=DENSIDADES_TRANSITO[densidadTransito]
- const limite=max(2,Math.round(traffic.length*cfg.escala))
- let localesActivos=0
- for(const r of circulando.values())if(r.tipo<=1)localesActivos++
- for(const [q,r] of circulando){
-  if(circulando.size<=limite&&(r.tipo>1||localesActivos<=cfg.locales))break
-  if(q.ambulancia||q.bus)continue
-  if(r.tipo<=1&&localesActivos>cfg.locales){ocultar(q);localesActivos--;continue}
-  if(circulando.size>limite)ocultar(q)
- }
 }
 let fx=0,fz=-1
 let nodos=new Map(),revisionVial=0
@@ -931,9 +924,24 @@ function simular(p,dt,vecinas){
   let disponibles=traffic.length-quedanNucleo-desplazados.length
   // Las ambulancias sin turno no cuentan: si no, se buscaría puesto para ellas todo el tiempo.
   for(const q of ambulancias)if(!q.turno&&q!==p.seat&&q.exterior&&q.desplazado!==true)disponibles--
-  const metaAutos=max(2,min(traffic.length,Math.round(traffic.length*cfgDensidad.escala*zona.autos)))
-  const metaLocales=max(2,Math.round(cfgDensidad.locales*zona.autos))
+  // Множитель времени Павлодара поверх уровня игрока и плотности района.
+  const tiempo=esPavlodar?factorAutosTiempo():1
+  const metaAutos=max(2,min(traffic.length,Math.round(traffic.length*cfgDensidad.escala*zona.autos*tiempo)))
+  const metaLocales=max(1,Math.round(cfgDensidad.locales*zona.autos*tiempo))
   let cupo=max(0,min(disponibles,metaAutos-quedanNucleo-desplazados.length))
+  // Если машин больше цели (ночь, смена уровня), убираем только те, что далеко или вне поля зрения.
+  if(circulando.size>cupo+quedanNucleo){
+   const sobran=[]
+   for(const [q,r] of circulando){
+    if(q===p.seat||q.ambulancia||q.bus||q.pool&&(q.desplazado||q.salud<=0))continue
+    const d2=(q.x-p.x)**2+(q.z-p.z)**2
+    if(d2<40**2||enVista(q.x,q.z,p)&&d2<260**2)continue
+    sobran.push([d2,q])
+   }
+   sobran.sort((a,b)=>b[0]-a[0])
+   let exceso=circulando.size-cupo-quedanNucleo
+   for(const [,q] of sobran){if(exceso--<=0)break;ocultar(q)}
+  }
   let localesActivos=0
   for(const r of circulando.values())if(r.tipo<=1)localesActivos++
   // Al avanzar, descartar propuestas viejas que ya quedaron atrás.
@@ -981,7 +989,8 @@ function simular(p,dt,vecinas){
   if(q===p.seat||q.pool&&(q.desplazado||q.salud<=0)){circulando.delete(q);continue}
   const distancia2=(q.x-p.x)**2+(q.z-p.z)**2,rutaCorta=r.l-r.d<4
   // La que va con sirena sigue hasta que casi no se oye: si no, el sonido se corta de golpe.
-  const atascadoLejos=fuera&&!q.enFila&&(rutaCorta&&!r.siguiente&&r.parado>3&&distancia2>22**2||r.parado>12&&distancia2>30**2)
+  // Застрявшую машину убираем, только если её не видно: иначе она исчезает на глазах у игрока.
+  const atascadoLejos=fuera&&!q.enFila&&!enVista(q.x,q.z,p)&&(rutaCorta&&!r.siguiente&&r.parado>3&&distancia2>22**2||r.parado>12&&distancia2>30**2)
   if(distancia2>distanciaDibujo2||atascadoLejos||distancia2>25**2&&(!fuera||distancia2>(q.emergencia?235:enMarcha?88:133)**2||rutaCorta||r.parado>5)&&!enVista(q.x,q.z,p)){
    if(fuera||q.pool)ocultar(q)
    else{devolver(q);repintar=true}
