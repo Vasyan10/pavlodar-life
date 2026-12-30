@@ -110,17 +110,26 @@ function risunokTipa(tip,cvet){
   const krasnyy=k(KRASNYY)
   return (q,verh)=>verh||q.pervyy||!q.balkon&&q.m3===1?krasnyy:null
  }
- if(tip===2||tip===3){
-  const zheltyy=k(0xe3bf3c),zelenyy=k(0x1f5a3c),krysha=k(0x3a3d40),magazin=k(0xa8322a),cokol=k(0x6e3a2c)
+ if(tip===2){
+  const zheltyy=k(0xe3bf3c),zelenyy=k(0x1f5a3c),krysha=k(0x3a3d40)
   return q=>{
-   if(q.etazh===0){
-    if(tip===2)return null
-    return q.vysota<.2*q.paso?cokol:magazin
-   }
+   if(q.etazh===0)return null
    if(q.verhPolosa)return krysha
    // Вертикальные полосы вставок через пролёт: жёлтые и тёмно-зелёные прямоугольники чередуются по этажам.
    if(q.balkon||q.bahia%2===0)return null
    return (q.bahia+q.etazh)%2===0?zheltyy:zelenyy
+  }
+ }
+ if(tip===3){
+  const zheltyy=k(0xe3bf3c),zelenyy=k(0x3f7350),magazin=k(0xa8322a),cokol=k(0x6e3a2c)
+  return q=>{
+   if(q.etazh===0)return q.vysota<.2*q.paso?cokol:magazin
+   // Торец преимущественно белый; на длинном фасаде сплошные белые, жёлтые и зелёные вертикали.
+   if(!q.dlinnaya)return q.indeks%3===1?zheltyy:null
+   const m=q.indeks%8
+   if(m===1||m===2||m===5)return zheltyy
+   if(m===7)return zelenyy
+   return null
   }
  }
  if(tip===6){
@@ -137,23 +146,25 @@ function risunokTipa(tip,cvet){
   const kirpich=k(0xa8503c),belyy=k(0xe8e4dc)
   return q=>{
    if(q.verhPolosa)return kirpich
-   const niz=q.etazh<=2
-   if(niz)return kirpich
-   // Верх белый; углы и отдельные вертикальные полосы кирпично-красные.
-   if(q.kray||!q.balkon&&q.m3===1)return kirpich
+   if(q.etazh<=2)return kirpich
+   // Верх преимущественно белый: одна кирпичная полоса на шесть пролётов, углы кирпичные только на длинных стенах.
+   if(q.dlinnaya&&q.kray)return kirpich
+   if(q.indeks%6===3)return kirpich
    return belyy
   }
  }
  return null
 }
 
-export function raskroyFasad(b,cvetSteny,alto,paso,serie=0,estilo=0,tip=5){
+export function raskroyFasad(b,cvetSteny,alto,paso,serie=0,estilo=0,tip=5,ring=null){
  const kraska=risunokTipa(tip,cvetSteny)
  if(!kraska)return null
  const face=b.face
  const plantas=Math.max(1,Math.round((alto-NIZ-.27)/paso))
  // Верхний пояс типа 5 — над окнами верхнего этажа (раньше начинался посередине 9-го этажа и резал окна).
  const poyasNiz=alto-.27-.12*paso
+ const parapet=alto-.27-.08*paso // на высоте 0.92 верхнего этажа; окна жилых домов заканчиваются не выше 0.863
+ const storony=ring&&(tip===3||tip===7)?ring.map((a,i)=>{const e=ring[(i+1)%ring.length];return {a,e,L:Math.hypot(e[0]-a[0],e[1]-a[1])}}):[]
  const liniya=k=>NIZ+k*paso
  b.face=function(m,p,c,uv,norms){
   if(m!=='urbano'||c!==cvetSteny||norms||!Array.isArray(p)||p.length!==4||!uv||uv.length<8)return face.call(b,m,p,c,uv,norms)
@@ -185,9 +196,15 @@ export function raskroyFasad(b,cvetSteny,alto,paso,serie=0,estilo=0,tip=5){
    razrez(NIZ+paso*.98)
    razrez(poyasNiz)
   }else{
-   for(let k=1;k<plantas;k++)razrez(liniya(k))
+   // Режем только там, где цвет меняется по высоте.
+   if(tip===2)for(let k=1;k<plantas;k++)razrez(liniya(k))
+   else for(const k of tip===3?[1]:tip===6?[3,4]:[3])if(k<plantas)razrez(liniya(k))
    if(tip===3)razrez(NIZ+.2*paso) // красно-коричневый цоколь под магазинами
-   if(tip===2)razrez(alto-.27-.08*paso) // тёмный край плоской крыши
+   if(tip===2)razrez(parapet) // тёмный край плоской крыши
+   if(tip===6||tip===7){
+    // Парапет узкий относительно высоких стен, поэтому порог задан в метрах.
+    if(parapet-yNiz>.1&&yVerh-parapet>.1)gorizont.push(dolya(parapet))
+   }
   }
   gorizont.push(1);gorizont.sort((a,e)=>a-e)
   // Разрезы только по границам пролётов: целые значения UV.
@@ -195,6 +212,17 @@ export function raskroyFasad(b,cvetSteny,alto,paso,serie=0,estilo=0,tip=5){
   const grani=[0]
   for(let g=Math.ceil(lo+1e-4);g<hi-1e-4;g++){const t=(g-ua)/(ue-ua);if(t>1e-3&&t<1-1e-3)grani.push(t)}
   grani.push(1);grani.sort((a,e)=>a-e)
+  // Определяем всю стену контура: отдельная грань может быть её частью.
+  let stena=null
+  for(const w of storony){
+   if(w.L<.3)continue
+   const ux=(w.e[0]-w.a[0])/w.L,uz=(w.e[1]-w.a[1])/w.L
+   const na=q=>Math.abs((q[0]-w.a[0])*uz-(q[2]-w.a[1])*ux)<.08&&(q[0]-w.a[0])*ux+(q[2]-w.a[1])*uz>-.08&&(q[0]-w.a[0])*ux+(q[2]-w.a[1])*uz<w.L+.08
+   const mz0=P(.5,1)
+   if(na(mz0)&&na(P(0,1))&&na(P(1,1))){stena=w;break}
+  }
+  const dlinaSteny=stena?stena.L:L
+  const dlinnaya=dlinaSteny>=20&&Math.abs(ue-ua)*(dlinaSteny/L)>=7.5
   const pervyyVerh=NIZ+paso*.98
   for(let k=0;k+1<gorizont.length;k++){
    const v0=gorizont[k],v1=gorizont[k+1]
@@ -215,8 +243,17 @@ export function raskroyFasad(b,cvetSteny,alto,paso,serie=0,estilo=0,tip=5){
     const modo=Math.floor(rel/256)
     const bahia=bay-(dvor?16384:0)-serie*1024-modo*256-128
     const m3=((bahia+estilo)%3+3)%3
-    const kray=i===0||i+2===grani.length
-    const cvet=kraska({bahia,m3,balkon:m3===0,etazh,verh,verhPolosa,pervyy,kray,paso,vysota:ySer-NIZ},verh)||c
+    let kray=i===0||i+2===grani.length
+    let indeks=Math.floor(Math.abs(um-lo))
+    if(stena){
+     const q0=P(t0,1),q1=P(t1,1)
+     const toEnd=(q,e)=>Math.hypot(q[0]-e[0],q[2]-e[1])
+     const shirina=L/Math.abs(ue-ua)
+     kray=toEnd(q0,stena.a)<shirina*.1||toEnd(q1,stena.a)<shirina*.1||toEnd(q0,stena.e)<shirina*.1||toEnd(q1,stena.e)<shirina*.1
+     const q=P((t0+t1)*.5,1)
+     indeks=Math.max(0,Math.round(toEnd(q,stena.a)/shirina-.5))
+    }
+    const cvet=kraska({bahia,m3,balkon:m3===0,etazh,verh,verhPolosa,pervyy,kray,dlinnaya,indeks,paso,vysota:ySer-NIZ},verh)||c
     const a=W(t0,v0),bb=W(t0,v1),cc=W(t1,v1),d=W(t1,v0)
     face.call(b,m,[P(t0,v0),P(t0,v1),P(t1,v1),P(t1,v0)],cvet,[...a,...bb,...cc,...d])
    }

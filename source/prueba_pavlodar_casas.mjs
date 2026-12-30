@@ -130,7 +130,7 @@ console.log('Типы домов Павлодара:',JSON.stringify(schet),'и�
   // Стена: куски с оконной сеткой (UV около 12000+).
   const stena=kuski.filter(k=>Math.min(k.u0,k.u1)>1000&&k.y1>2)
   assert.ok(stena.length>10,'нет стен типа '+tip)
-  const palitra={2:[baza,'e3bf3c','1f5a3c','3a3d40'],3:[baza,'e3bf3c','1f5a3c','3a3d40','a8322a','6e3a2c'],6:[baza,'7d3b30','c99a8c'],7:[baza,'a8503c','e8e4dc'],5:[baza,'8a4636','dbcdaf']}[tip]
+  const palitra={2:[baza,'e3bf3c','1f5a3c','3a3d40'],3:[baza,'e3bf3c','3f7350','a8322a','6e3a2c'],6:[baza,'7d3b30','c99a8c'],7:[baza,'a8503c','e8e4dc'],5:[baza,'8a4636','dbcdaf']}[tip]
   const svoi=stena.filter(k=>palitra.includes(k.col))
   const verh=Math.max(...svoi.map(k=>k.y1))
   let drobnyh=0
@@ -155,12 +155,78 @@ console.log('Типы домов Павлодара:',JSON.stringify(schet),'и�
     const kk=(y-.16)/shag
     const liniya=Math.abs(kk-Math.round(kk))<.03
     const cokol=tip===3&&Math.abs(y-(.16+.2*shag))<.05
-    const kray=tip===2&&y>=verh-.27-.08*shag-.05
+    const kray=[2,6,7].includes(tip)&&y>=verh-.27-.08*shag-.05
     const vhod=Math.abs(y-2.69)<.01 // существующий разрез над входом, был и до правки
     if(!(liniya||cokol||kray||vhod))ploho++
    }
    assert.equal(ploho,0,'тип '+tip+': горизонтальный разрез не по линии этажа')
   }
   console.log('Тип '+tip+': кусков стены',svoi.length,'верх',verh.toFixed(2),'база',baza)
+ }
+}
+
+// Исправления по проверке Analitik: белый верх типа 7, сплошные вертикали типа 3,
+// красный парапет типов 6 и 7 выше окон. Проверяется обобщённый раскрой одной стены.
+{
+ const {raskroyFasad}=await import('../dist/casasPavlodar.js')
+ const {T}=await import('../dist/render.js')
+ const paso=3.14
+ const stena=(tip,plantas,n,shirina=4)=>{
+  const alto=.16+paso*plantas+.27,L=n*shirina,color=new T.Color(0xe6e5df)
+  const out=[]
+  const b={face(m,q,c,uv){out.push({q,c:c.getHexString(),u0:uv[0],u1:uv[6],y0:q[0][1],y1:q[1][1]})}}
+  const base=new T.Color(0xe6e5df)
+  const ring=[[0,0],[L,0],[L,-12],[0,-12]]
+  const snyat=raskroyFasad(b,base,alto,paso,0,0,tip,ring)
+  b.face('urbano',[[0,-.361,0],[0,alto,0],[L,alto,0],[L,-.361,0]],base,[128,10000,128,10000+plantas,128+n,10000+plantas,128+n,10000])
+  snyat()
+  return {out,alto}
+ }
+ for(const plantas of [9,10,12])for(const tip of plantas===12?[7]:[6]){
+  const {out,alto}=stena(tip,plantas,12)
+  const par=alto-.27-.08*paso,krasnyy=tip===6?'7d3b30':'a8503c'
+  assert.ok(par>.16+(plantas-1+.894)*paso,'парапет выше окон')
+  const verh=out.filter(k=>Math.abs(k.q[1][1]-alto)<1e-6)
+  assert.equal(verh.length,12)
+  for(const k of verh){assert.ok(Math.abs(k.y0-par)<1e-6,'парапет типа '+tip+' на '+plantas+' этажах');assert.equal(k.c,krasnyy)}
+ }
+ for(const n of [3,4,6,12,20]){
+  const {out,alto}=stena(7,12,n)
+  let kirpich=0,vsego=0
+  for(const k of out){
+   if(k.y1<=.16+3*paso+.01)continue
+   if(k.y0>=alto-.27-.08*paso-.01)continue
+   const sh=k.q[3][0]-k.q[0][0]
+   vsego+=sh
+   if(k.c==='a8503c'){
+    kirpich+=sh
+    const bay=Math.floor((k.u0+k.u1)/2)-128
+    assert.ok(n>=8||bay===3,'тип 7: на короткой стене углы не кирпичные')
+   }
+  }
+  assert.ok(kirpich/vsego<.4,'тип 7: верх преимущественно белый, пролётов '+n)
+ }
+ {
+  const {out}=stena(3,5,16)
+  const stolbcy=new Map()
+  for(const k of out){
+   if(k.y0>=.16+paso-.01){
+    if(!stolbcy.has(k.u0))stolbcy.set(k.u0,new Set())
+    stolbcy.get(k.u0).add(k.c)
+   }else if(k.y0>=.16+.2*paso-.01)assert.equal(k.c,'a8322a','тип 3: красные магазины внизу')
+  }
+  const cveta=new Set()
+  for(const [u,set] of stolbcy){assert.equal(set.size,1,'тип 3: вертикаль сплошная, пролёт '+u);for(const c of set)cveta.add(c)}
+  for(const c of ['e6e5df','e3bf3c','3f7350'])assert.ok(cveta.has(c),'тип 3: нет цвета '+c)
+  const torec=stena(3,5,3,4).out.filter(k=>k.y0>=.16+paso-.01)
+  const belyy=torec.filter(k=>k.c==='e6e5df').reduce((s,k)=>s+k.q[3][0]-k.q[0][0],0)
+  const ves=torec.reduce((s,k)=>s+k.q[3][0]-k.q[0][0],0)
+  assert.ok(belyy/ves>.5,'тип 3: торец преимущественно белый')
+  assert.ok(torec.some(k=>k.c==='e3bf3c'),'тип 3: жёлтые вертикали на торце')
+  assert.ok(torec.every(k=>k.c==='e6e5df'||k.c==='e3bf3c'))
+  const dva=stena(2,5,16).out.filter(k=>k.y0>=.16+paso-.01&&k.y1<.16+5*paso-.08*paso)
+  const po=new Map()
+  for(const k of dva){if(!po.has(k.u0))po.set(k.u0,new Set());po.get(k.u0).add(k.c)}
+  assert.ok([...po.values()].some(set=>set.has('e3bf3c')&&set.has('1f5a3c')),'тип 2: сохранены чередующиеся вставки')
  }
 }

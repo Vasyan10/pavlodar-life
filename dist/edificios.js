@@ -1053,7 +1053,7 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
      const [a,c]=ring[j],[d,e]=ring[(j+1)%ring.length], l=(d-a)**2+(e-c)**2
      if(l>mayor){principal=j;mayor=l}
    }
-   const snyatPolosy=(tipZh===2||tipZh===3||tipZh===5||tipZh===6||tipZh===7)&&nivel===2?raskroyFasad(b,color,alto,paso,serie,estilo,tipZh):null
+   const snyatPolosy=(tipZh===2||tipZh===3||tipZh===5||tipZh===6||tipZh===7)&&nivel===2?raskroyFasad(b,color,alto,paso,serie,estilo,tipZh,ring):null
    try{
    cubierta(b,ring,alto,color,azotea,plantas,uso,serie,nivel,principal)
    const indice=nivel===2&&sector&&suelo?vecindad(suelo,sector):null
