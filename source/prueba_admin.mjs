@@ -208,4 +208,13 @@ assert.equal((await mesa.empresas.estadoAdmin('autoczon')).requiereAprobacionDue
 // Al cambiar de nombre se pierde el permiso.
 await enviar(owner,{t:'entrar',nombre:'Otro'})
 assert.equal((await admin(owner,{op:'estado'})).codigo,'sin_permiso')
+// Старый клиент отправляет /owner и /admin как обычный чат: сервер их не рассылает.
+for(const texto of ['/owner secret-code','/admin','  /OWNER code','/Admin']){
+ user.enviados.length=0;owner.enviados.length=0;legacy.enviados.length=0
+ await enviar(legacy2,{t:'chat',texto})
+ for(const w of [user,owner,legacy])assert.ok(!w.enviados.some(m=>m.t==='chat'),'команда попала в чат: '+texto)
+}
+await enviar(legacy2,{t:'chat',texto:'привет'})
+assert.ok(owner.enviados.some(m=>m.t==='chat'&&m.texto==='привет'))
+
 console.log('Admin: todas las pruebas pasaron')
