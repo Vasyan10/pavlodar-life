@@ -116,7 +116,7 @@ let accesoVehiculo=null
 export function configurarAccesoVehiculo(fn){accesoVehiculo=fn}
 export function restriccionVehiculo(c){return accesoVehiculo?.(c)||''}
 
-export function enter(piso,alTomar){
+export function enter(piso,alTomar,preferido=null){
  let p=actor,c=p.seat
  if(c?.avion){
   if(!c.puedeBajar())return 'Detén la avioneta en tierra para bajar'
@@ -140,7 +140,7 @@ export function enter(piso,alTomar){
   return 'Acércate a un espacio libre'
  }
  if(piso?.enBus&&!piso.enCabina)return 'Baja en la próxima estación, o ve hasta la cabina para manejar'
- c=vehiculoAccion(piso)
+ c=preferido||vehiculoAccion(piso)
  if(!c)return 'Acércate a un vehículo'
  // NPC-такси: посадка только пассажиром, без требования водительских прав.
  if(c.taxiNpc&&globalThis.__taxiNpc?.abordar?.())return ''

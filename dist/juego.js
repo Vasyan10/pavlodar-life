@@ -1128,19 +1128,20 @@ function use(){
  if(taxiNpc?.abordar()){uiTime=-1e4;return}
  const cabina=p.seat?.avion?null:elevador()
  if(cabina){cabina.usar();ruidos.gesto(5);uiTime=-1e4;return}
- if(!p.seat?.avion&&!piso.enBus&&gente.hablar()){uiTime=-1e4;return}
+ const camionGruz=!p.seat&&!piso.enBus&&!hogar.adentro?gruzPerevozka?.camionCercano?.():null
+ if(!camionGruz&&!p.seat?.avion&&!piso.enBus&&gente.hablar()){uiTime=-1e4;return}
  // Con un carro al lado y sin hambre, F sigue sirviendo para subirse.
- const puesto=p.seat?.avion?null:puestoCercano(),cerca=p.seat?null:vehiculoAccion(piso)
- const cercaAp=p.seat||piso.enBus?null:red.candidatoAutoPropio()
- const cercaPas=p.seat||piso.enBus||cercaAp?null:red.vehiculoPasajero()
+ const puesto=p.seat?.avion||camionGruz?null:puestoCercano(),cerca=p.seat?null:(camionGruz||vehiculoAccion(piso))
+ const cercaAp=p.seat||piso.enBus||camionGruz?null:red.candidatoAutoPropio()
+ const cercaPas=p.seat||piso.enBus||cercaAp||camionGruz?null:red.vehiculoPasajero()
  const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=2.8||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+1.2||!escuela.tieneLicencia())
  const usarPas=!usarAp&&!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
  if(puesto&&(jugadorSalud.vida<100||(!cerca&&!usarAp&&!usarPas))&&comer(puesto))return
  if(usarAp&&cercaAp.esDueno&&!escuela.tieneLicencia()){const rechazo=restriccionVehiculo(garajeJuego?.estado?.().autoActivo);if(rechazo){soltarVista();say(tr(rechazo));uiTime=-1e4;return}}
  if(usarAp){soltarVista();red.pedirAutoPropio(cercaAp.dueno,cercaAp.asiento);uiTime=-1e4;return}
  if(usarPas){soltarVista();red.pedirPasajero(cercaPas.id);uiTime=-1e4;return}
- const robo=ocupado(cerca)
- soltarVista();const anterior=p.seat,msg=enter(piso,bajarConductor)
+ const robo=!camionGruz&&ocupado(cerca)
+ soltarVista();const anterior=p.seat,msg=enter(piso,bajarConductor,camionGruz)
  if(msg){say(tr(msg));return}
  if(anterior&&!p.seat&&(anterior.deGaraje||anterior.deGarajeAjeno))red.notificarSalidaPropia(anterior)
  else if(!anterior&&p.seat?.deGaraje)red.notificarEntradaPropia(p.seat)
@@ -1658,12 +1659,12 @@ function tick(now){
    tableroBus.mostrar(piso.itinerario)
    informar('#road',hogar.adentro?hogar.lugar:piso.enMuseo?tr('Estación {nombre}',{nombre:'Museo Nacional'}):piso.enTerminal?tr('Aeropuerto El Dorado · {nivel}',{nivel:tr(piso.offset>9?'Nivel 3':piso.offset>4?'Salidas':'Llegadas')}):piso.enBus?tableroBus.titulo(piso.itinerario):piso.letreroCerro?piso.letreroCerro:piso.estacion?tr('Estación {nombre}',{nombre:piso.estacion.nombre}):piso.offset< -1?tr(nombrePaso(p.x,p.z)||'Deprimido de la 94'):rotuloLugar())
    informar('#place .micro',esPavlodar?tr('Pavlodar / Kazajistán'):abs(p.x)<131&&abs(p.z+115)<150?tr('Bogotá  /  Chicó'):(p.x>345&&p.x<570&&p.z> -253&&p.z< -103?tr('Bogotá  /  Parque de la 93'):tr('Bogotá  /  Distrito Capital')));informar('#km',String(Math.round(abs(p.v)*3.6)))
-   const cerca=p.seat?null:vehiculoAccion(piso)
+   const cerca=p.seat?null:((!piso.enBus&&!hogar.adentro&&gruzPerevozka?.camionCercano?.())||vehiculoAccion(piso))
    const cercaAp=p.seat||piso.enBus?null:red.candidatoAutoPropio()
    const cercaPas=p.seat||piso.enBus||cercaAp?null:red.vehiculoPasajero()
    const usarAp=!!cercaAp&&(!cerca||cerca.deGaraje||cercaAp.dist<=2.8||cercaAp.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+1.2||!escuela.tieneLicencia())
    const usarPas=!usarAp&&!!cercaPas&&(!cerca||cercaPas.dist<=Math.hypot(cerca.x-p.x,cerca.z-p.z)+.5||!escuela.tieneLicencia())
-   const charlar=volando||piso.enBus?null:gente.etiqueta(),puesto=volando||charlar?null:puestoCercano(),comida=puesto&&COMIDAS[puesto.tipo]
+   const charlar=volando||piso.enBus||(!p.seat&&gruzPerevozka?.camionCercano?.())?null:gente.etiqueta(),puesto=volando||charlar?null:puestoCercano(),comida=puesto&&COMIDAS[puesto.tipo]
    const cabina=volando?null:elevador(),casa=hogar.adentro?hogar.etiqueta():null
    $('#action').hidden=hogar.adentro?!casa:volando?!p.seat.puedeBajar():p.seat?.pasajeroOnline?false:p.seat?abs(p.v)>1.05:!(cabina||usarAp||usarPas||cerca||charlar||comida)
    if(casa)informar('#action span',casa)
