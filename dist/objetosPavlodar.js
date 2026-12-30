@@ -58,7 +58,7 @@ function текстура(текст,фон,чернила){
  g.lineWidth=10
  g.strokeRect(10,10,c.width-20,c.height-20)
  g.fillStyle=чернила
- g.font='bold 78px "PT Sans", "DejaVu Sans", sans-serif'
+ g.font='bold 118px "PT Sans", "DejaVu Sans", sans-serif'
  g.textAlign='center'
  g.textBaseline='middle'
  g.fillText(текст,c.width/2,c.height/2+4,c.width-48)
@@ -143,17 +143,17 @@ function стела(группа,точка,текст){
  const корень=new T.Group()
  корень.position.set(точка.x,altura(точка.x,точка.z),точка.z)
  корень.rotation.y=-(точка.heading||0)
- const столб=new T.Mesh(new T.BoxGeometry(.28,4.2,.28),краска(0x4e555b))
- столб.position.set(0,2.1,0)
+ const столб=new T.Mesh(new T.BoxGeometry(.32,5.0,.32),краска(0x4e555b))
+ столб.position.set(0,2.5,0)
  корень.add(столб)
- const щит=new T.Mesh(new T.BoxGeometry(1.7,1.15,.12),краска(0x1f4d38))
- щит.position.set(0,3.7,0)
+ const щит=new T.Mesh(new T.BoxGeometry(3.6,1.7,.14),краска(0x1f4d38))
+ щит.position.set(0,4.15,0)
  корень.add(щит)
  const карта=текстура(текст,'#1f4d38','#f4f1e6')
  const лицо=new T.MeshBasicMaterial({map:карта})
  for(const сторона of [1,-1]){
-  const плоскость=new T.Mesh(new T.PlaneGeometry(1.58,1.02),лицо)
-  плоскость.position.set(0,3.7,сторона*.07)
+  const плоскость=new T.Mesh(new T.PlaneGeometry(3.4,1.52),лицо)
+  плоскость.position.set(0,4.15,сторона*.08)
   if(сторона<0)плоскость.rotation.y=Math.PI
   корень.add(плоскость)
  }
@@ -180,8 +180,8 @@ function оформитьТЦ(группа,o,разметкаМат){
  const рядом=Math.hypot(продавец.x-грузчик.x,продавец.z-грузчик.z)<4
  const местоПродавца=сдвиг(продавец,продавец.heading||0,-1.6,рядом?2.1:1.8)
  const местоГрузчика=сдвиг(грузчик,грузчик.heading||0,-1.6,рядом?-2.1:1.8)
- табличка(группа,{...местоПродавца,heading:продавец.heading||0},'Продавец',1.15,.48,1.35,'#243044','#f4f1e6')
- табличка(группа,{...местоГрузчика,heading:грузчик.heading||0},'Грузчик',1.15,.48,1.35,'#243044','#f4f1e6')
+ табличка(группа,{...местоПродавца,heading:продавец.heading||0},'Продавец',2.6,1.05,1.85,'#243044','#f4f1e6')
+ табличка(группа,{...местоГрузчика,heading:грузчик.heading||0},'Грузчик',2.6,1.05,1.85,'#243044','#f4f1e6')
  поддон(группа,o.loaderFrom)
  прилавок(группа,o.sellerCounter)
  for(const цель of o.loaderTargets||[o.loaderTo]){
@@ -201,8 +201,9 @@ function оформитьАЗС(группа,o,разметкаМат){
   const z=lot.center.z+fz*вдоль+rz*сторона*(lot.width/2-.75)
   колонка(группа,x,z,h)
  }
- // Полоса подъезда по центру площадки, без плиты и без навеса.
- рамка(группа,разметкаМат,lot.center,h,Math.min(3.2,lot.width-3.2),Math.min(7.5,lot.length-4))
+ // Полоса подъезда. У Кривенко центр площадки заходит на красную полосу тротуара, поэтому разметка сдвинута к зданию.
+ const центрРазметки=o.id==='fuel-krivenko-23-5'?{x:lot.center.x-2.0,z:lot.center.z}:lot.center
+ рамка(группа,разметкаМат,центрРазметки,h,Math.min(3.2,lot.width-3.2),Math.min(7.5,lot.length-4))
 }
 
 function оформитьЕду(группа,o){

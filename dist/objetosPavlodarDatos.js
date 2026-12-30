@@ -523,8 +523,8 @@ export const OBJETOS_PAVLODAR=[
    "heading": -2.2667
   },
   "vehiclePoint": {
-   "x": 39053.0,
-   "z": 37544.0,
+   "x": 39063.9,
+   "z": 37556.5,
    "heading": 2.4209,
    "street": "Проезд",
    "distance": 13.9,
