@@ -131,7 +131,7 @@ export function elegirOrigenTaxi(grafo,px,pz,destinoX,destinoZ){
 }
 
 // Controlador puro de seguimiento de ruta + detección de atasco (usable en navegador y Node).
-export function crearControladorRuta(puntos,{velRecta=36,velCurva=18,velCerrada=12,carril=1.45,radioFin=6.5}={}){
+export function crearControladorRuta(puntos,{velRecta=16,velCurva=18,velCerrada=12,carril=1.45,radioFin=6.5}={}){
  const pts=(puntos||[]).map(q=>[q[0],q[1]])
  let idx=0,sinAvance=0,mejorDist=Infinity,empujes=0
  const fin=pts[pts.length-1]||[0,0]
@@ -280,6 +280,7 @@ export function taxiNpc({
   background:#141a08e0;border:1px solid #f8ba0078;border-radius:16px;padding:11px 14px;text-align:left;box-shadow:0 3px 13px #0005;font-size:13px;line-height:1.35;z-index:7}
   #taxiHud b{display:block;font-size:14px;color:#ffd359}#taxiHud .obj{margin-top:3px}
   #taxiHud .meta{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:7px;font-size:12px;opacity:.9}
+  #taxiHud button.saltar{background:#3a3320;color:#ffe6a3;margin-right:6px}
   #taxiHud button{cursor:pointer;border:0;border-radius:14px;padding:4px 10px;font-size:12px;font-weight:650;background:#3a2020;color:#ffd5d0}
   #hud:has(#estrellas:not([hidden])) #taxiHud{top:calc(var(--top) + 122px)}
   #hud:has(#taxiHud:not([hidden])) #mision{display:none}
@@ -501,6 +502,23 @@ let grafoLocal=null,cargandoGrafo=null
   return true
  }
 
+ async function saltarViaje(){
+  if(fase!=='viajando'||completando||!destino)return false
+  completando=true
+  const q=auto,dest=destino
+  const finPt=ruta?.puntos?.at(-1)||[dest.x,dest.z]
+  try{
+   if(ciudad?.centrar)await ciudad.centrar(finPt[0],finPt[1])
+   if(piso?.preparar)await piso.preparar(finPt[0],finPt[1])
+  }catch{}
+  if(fase!=='viajando'||auto!==q)return false
+  if(q)ubicarAuto(q,finPt[0],finPt[1],dest.a??q.a)
+  const distM=Math.round(recorridoTotal)
+  limpiar(tr('Llegaste a {d}',{d:tr(dest.nombre)}),{soltarYa:false,bajar:true,bajada:dest.bajada})
+  api.ultimoViaje={destino:dest.nombre,distanciaM:distM,duracionS:Math.round((performance.now()-inicioMs)/1000),respaldo:false,saltado:true}
+  return true
+ }
+
  function bajarTemprano(){
   if(fase!=='viajando')return false
   limpiar(tr('Bajaste del taxi'),{soltarYa:false,bajar:true})
@@ -544,10 +562,13 @@ let grafoLocal=null,cargandoGrafo=null
    :tr('En camino a {d}',{d:tr(destino?.nombre||'')})
   const dTxt=restDist!=null?distancia(restDist):''
   const btnTxt=fase==='viajando'?tr('Bajar (F)'):tr('Cancelar')
-  const html='<b>🚕 '+tr('Taxi')+'</b><div class="obj">'+estadoTxt+'</div><div class="meta"><span>'+dTxt+'</span><button type="button">'+btnTxt+'</button></div>'
+  // Длинная поездка: можно пропустить и сразу оказаться у цели.
+  const saltar=fase==='viajando'&&(restDist??0)>600
+  const html='<b>🚕 '+tr('Taxi')+'</b><div class="obj">'+estadoTxt+'</div><div class="meta"><span>'+dTxt+'</span>'+(saltar?'<button type="button" class="saltar">'+tr('Пропустить поездку')+'</button>':'')+'<button type="button">'+btnTxt+'</button></div>'
   if(html!==ultimoHtml){
    panelHud.innerHTML=html
-   panelHud.querySelector('button').onclick=e=>{e.stopPropagation();cancelar()}
+   panelHud.querySelector('button:not(.saltar)').onclick=e=>{e.stopPropagation();cancelar()}
+   const bs=panelHud.querySelector('.saltar');if(bs)bs.onclick=e=>{e.stopPropagation();saltarViaje()}
    ultimoHtml=html
   }
  }

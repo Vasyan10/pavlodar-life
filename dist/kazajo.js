@@ -1,5 +1,6 @@
 // PAVLODAR_LIFE_LANG_V1. Translations by Pavlodar Life.
 export default {
+ "Пропустить поездку": "Сапарды өткізіп жіберу",
  "El taxi llegó · F para subir": "Таксиге отыру (F)",
  "Bajar (F)": "Түсу (F)",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Жүргізуші емтиханы",

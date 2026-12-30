@@ -1,5 +1,6 @@
 // Traducción rusa de la interfaz, las misiones, los diálogos y los créditos.
 export default {
+ "Пропустить поездку": "Пропустить поездку",
  "El taxi llegó · F para subir": "Сесть в такси (F)",
  "Bajar (F)": "Выйти (F)",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Экзамен на права",

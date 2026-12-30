@@ -1,6 +1,7 @@
 // Interfaz en inglés: {texto en español: traducción}. La clave es el texto exacto que se pasa a tr().
 // Nombres de vías, lugares y personas se quedan en español. source/prueba_idioma.mjs revisa que no falte ninguna.
 export default {
+ "Пропустить поездку": "Skip ride",
  "El taxi llegó · F para subir": "Board the taxi (F)",
  "Bajar (F)": "Exit (F)",
  "АвтоЦОН · Examen de conducir": "АвтоЦОН · Driving exam",

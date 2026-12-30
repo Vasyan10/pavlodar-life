@@ -58,13 +58,13 @@ assert.ok(llegada&&llegada.puntos.length>=2,'elegirOrigenTaxi debe hallar una ap
  const [x0,z0]=rutaAutoCzon.puntos[0],[x1,z1]=rutaAutoCzon.puntos[1]
  const est={x:x0,z:z0,a:Math.atan2(x1-x0,-(z1-z0)),v:0}
  let simS=0,llegado=false
- while(simS<300){
+ while(simS<900){
   const r=ctrl.paso(est,0.1)
   simS+=0.1
   if(r.atasco==='completar')assert.fail('El controlador no debe atascarse en la ruta limpia a АвтоЦОН')
   if(r.llegado){llegado=true;break}
  }
- assert.equal(llegado,true,'El taxi NPC debe llegar a АвтоЦОН por el grafo vial')
+ assert.equal(llegado,true,'El taxi NPC debe llegar a АвтоЦОН по el grafo vial');console.log('sim spawn->АвтоЦОН: ruta',Math.round(rutaAutoCzon.distancia),'m, tiempo',Math.round(simS),'s')
  const fin=rutaAutoCzon.puntos.at(-1)
  assert.ok(Math.hypot(est.x-fin[0],est.z-fin[1])<10,'Debe detenerse junto al destino')
 }
