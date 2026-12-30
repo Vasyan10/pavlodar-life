@@ -396,7 +396,7 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
  console.log('Тулпар (уровень): '+resumen.join(', '))
 }
 
-// ТЦ «Артур» (2069713818), Назарбаева 41: своя модель, жёлтая надпись и дальний вид.
+// ТЦ «Артур» (2069713818), Назарбаева 41: фасад 2021 года, портал ARTUR, полосы, экран и дальний вид.
 {
  const e=entorno(true)
  assert.equal(e.ctx.FACHADA[2069713818],'artur')
@@ -409,29 +409,35 @@ function dibujarCentroEsperado(fn,out){fn({face(m,p,c,uv){out.push({m,p,c,uv})}}
   assert.equal(e.ctx.dibujarCentro({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
   assert.ok(caras.length>12&&caras.length<=previas,'nivel '+nivel+': '+caras.length)
   previas=caras.length
-  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Артур»')
-  assert.ok(caras.some(c=>c.c===0x4d6a78),'дверь главного входа')
-  const dark=caras.filter(c=>c.c===0x1d2a31).flatMap(c=>c.p.map(p=>p[2]))
-  const dz0=Math.min(...dark),dz1=Math.max(...dark)
-  assert.ok(dz1-dz0>=30&&dz1-dz0<=35,'ширина тёмного блока')
-  for(const c of caras.filter(c=>c.c===0x65879a||c.c===0xe9ebe6)){
-   const zs=c.p.map(p=>p[2]),z0=Math.min(...zs),z1=Math.max(...zs)
-   assert.ok(z1<=dz0-1||z0>=dz1+1,'окно заходит на тёмный блок')
-  }
-  for(const c of caras.filter(c=>c.c===0x65879a)){
-   const zs=c.p.map(p=>p[2])
-   assert.ok(Math.max(...zs)-Math.min(...zs)>=2.8,'узкое окно')
-   assert.ok(Math.max(...zs)<39823.2||Math.min(...zs)>39834.4,'окно у северной арки')
-   assert.ok(Math.max(...zs)<39955.1||Math.min(...zs)>39966.9,'окно у южной арки')
-  }
-  assert.equal(caras.filter(c=>c.c===0xe4e5df).length,6,'цельный козырёк')
+  assert.equal(caras.filter(c=>c.m==='centrosLetreros').length,1,'одна вывеска ARTUR')
+  const vyveska=caras.find(c=>c.m==='centrosLetreros')
+  assert.ok(Math.min(...vyveska.p.map(p=>p[1]))>=11.6*2/3,'вывеска в верхней трети стекла')
+  assert.ok(caras.some(c=>c.m==='glass'&&c.c===0x6c8799),'стекло портала')
+  assert.equal(caras.filter(c=>c.c===0xcfd3d6).length,0,'белые панели без швов')
+  assert.ok(caras.some(c=>c.c===0x243844),'дверь главного входа')
+  const portal=caras.filter(c=>c.c===0x171b1e).flatMap(c=>c.p)
+  const pz0=Math.min(...portal.map(p=>p[2])),pz1=Math.max(...portal.map(p=>p[2]))
+  assert.ok((()=>{const v=portal.filter(p=>p[1]>11.7).map(p=>p[2]);return Math.max(...v)-Math.min(...v)})()>=13&&(()=>{const v=portal.filter(p=>p[1]>11.7).map(p=>p[2]);return Math.max(...v)-Math.min(...v)})()<=18,'ширина тёмного портала')
+  assert.ok(Math.max(...portal.map(p=>p[1]))>11.6,'портал выше кровли')
+  assert.ok(pz0<39893.3&&pz1>39893.3,'портал на главном входе')
+  assert.ok(caras.filter(c=>c.c===0xf4f5f6).length>=2,'белые панели по сторонам портала')
+  assert.ok(caras.some(c=>c.c===0xd9d2c4),'кремовые полосы')
+  assert.ok(caras.some(c=>c.c===0x8d6b3c),'золотисто-коричневые вставки')
+  assert.ok(caras.some(c=>c.c===0x243c4e),'тёмное стекло')
+  assert.ok(caras.some(c=>c.c===0x1b2024),'тёмный цоколь')
+  assert.ok(caras.some(c=>Array.isArray(c.c)&&c.c.includes(0x6d4c7d)),'изогнутый экран')
+  assert.ok(caras.some(c=>c.c===0x1f4f86),'соты северо-западного угла')
+  assert.equal(caras.filter(c=>c.c===0xe4e5df).length,0,'козырька 2017 года нет')
+  assert.equal(caras.filter(c=>c.c===0x65879a).length,0,'рядов окон 2017 года нет')
+  for(const c of caras.filter(c=>c.c===0xe4e6e8||c.c===0xd9d2c4))assert.equal(c.m,'solid','светлые поверхности solid')
   resumen.push(nivel+': '+caras.length)
  }
  for(const nivel of [1,0]){
   const caras=[]
   assert.equal(e.ctx.dibujarCentroLejos({face(m,p,c){caras.push({m,p,c})}},2069713818,ring,nivel),true)
-  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись «Артур» вдали')
-  assert.ok(caras.some(c=>c.c===0xd8d9d3&&c.m==='solid'),'светло-серый фасад Артура вдали')
+  assert.ok(caras.some(c=>c.m==='centrosLetreros'),'надпись ARTUR вдали')
+  assert.ok(caras.some(c=>c.c===0x171b1e),'портал вдали')
+  assert.ok(caras.some(c=>Array.isArray(c.c)&&c.c.includes(0x6d4c7d)),'экран вдали')
   resumen.push('lejos '+nivel+': '+caras.length)
  }
  assert.equal(e.ctx.dibujarCentroLejos({face(){}},2069713818,ring,2),false)
