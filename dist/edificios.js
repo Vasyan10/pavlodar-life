@@ -18,6 +18,7 @@ import {altura as terreno} from './relieve.js'
 import {fachadasNuevas,patinaActiva} from './patina.js'
 import {esPavlodar} from './pavlodarMundo.js'
 import {dibujarSpawn} from './pavlodarSpawn.js'
+import {centroComercialPavlodar} from './comerciosPavlodar.js'
 
 // Cobertura del píxel por una línea aislada o por franjas que se repiten.
 // Medir la huella antes de fract/mod evita derivadas espurias al cruzar la junta.
@@ -1212,6 +1213,7 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
        if(tapas){cara([B,F,G,C],c);cara([E,A,D,H],c)}
      }
      const dintel=bajo+.806*paso,comercio=uso===3||uso===2
+     const centroComercial=esPavlodar&&centroComercialPavlodar(id)
      // Una planta comercial conserva sus avisos y accesos. Los relieves
      // de los pisos superiores pueden rematar por encima de los locales.
      const superior=individual&&plantas>1&&['franjas','balcones','aletas'].includes(ficha.detalle)
@@ -1221,10 +1223,11 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
          id===1155321583&&(i===3||i===7||i===11)||
          id===759592110&&(i===4||i===6)||id===1850989635&&i===8||
          id===265130075&&i===5||id===1332542490&&L>6)
-     const personalizado=!enAutopista&&ficha&&i===ficha.frente&&(individual||!frenteNorte)&&(!franjas.length||superior)
+     const personalizado=!centroComercial&&!enAutopista&&ficha&&i===ficha.frente&&(individual||!frenteNorte)&&(!franjas.length||superior)
      if(personalizado)relieveFrente(ficha,{id,cara,punto,pieza,panel,cornisa,L,n,paso,plantas,alto,entrada,estilo,serie,acceso:inicio>=0})
      const adornar=!parque11A.has(id)
-     cornisaExterior(b,punto,ring,lados,i,L,alto,alero,remate)
+     if(!centroComercial)cornisaExterior(b,punto,ring,lados,i,L,alto,alero,remate)
+     if(centroComercial&&(franjas.length||inicio<0))continue
      if(!franjas.length&&inicio>=0){
        // En estos tres linderos el predio que cierra el paso se carga
        // con el sector adyacente y no figura en el índice local.
@@ -1232,6 +1235,8 @@ export function edificios(b,datos,nivel,locales=[],sector,suelo,diferir=false){
          acceso(sector,suelo,x+u*entrada,z+v*entrada,u,v,Math.min(1.19,ancho*.374),false,peatonal)
          if(!peatonal&&inicio+1<n)acceso(sector,suelo,x+u*(entrada+ancho),z+v*(entrada+ancho),u,v,Math.min(1.85,ancho*.425),true)
        }
+       // La fachada comercial conserva los accesos existentes.
+       if(centroComercial)continue
        const marco=estilo===1?0x573e30:oscuro
        const paño=ancho*.71,a=entrada-paño*.5,e=a+paño
        const profundo=plantas>=5&&serie%2===0

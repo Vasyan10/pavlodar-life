@@ -88,18 +88,41 @@ export function sectoresPavlodar(preparar){
  function pintar(ctx,x,z,l){
   const vecinos=vecinas(x,z,l*1.45),vias=[]
   const linea=r=>{ctx.beginPath();for(const p of r)ctx.lineTo(...p)}
-  ctx.fillStyle='#243a37';ctx.fillRect(x-l,z-l,2*l,2*l)
+  // Estilo claro tipo plano urbano (sin copiar recursos externos).
+  ctx.fillStyle='#f5f3eb';ctx.fillRect(x-l,z-l,2*l,2*l)
   for(const d of vecinos){
-   for(const [tipo,r] of d[2]){linea(r);ctx.fillStyle=tipo===3?'#286480':tipo===5?'#52605d':'#285e50';ctx.fill()}
-   ctx.fillStyle='#354954';ctx.strokeStyle='#1d3038';ctx.lineWidth=.6
-   for(const [,,,r] of d[1]){linea(r);ctx.closePath();ctx.fill();ctx.stroke()}
+   for(const [tipo,r] of d[2]){linea(r);ctx.fillStyle=tipo===3?'#9bd2f2':tipo===5?'#ebe7dc':'#cfe6bc';ctx.fill()}
+   ctx.fillStyle='#e4dfd2';ctx.strokeStyle='#c9c2b2';ctx.lineWidth=.65
+   for(const ed of d[1]){const r=ed[3];linea(r);ctx.closePath();ctx.fill();ctx.stroke()}
    for(const [w,,nombre,r] of d[0])vias.push([nombre,r,w])
   }
   ctx.lineCap=ctx.lineJoin='round'
-  for(const [,r,w] of vias){linea(r);ctx.lineWidth=w/50+1.2;ctx.strokeStyle='#101f27';ctx.stroke()}
-  for(const [,r,w] of vias){linea(r);ctx.lineWidth=w/50;ctx.strokeStyle=w>=450?'#abc5c7':'#8098a3';ctx.stroke()}
-  ctx.strokeStyle='#f5d45b';ctx.lineWidth=2
+  for(const [,r,w] of vias){linea(r);ctx.lineWidth=w/50+1.5;ctx.strokeStyle=w>=450?'#d98412':'#cbc5b7';ctx.stroke()}
+  for(const [,r,w] of vias){linea(r);ctx.lineWidth=w/50;ctx.strokeStyle=w>=450?'#f5a623':'#ffffff';ctx.stroke()}
+  ctx.strokeStyle='#d69d2e';ctx.lineWidth=2;ctx.setLineDash([10,6])
   for(const pol of PAVLODAR.boundary){linea(pol.outer);ctx.closePath();ctx.stroke()}
+  ctx.setLineDash([])
+  const escalaReal=ctx.getTransform().a
+  if(escalaReal>=2.4){
+   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round'
+   ctx.font='650 '+(11/escalaReal)+'px system-ui';ctx.lineWidth=2.4/escalaReal
+   ctx.strokeStyle='#ffffffe6';ctx.fillStyle='#475569'
+   const puestos=[]
+   for(const d of vecinos)for(const ed of d[1]){
+    const num=ed[5]?.[1];if(!num)continue
+    const r=ed[3];if(!r||r.length<3)continue
+    let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
+    for(const [rx,rz] of r){if(rx<x0)x0=rx;if(rx>x1)x1=rx;if(rz<z0)z0=rz;if(rz>z1)z1=rz}
+    if(x1-x0<9||z1-z0<9)continue
+    const bx=(x0+x1)/2,bz=(z0+z1)/2
+    if(Math.abs(bx-x)>l-10||Math.abs(bz-z)>l-10)continue
+    if(puestos.some(([px,pz])=>Math.hypot(bx-px,bz-pz)<18))continue
+    ctx.strokeText(num,bx,bz);ctx.fillText(num,bx,bz)
+    puestos.push([bx,bz])
+    if(puestos.length>=28)break
+   }
+   ctx.restore()
+  }
   return vias
  }
  return {actualizar,centrar,listo,vecinas,vecinasHasta:vecinas,pintar,activos,get revision(){return revision},get armando(){return !!tarea},
