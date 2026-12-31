@@ -183,7 +183,39 @@ def aplicar(celdas):
             if clave in celdas:
                 celdas[clave][4].append(pts)
                 agregados += 1
-    return {'conectores': len(cons), 'bordes': agregados,
+    # Убрать куски бордюра, которые после продления оказались внутри проезжей части.
+    superficies=[]
+    vistos=set()
+    for d in celdas.values():
+        for v in d[0]:
+            if len(v[3])<2: continue
+            key=(v[0], tuple(map(tuple,v[3])))
+            if key in vistos or (v[0], tuple(map(tuple,v[3][::-1]))) in vistos: continue
+            vistos.add(key)
+            superficies.append(LineString(v[3]).buffer(max(0.2, v[0]/100-0.18), cap_style=2, join_style=2))
+    dentro=unary_union(superficies)
+    cerca=nueva.buffer(55)
+    quitados=0
+    for d in celdas.values():
+        quedan=[]
+        for e in d[4]:
+            if len(e)<2:
+                continue
+            ln=LineString(e)
+            if not ln.intersects(cerca) or not ln.intersects(dentro):
+                quedan.append(e)
+                continue
+            resto=ln.difference(dentro)
+            partes=list(resto.geoms) if hasattr(resto,'geoms') else [resto]
+            guardado=False
+            for parte in partes:
+                if parte.geom_type=='LineString' and parte.length>0.25:
+                    quedan.append([[round(x,2), round(z,2)] for x,z in parte.coords])
+                    guardado=True
+            if not guardado:
+                quitados+=1
+        d[4]=quedan
+    return {'conectores': len(cons), 'bordes': agregados, 'quitados': quitados,
             'gaps': [round(c['gap'], 2) for c in cons]}
 
 def actualizar(dist):
