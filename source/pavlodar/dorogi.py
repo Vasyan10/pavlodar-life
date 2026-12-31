@@ -128,6 +128,19 @@ def _partir(pts):
 
 def aplicar(celdas):
     cons = conectores(celdas)
+    # Не продлевать дорогу через размеченную парковку: там асфальт площадки и тротуар.
+    park = RAIZ / 'dist' / 'pavlodar-parking'
+    if park.exists():
+        from shapely.geometry import Polygon
+        lotes = []
+        for f in park.glob('*.json'):
+            if f.name == 'indice.json':
+                continue
+            datos = json.loads(f.read_text(encoding='utf-8'))
+            for lot in datos.get('lots', []):
+                if lot.get('poly'):
+                    lotes.append(Polygon(lot['poly']))
+        cons = [c for c in cons if not any(LineString([c['from'], c['to']]).intersects(poly) for poly in lotes)]
     lines, widths, meta = _roads(celdas)
     viejas = [lines[i].buffer(widths[i], cap_style=2, join_style=2) for i in range(len(lines))]
     vieja = unary_union(viejas)
