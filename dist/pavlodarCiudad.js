@@ -8,16 +8,22 @@ import {registrar,retirar} from './espacio.js'
 import {construirPavlodar,liberarPavlodar} from './ciudad.js'
 import {locales} from './locales.js'
 import {prepararPaisaje,montarPaisaje} from './paisajePavlodar.js'
+import {prepararSede} from './sedes.js'
 import {prepararParkovku,montirovatParkovku} from './parkovkaPavlodar.js'
 import {ochistitDerevyaCentra} from './centrZelen.js'
 
 export function sectoresPavlodar(preparar){
- const activos=new Map(),cache=new Map(),peticiones=new Map(),errores=new Map()
+ const activos=new Map(),cache=new Map(),peticiones=new Map(),errores=new Map(),sedesListas=new Map()
  let objetivos=[],tarea=null,revision=0,ultX=Infinity,ultZ=Infinity,ultimo=0,alcance=Infinity,solo=false,alCeder=null,vecindad=null
  const cambios=()=>{revision++;vecindad=null;renderer.shadowMap.needsUpdate=true}
  function pedir(t){
   prepararPaisaje(t.id)
   prepararParkovku(t.id)
+  if(!sedesListas.has(t.id)){
+   const sede=prepararSede(t.id)
+   if(sede&&typeof sede.then==='function'){sedesListas.set(t.id,false);sede.then(()=>sedesListas.set(t.id,true),()=>sedesListas.set(t.id,true))}
+   else sedesListas.set(t.id,true)
+  }
   if(cache.has(t.id)||peticiones.has(t.id)||errores.has(t.id))return
   if(!CELDAS[t.id]){cache.set(t.id,[[],[],[],[],[],[],[],[],[]]);return}
   if(peticiones.size>=6)return
@@ -52,7 +58,7 @@ export function sectoresPavlodar(preparar){
   const fin=ahora+Math.max(1,presupuesto||2)
   do{
    if(!tarea){
-    const t=objetivos.find(t=>cache.has(t.id)&&activos.get(t.id)?.n!==t.n)
+    const t=objetivos.find(t=>cache.has(t.id)&&activos.get(t.id)?.n!==t.n&&sedesListas.get(t.id)!==false)
     if(!t)break
     const d=cache.get(t.id),g=new T.Group()
     tarea={...t,d,g,pasos:construirPavlodar(t,d,t.n,locales,g,preparar,null,null,null)}
