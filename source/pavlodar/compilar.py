@@ -622,6 +622,8 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
     if источник_переходов.exists():
         from cruces import заполнить
         print('Пешеходные переходы: '+json.dumps(заполнить(celdas,источник_переходов,limite),ensure_ascii=False))
+    from dorogi import aplicar as закрыть_разрывы
+    print('Разрывы перекрёстков: '+json.dumps(закрыть_разрывы(celdas),ensure_ascii=False))
     sellos={}
     for id_,d in celdas.items():
         d.append({'source':'OSM','id':id_})
