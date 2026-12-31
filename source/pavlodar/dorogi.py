@@ -151,6 +151,29 @@ def aplicar(celdas):
         seg = [[fx, fz], [tx, tz]]
         w = src[0] / 100
         nuevas.append(LineString(seg).buffer(w, cap_style=2, join_style=2))
+    # Узел на пересекаемой дороге, иначе граф считает продлённый конец обрывом.
+    for c in cons:
+        tx, tz = round(c['to'][0], 2), round(c['to'][1], 2)
+        for d in celdas.values():
+            for v in d[0]:
+                pts = v[3]
+                if len(pts) < 2:
+                    continue
+                if min(math.hypot(tx - p[0], tz - p[1]) for p in pts) < 0.12:
+                    continue
+                linea = LineString(pts)
+                if linea.distance(Point(tx, tz)) > 0.2:
+                    continue
+                nuevos = [pts[0]]
+                puesto = False
+                for i in range(1, len(pts)):
+                    a, b = pts[i - 1], pts[i]
+                    if not puesto and LineString([a, b]).distance(Point(tx, tz)) < 0.2:
+                        nuevos.append([tx, tz])
+                        puesto = True
+                    nuevos.append(b)
+                if puesto:
+                    v[3] = nuevos
     if not nuevas:
         return {'conectores': 0}
     nueva = unary_union(nuevas)
