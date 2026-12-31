@@ -624,6 +624,8 @@ def compilar(archivo,salida,enriquecer=None,nodos_dir=None):
         print('Пешеходные переходы: '+json.dumps(заполнить(celdas,источник_переходов,limite),ensure_ascii=False))
     from dorogi import aplicar as закрыть_разрывы
     print('Разрывы перекрёстков: '+json.dumps(закрыть_разрывы(celdas),ensure_ascii=False))
+    from doma_doroga import aplicar as убрать_дома_с_дороги
+    print('Дома на дороге: '+json.dumps(убрать_дома_с_дороги(celdas),ensure_ascii=False))
     sellos={}
     for id_,d in celdas.items():
         d.append({'source':'OSM','id':id_})
