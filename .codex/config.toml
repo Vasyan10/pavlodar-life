@@ -1,0 +1,8 @@
+# Loaded by supported Codex clients when this repository is trusted.
+# Multi-agent work is on demand, not a background service.
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 4
+
+[features]
+multi_agent = true
