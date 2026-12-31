@@ -144,7 +144,7 @@ def aplicar(celdas):
                     continue
                 for extremo in (0, -1):
                     if abs(pts[extremo][0] - fx) < 0.05 and abs(pts[extremo][1] - fz) < 0.05:
-                        pts[extremo] = [round(tx, 2), round(tz, 2)]
+                        pts.insert(0, [round(tx, 2), round(tz, 2)]) if extremo == 0 else pts.append([round(tx, 2), round(tz, 2)])
                         movido = True
         if not movido:
             continue
