@@ -35,6 +35,12 @@ function inyectarEstilos(){
    text-align:left;font-size:14px;line-height:1.4
   }
   #cuentaCaja *{box-sizing:border-box}
+  #cuentaCaja{background:rgba(8,17,25,.85);border:1px solid rgba(255,255,255,.19);border-radius:22px;padding:28px;box-shadow:0 24px 80px #0009}
+  .pl-choice-title{font-size:28px;letter-spacing:-.04em;margin:0 0 10px;color:white}
+  .pl-other{display:block;width:100%;margin-top:10px;padding:12px;border:1px solid #ffffff40;border-radius:24px;background:#ffffff10;color:white;font:inherit;font-weight:650;cursor:pointer}
+  .pl-other:hover{background:#ffffff22}
+  #cuentaCaja .cuenta-nota{margin-bottom:18px}
+
   .cuenta-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
   .cuenta-cab h2{margin:0;font-size:20px;letter-spacing:-.02em;color:#fff}
   .cuenta-fondo{font-size:12px;color:#9fc0ba;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:52%}
@@ -226,9 +232,27 @@ export async function prepararCuenta(servicio=cuentas){
 
  const activa=await servicio.sesionActual()
  if(activa){
-  await esperarPestana(activa)
-  montarCuentaEnPausa(activa,servicio)
-  return {modo:'cuenta',perfil:activa}
+  const continuar=await new Promise(resolve=>{
+   const loading=document.getElementById('loading'), cargando=document.getElementById('cargando')
+   loading.classList.add('con-cuenta')
+   const caja=document.createElement('section');caja.id='cuentaCaja';caja.setAttribute('aria-label','Выбор аккаунта')
+   const lang=document.documentElement.lang
+   const words={ru:['С возвращением','Продолжить как','Другой или новый аккаунт','Ваш прогресс сохранён в этом браузере'],kk:['Қайта оралдыңыз','Жалғастыру','Басқа немесе жаңа аккаунт','Прогресс осы браузерде сақталған'],en:['Welcome back','Continue as','Another or new account','Your progress is saved in this browser'],es:['Bienvenido','Continuar como','Otra cuenta o crear una','Tu progreso está guardado en este navegador']}[lang]||null
+   const t=words||['С возвращением','Продолжить как','Другой или новый аккаунт','Ваш прогресс сохранён в этом браузере']
+   const title=document.createElement('h2');title.className='pl-choice-title';title.textContent=t[0]
+   const note=document.createElement('p');note.className='cuenta-nota';note.textContent=t[3]
+   const btn=document.createElement('button');btn.type='button';btn.className='cuenta-enviar';btn.textContent=t[1]+' '+activa.apodo
+   const otro=document.createElement('button');otro.type='button';otro.className='pl-other';otro.textContent=t[2]
+   btn.onclick=()=>{caja.remove();loading.classList.remove('con-cuenta');resolve(true)}
+   otro.onclick=()=>{caja.remove();resolve(false)}
+   caja.append(title,note,btn,otro);loading.insertBefore(caja,cargando)
+  })
+  if(continuar){
+   await esperarPestana(activa)
+   montarCuentaEnPausa(activa,servicio)
+   return {modo:'cuenta',perfil:activa}
+  }
+  await servicio.cerrarSesion()
  }
 
  return new Promise(resolve=>{
